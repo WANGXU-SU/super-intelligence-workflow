@@ -6,7 +6,7 @@
 R=$(mktemp -d) || abort "无法创建临时目录"
 case "$R" in ""|"$ROOT"|"$ROOT"/*) abort "临时目录位置异常：$R" ;; esac
 SRC="$R/src"
-mkdir -p "$SRC" && cp -R "$ROOT/install" "$ROOT/skills" "$ROOT/template" "$ROOT/VERSION" "$SRC/" || abort "复制仓库副本失败"
+mkdir -p "$SRC" && cp -R "$ROOT/install" "$ROOT/skills" "$ROOT/template" "$ROOT/VERSION" "$ROOT/CHANGELOG.md" "$SRC/" || abort "复制仓库副本失败"
 rm -rf "$SRC"/skills/*/swf-dist
 INS="$SRC/install/install.sh"
 
@@ -64,6 +64,15 @@ inst --user --link --tools claude
 expect_ok "复制改回链接后为链接" is_link "$HOME/.claude/skills/swf-1-session"
 inst --user --link --tools claude
 expect_ok "重复链接安装后仓库副本仍完整" test "$(count "$SRC/skills")" = 6 -a -f "$SRC/skills/swf-6-change/SKILL.md"
+
+# 5b. 停用：只删 SWF 自己的条目，其他 Skill 与仓库副本都不动
+mkdir -p "$HOME/.claude/skills/my-own-skill" && echo keep > "$HOME/.claude/skills/my-own-skill/SKILL.md"
+inst --uninstall --user
+expect_ok "停用后不再有 SWF Skill" test "$(count "$HOME/.claude/skills")" = 0
+expect_ok "停用不删其他 Skill" test -f "$HOME/.claude/skills/my-own-skill/SKILL.md"
+expect_ok "停用链接安装后仓库副本仍完整" test "$(count "$SRC/skills")" = 6 -a -f "$SRC/skills/swf-1-session/SKILL.md"
+fresh 10; inst --user --tools claude,codex; inst --uninstall --user
+expect_ok "停用复制安装的全部工具目录" test "$(count "$HOME/.claude/skills")" = 0 -a "$(count "$HOME/.agents/skills")" = 0
 
 # 6. 项目级 --tools 同样去重
 mkdir -p "$R/p2" && (cd "$R/p2" && git init -q -b main)

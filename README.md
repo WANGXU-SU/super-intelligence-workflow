@@ -57,6 +57,7 @@ powershell -File install/install.ps1 --user --link
 - `--user`：装到用户目录，所有项目可用；不带 `--tools` 时默认全部五个工具，可用 `--tools claude,codex` 限定。
 - `--link`（推荐）：把各 Skill 目录链接到本仓库的 `skills/`（Windows 用目录联接，无需管理员权限），**之后修改本仓库即对所有工具生效**，无需重装。代价：本仓库移动或删除后链接失效，重跑一次即可。
 - 不加 `--link` 时为复制，并在 `swf-1-session/swf-dist/` 附带发布包；改了仓库须重跑。
+- 停用：`powershell -File install/install.ps1 --uninstall --user`，只删除各工具目录中 SWF 自己的 Skill（链接只删链接本身），已接入项目中的文件不动；如配置过会话启动钩子，按提示从 `~/.claude/settings.json` 删除。
 
 各工具读取的 Skill 目录有重叠，安装时只装必要的目录，避免同一工具读到两份：
 

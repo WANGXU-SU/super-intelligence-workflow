@@ -5,6 +5,7 @@
 #   present                      已接入，无需处理
 #   installed <版本>             已自动接入（新增文件未提交）
 #   version-mismatch <项目> <发布包>  已接入且发布包更新（加 --upgrade 重跑可升级）
+#     随后输出 upgrade-kind <patch/minor/major>、branch <当前分支>，以及若干 change <变更摘要> 行
 #   source-older <项目> <发布包>  已接入但发布包比项目旧（Skill 附带的发布包过期，需重装 Skill；不会降级）
 #   warn <说明>                  已处理，但有需要告知开发者的事项
 #   blocked <原因>               不安全或无法自动处理，已停止且未改动任何文件（退出码 10）
@@ -76,6 +77,40 @@ ver_cmp() {
   }'
 }
 
+# 升级类型：主版本或次版本不同为 minor / major，否则为 patch（unknown 视为 major）
+upgrade_kind() {
+  awk -v a="$1" -v b="$2" 'BEGIN {
+    if (a !~ /^[0-9]+(\.[0-9]+)*$/) { print "major"; exit }
+    split(a, x, "."); split(b, y, ".")
+    if (x[1] + 0 != y[1] + 0) print "major"
+    else if (x[2] + 0 != y[2] + 0) print "minor"
+    else print "patch"
+  }'
+}
+
+# 摘出 CHANGELOG 中 (项目版本, 发布包版本] 之间各条变更的首句，最多 8 条
+changes_between() {
+  [ -f "$SRC/CHANGELOG.md" ] || return 0
+  LC_ALL=C tr -d '\r' < "$SRC/CHANGELOG.md" | awk -v lo="$1" -v hi="$2" '
+    function cmp(a, b,   x, y, n, i, p, q) {
+      if (a !~ /^[0-9]+(\.[0-9]+)*$/) return -1
+      na = split(a, x, "."); nb = split(b, y, "."); n = (na > nb ? na : nb)
+      for (i = 1; i <= n; i++) { p = x[i] + 0; q = y[i] + 0; if (p < q) return -1; if (p > q) return 1 }
+      return 0
+    }
+    /^## / {
+      v = $2; sub(/（.*/, "", v); sub(/\(.*/, "", v)
+      take = (v ~ /^[0-9]+(\.[0-9]+)*$/ && cmp(v, lo) > 0 && cmp(v, hi) <= 0)
+      next
+    }
+    take && /^- / && count < 8 {
+      line = substr($0, 3)
+      cut = index(line, "。"); if (cut > 0) line = substr(line, 1, cut - 1)
+      cut = index(line, "："); if (cut > 0 && cut < 90) line = substr(line, 1, cut - 1)
+      print "[" v "] " line; count++
+    }'
+}
+
 # 4. 已接入：只比较版本，不自动升级；发布包比项目旧时绝不“升级”，避免降级
 if [ -f "$TARGET/AGENTS.md" ] && is_swf_file "$TARGET/AGENTS.md" && [ -d "$TARGET/swf" ]; then
   PV=$(project_version)
@@ -88,6 +123,9 @@ if [ -f "$TARGET/AGENTS.md" ] && is_swf_file "$TARGET/AGENTS.md" && [ -d "$TARGE
   elif [ "$CMP" = "-1" ]; then
     if [ "$UPGRADE" -eq 0 ]; then
       say "version-mismatch $PV $SRC_VERSION"
+      say "upgrade-kind $(upgrade_kind "$PV" "$SRC_VERSION")"
+      say "branch $(cd "$TARGET" && git symbolic-ref --short HEAD 2>/dev/null || echo unknown)"
+      changes_between "$PV" "$SRC_VERSION" | while IFS= read -r line; do say "change $line"; done
       exit 0
     fi
   else

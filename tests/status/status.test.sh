@@ -11,6 +11,7 @@ expect_ok "安装后钩子已启用" has "hooks: enabled"
 expect_ok "输出工作流版本" has "swf_version: $(cat "$ROOT/VERSION")"
 expect_ok "无材料时为阶段 A" has "stage: A 准备材料"
 expect_ok "阶段 A 下一步为 swf-2-bootstrap P1" next swf-2-bootstrap P1
+expect_ok "阶段 A 输出一行进度" sh -c "sh swf/status.sh | grep -q '^summary: 阶段 A 准备材料｜'"
 
 mkdir -p docs/inputs/ui/exact && echo png > docs/inputs/ui/exact/F001-login.png
 expect_ok "深层设计图计入需求材料" has "stage: B 梳理需求"
@@ -39,6 +40,7 @@ FF=docs/features/F003-c.md
 printf '# F003 丙\n\n## 任务\n- [ ] T1 实现\n\n## 进度\n' > "$FF"
 git add -A && git commit -q -m "docs: F003 功能文件" || abort "feat 提交失败"
 expect_ok "有未勾选任务时下一步为 swf-3-feature P7" next swf-3-feature P7
+expect_ok "开发中时输出一行进度（功能完成数与任务进度）" sh -c "sh swf/status.sh | grep -q '^summary: 阶段 E 功能开发｜功能 0/1 已完成｜F003 丙（开发中），任务 0/1｜下一步：'"
 
 printf '# F003 丙\n\n## 任务\n- [x] T1 实现\n\n## 进度\n- 任务：T1 完成\n' > "$FF"
 git commit -q -am "feat: F003 完成 T1" || abort "feat 提交失败"
