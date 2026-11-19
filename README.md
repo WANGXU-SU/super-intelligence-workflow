@@ -41,15 +41,56 @@ powershell -File install/install.ps1 <项目目录> --tools claude
 
 可选参数：
 
-- `--tools`：把 Skill 分发到对应工具目录，可选 `claude`、`codex`、`cursor`、`gemini`、`copilot`；
+- `--tools`：把 Skill 分发到对应工具的项目级目录，可选 `claude`、`codex`、`cursor`、`gemini`、`copilot`（目录去重规则见下方表格）；
 - `--with-standards`：生成 `docs/standards/`；
 - `--with-ui`：生成 `docs/inputs/ui/{exact,reference}/`；
-- `--force`：覆盖已存在且非 SWF 生成的 `AGENTS.md` / `CLAUDE.md` / `GEMINI.md`。
-- `--user`：用户级安装 Skill（目前仅 `claude`，装到 `~/.claude/skills`），并在 `swf-1-session/swf-dist/` 附带发布包；可不带项目目录单独使用。
+- `--force`：覆盖已存在且非 SWF 生成的 `AGENTS.md` / `CLAUDE.md` / `GEMINI.md`（覆盖前备份为 `*.swf-bak`）。不加时，含自定义内容的 `CLAUDE.md` / `GEMINI.md` 一律保留，只要其中有一行 `@AGENTS.md` 即可。
 
 升级时重复执行同一命令即可：`swf/` 整包替换，`docs/`、`scripts/project-checks.sh`、`.swf.local.md` 不会被改动。
 
+### 用户级安装 Skill（一次装到全部工具）
+
+```powershell
+powershell -File install/install.ps1 --user --link
+```
+
+- `--user`：装到用户目录，所有项目可用；不带 `--tools` 时默认全部五个工具，可用 `--tools claude,codex` 限定。
+- `--link`（推荐）：把各 Skill 目录链接到本仓库的 `skills/`（Windows 用目录联接，无需管理员权限），**之后修改本仓库即对所有工具生效**，无需重装。代价：本仓库移动或删除后链接失效，重跑一次即可。
+- 不加 `--link` 时为复制，并在 `swf-1-session/swf-dist/` 附带发布包；改了仓库须重跑。
+
+各工具读取的 Skill 目录有重叠，安装时只装必要的目录，避免同一工具读到两份：
+
+| 目录（用户级 `~/…` / 项目级） | 读取的工具 | 何时安装 |
+|---|---|---|
+| `.claude/skills` | Claude Code、Cursor、Copilot CLI | 选了 `claude` |
+| `.agents/skills` | Codex、Gemini CLI、Copilot CLI | 选了 `codex` 或 `gemini` |
+| `.cursor/skills` | Cursor | 选了 `cursor` 且未选 `claude` |
+| `~/.copilot/skills` / `.github/skills` | Copilot CLI | 选了 `copilot` 且未选 `claude`、`codex`、`gemini` |
+
+Gemini CLI 的 Agent Skills 如尚未启用，需在其设置中开启。全选时 Copilot CLI 会读到 `.claude/skills` 与 `.agents/skills` 两处的同名 Skill，它如何处理同名尚未核实；只用 Copilot 时可单独 `--tools copilot`。
+
+**升级已接入的项目**：项目里的 `swf/`、`AGENTS.md` 是提交进项目仓库的副本，不会随本仓库自动变化。本仓库每次改规则都要升版本号（`VERSION`、`template/swf/VERSION`、`.claude-plugin/plugin.json`），项目开场时 `swf-1-session` 检测到版本不同会询问是否升级。
+
 Claude Code 用户也可以用插件市场安装 Skill：`/plugin marketplace add <本仓库的 Git 地址或本地路径>`，再 `/plugin install super-intelligence-workflow@swf`。插件包含完整发布包，`swf-1-session` 可直接自动接入项目。
+
+### 会话启动钩子（Claude Code，可选）
+
+`skills/swf-1-session/scripts/session-start.sh` 在会话开始时自动运行项目的 `swf/status.sh`，把阶段与下一步作为上下文交给 AI，不再依赖 AI 记得“开场先跑 status.sh”；未接入 SWF 的目录不输出任何内容，也不会阻断会话。
+
+- **插件方式安装**：已随插件的 `hooks/hooks.json` 自动启用。
+- **用户级安装**（`--user`）：在 `~/.claude/settings.json` 中加入（路径按实际 Skill 目录调整）：
+
+```json
+{
+  "hooks": {
+    "SessionStart": [
+      { "hooks": [ { "type": "command", "command": "sh \"$HOME/.claude/skills/swf-1-session/scripts/session-start.sh\"" } ] }
+    ]
+  }
+}
+```
+
+其他工具没有对应机制，仍按 `AGENTS.md` §0 由 AI 开场运行。
 
 本仓库只是普通 Git 仓库，推送到 GitHub、GitLab 还是公司内网 Git 服务由使用者自行决定。
 

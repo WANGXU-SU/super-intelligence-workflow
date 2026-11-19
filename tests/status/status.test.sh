@@ -54,6 +54,15 @@ expect_ok "审查没有问题时下一步为 swf-5-ship P12" next swf-5-ship P12
 git checkout -q main
 expect_ok "在 main 上也能读取功能分支的进度" next swf-5-ship P12
 
+# Windows：PowerShell 包装能找到 Git 自带的 sh 并正常输出中文
+if command -v powershell.exe >/dev/null 2>&1; then
+  if powershell.exe -NoProfile -File swf/sh.ps1 swf/status.sh 2>/dev/null | tr -d '\r' | grep -qx "stage: E 功能开发"; then
+    ok "PowerShell 包装可运行 status.sh 且中文不乱码"
+  else
+    ng "PowerShell 包装可运行 status.sh 且中文不乱码"
+  fi
+fi
+
 git config --unset core.hooksPath
 expect_ok "未启用钩子时输出 disabled" has "hooks: disabled"
 expect_ok "未启用钩子时下一步优先为初始化" next swf-1-session P0

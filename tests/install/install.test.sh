@@ -1,0 +1,91 @@
+#!/bin/sh
+# 安装脚本测试：工具选择、目录去重、复制 / 链接模式切换。
+# 安全约束：所有用例都对临时目录里的仓库副本执行，链接只指向该副本，绝不触碰本仓库。
+. "$(dirname "$0")/../lib.sh"
+
+R=$(mktemp -d) || abort "无法创建临时目录"
+case "$R" in ""|"$ROOT"|"$ROOT"/*) abort "临时目录位置异常：$R" ;; esac
+SRC="$R/src"
+mkdir -p "$SRC" && cp -R "$ROOT/install" "$ROOT/skills" "$ROOT/template" "$ROOT/VERSION" "$SRC/" || abort "复制仓库副本失败"
+rm -rf "$SRC"/skills/*/swf-dist
+INS="$SRC/install/install.sh"
+
+# fresh：换一个新的 HOME；inst：以当前 HOME 运行安装脚本（非交互）
+fresh() { export HOME="$R/home$1"; mkdir -p "$HOME"; }
+inst() { sh "$INS" "$@" < /dev/null > "$R/out" 2>&1; }
+count() { ls -d "$1"/swf-* 2>/dev/null | wc -l | tr -d ' '; }
+is_link() { [ -L "$1" ]; }
+no_dir() { [ ! -e "$1" ]; }
+
+# 1. 非交互且未指定 --tools：默认全部，只装两个去重后的目录
+fresh 1; inst --user
+expect_ok "默认全部：~/.claude/skills 有 6 个 Skill" test "$(count "$HOME/.claude/skills")" = 6
+expect_ok "默认全部：~/.agents/skills 有 6 个 Skill" test "$(count "$HOME/.agents/skills")" = 6
+expect_ok "默认全部：不重复安装到 ~/.cursor/skills" no_dir "$HOME/.cursor/skills"
+expect_ok "默认全部：不重复安装到 ~/.copilot/skills" no_dir "$HOME/.copilot/skills"
+
+# 2. 单选各工具时装到其自身读取的目录
+fresh 2; inst --user --tools cursor
+expect_ok "只选 cursor 时装到 ~/.cursor/skills" test "$(count "$HOME/.cursor/skills")" = 6
+expect_ok "只选 cursor 时不装 ~/.claude/skills" no_dir "$HOME/.claude/skills"
+fresh 3; inst --user --tools copilot
+expect_ok "只选 copilot 时装到 ~/.copilot/skills" test "$(count "$HOME/.copilot/skills")" = 6
+fresh 4; inst --user --tools gemini
+expect_ok "只选 gemini 时装到 ~/.agents/skills" test "$(count "$HOME/.agents/skills")" = 6
+fresh 5; inst --user --tools all
+expect_ok "--tools all 等同全部" test "$(count "$HOME/.agents/skills")" = 6
+fresh 6
+expect_fail "未知工具时报错退出" inst --user --tools vscode
+
+# 3. 交互选择：序号多选、a 为全部、无法识别时重问
+fresh 7
+printf '2, 4\n' | SWF_INSTALL_PROMPT=1 sh "$INS" --user > /dev/null 2>&1
+expect_ok "交互选 2,4 时装 codex 与 cursor" test "$(count "$HOME/.agents/skills")" = 6 -a "$(count "$HOME/.cursor/skills")" = 6
+expect_ok "交互选 2,4 时不装 claude" no_dir "$HOME/.claude/skills"
+fresh 8
+printf 'x\na\n' | SWF_INSTALL_PROMPT=1 sh "$INS" --user > /dev/null 2>&1
+expect_ok "交互输入无法识别后重选 a 为全部" test "$(count "$HOME/.claude/skills")" = 6 -a "$(count "$HOME/.agents/skills")" = 6
+
+# 4. 链接模式：指向仓库副本，不在仓库里生成附带发布包，链接安装的 Skill 能自动接入项目
+fresh 9; inst --user --link --tools claude
+expect_ok "链接模式：Skill 目录为链接" is_link "$HOME/.claude/skills/swf-1-session"
+expect_ok "链接模式：内容来自仓库" cmp -s "$HOME/.claude/skills/swf-3-feature/SKILL.md" "$SRC/skills/swf-3-feature/SKILL.md"
+expect_ok "链接模式：不在仓库里生成 swf-dist" no_dir "$SRC/skills/swf-1-session/swf-dist"
+mkdir -p "$R/proj" && (cd "$R/proj" && git init -q -b main)
+(cd "$R/proj" && sh "$HOME/.claude/skills/swf-1-session/scripts/bootstrap.sh") > "$R/out" 2>/dev/null
+expect_ok "链接安装的 Skill 能定位仓库并自动接入项目" grep -q '^bootstrap: installed' "$R/out"
+
+# 5. 链接与复制互相切换：只删链接本身，仓库副本完好
+inst --user --tools claude
+expect_ok "链接改为复制后仓库副本的 Skill 仍完整" test "$(count "$SRC/skills")" = 6 -a -f "$SRC/skills/swf-1-session/SKILL.md"
+expect_fail "链接改为复制后不再是链接" is_link "$HOME/.claude/skills/swf-1-session"
+expect_ok "链接改为复制后附带发布包" test -f "$HOME/.claude/skills/swf-1-session/swf-dist/template/swf/VERSION"
+inst --user --link --tools claude
+expect_ok "复制改回链接后为链接" is_link "$HOME/.claude/skills/swf-1-session"
+inst --user --link --tools claude
+expect_ok "重复链接安装后仓库副本仍完整" test "$(count "$SRC/skills")" = 6 -a -f "$SRC/skills/swf-6-change/SKILL.md"
+
+# 6. 项目级 --tools 同样去重
+mkdir -p "$R/p2" && (cd "$R/p2" && git init -q -b main)
+sh "$INS" "$R/p2" --tools all > /dev/null 2>&1
+expect_ok "项目级全选：.claude/skills 与 .agents/skills 各 6 个" test "$(count "$R/p2/.claude/skills")" = 6 -a "$(count "$R/p2/.agents/skills")" = 6
+expect_ok "项目级全选：不重复生成 .cursor/skills 与 .github/skills" test ! -e "$R/p2/.cursor/skills" -a ! -e "$R/p2/.github/skills"
+
+# 7. 根目录入口文件：含自定义内容的 CLAUDE.md / GEMINI.md 不被覆盖；--force 先备份
+P3="$R/p3"; mkdir -p "$P3" && (cd "$P3" && git init -q -b main)
+printf '# 我的团队约定\n- 接口统一返回 Result\n\n@AGENTS.md\n' > "$P3/CLAUDE.md"
+printf '# 只给 Gemini 的说明\n' > "$P3/GEMINI.md"
+sh "$INS" "$P3" < /dev/null > /dev/null 2>&1
+expect_ok "含自定义内容且转发 AGENTS.md 的 CLAUDE.md 被保留" grep -q '接口统一返回 Result' "$P3/CLAUDE.md"
+expect_ok "未转发 AGENTS.md 的 GEMINI.md 也被保留" grep -q '只给 Gemini 的说明' "$P3/GEMINI.md"
+sh "$INS" "$P3" < /dev/null > /dev/null 2>&1
+expect_ok "重复安装后 CLAUDE.md 仍被保留" grep -q '接口统一返回 Result' "$P3/CLAUDE.md"
+sh "$INS" "$P3" --force < /dev/null > /dev/null 2>&1
+expect_ok "--force 覆盖 CLAUDE.md 为模板" cmp -s "$P3/CLAUDE.md" "$SRC/template/CLAUDE.md"
+expect_ok "--force 覆盖前备份原 CLAUDE.md" grep -q '接口统一返回 Result' "$P3/CLAUDE.md.swf-bak"
+
+# 清理：先拆掉链接，再删除临时目录
+for d in "$R"/home*/.claude/skills "$R"/home*/.agents/skills; do
+  for l in "$d"/swf-*; do [ -L "$l" ] && { MSYS2_ARG_CONV_EXCL="*" cmd /c rmdir "$(cygpath -w "$l" 2>/dev/null)" >/dev/null 2>&1 || rm -f "$l"; }; done
+done
+finish
