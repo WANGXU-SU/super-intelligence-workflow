@@ -88,7 +88,7 @@ macOS / Linux 用 `sh install/install.sh <项目目录>`。可选参数：
 
 ## 自动接入与升级
 
-用户级或插件方式安装 Skill 后，在还没接入 SWF 的项目中调用任意一个 SWF Skill，都会先运行 `swf-1-session/scripts/onboard.sh` 自动接入：找到发布包（顺序为 `SWF_HOME` 环境变量 → Skill 附带的 `swf-dist/` → 插件或本仓库根目录），复制 `AGENTS.md`、`CLAUDE.md`、`GEMINI.md`、`swf/`，再运行 `swf/init.sh`。新增的文件不会自动提交。
+用户级或插件方式安装 Skill 后，在还没接入 SWF 的项目中调用任意一个 SWF Skill，都会先运行 `swf-1-session/scripts/onboard.sh` 自动接入：找到发布包（顺序为 `SWF_HOME` 环境变量 → Skill 附带的 `swf-dist/` → 插件或本仓库根目录），复制 `AGENTS.md`、`CLAUDE.md`、`GEMINI.md`、`swf/`，再运行 `swf/init.sh`。接入后 AI 会列出生成的文件，请你选择“提交”或“我先看看”，你选择之前不会提交。
 
 以下情况脚本会停止，不改动任何文件，交给开发者决定：已有不是 SWF 的 `AGENTS.md`；目标目录不是 Git 仓库且不为空；目标是用户主目录、磁盘根目录或 SWF 发布仓库本身；找不到发布包。已有不是 SWF 的 `CLAUDE.md` / `GEMINI.md` 时保留原文件，并提示补一行 `@AGENTS.md`。
 
