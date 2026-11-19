@@ -8,3 +8,7 @@
 - 新增安装 / 升级脚本 `install/install.sh` 与 Windows 包装 `install/install.ps1`。
 - `status.sh` 新增 `swf_version` 输出。
 - 新增钩子与 status.sh 的隔离仓库测试（不绑定任何代码托管平台）。
+- `swf-1-session` 新增自动接入脚本 `scripts/bootstrap.sh`：项目缺少 `AGENTS.md` 或 `swf/` 时自动复制并初始化，不安全的情况停止交给开发者；其他 5 个 Skill 的前置检查改为转交该脚本。
+- `install.sh` 新增 `--user`：用户级安装 Skill 并附带发布包。
+- 修正插件市场清单中的插件名为 `super-intelligence-workflow`，与安装命令一致。
+- 修正 `install.ps1`：改为纯 ASCII，避免 Windows PowerShell 5.1 按 GBK 读取时解析失败；`sh.exe` 改为从 `git.exe` 所在目录向上查找，兼容 Git 位于 `mingw64/bin` 下的情况。

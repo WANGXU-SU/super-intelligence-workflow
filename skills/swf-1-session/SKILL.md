@@ -7,9 +7,14 @@ description: 【1 会话开场与交接】SWF 工作流：新会话开场查看�
 
 覆盖 `swf/prompts.md` 的 P0、P8、P14。
 
-## 前置检查
+## 前置检查（含自动接入）
 
-1. 确认项目根目录存在 `AGENTS.md` 与 `swf/`；不存在则停止，提示开发者先运行 SWF 发布仓库的 `install/install.sh`（Windows 用 `install/install.ps1`）。
+1. 项目根目录（Git 仓库根；不是 Git 仓库时为当前目录）缺少 `AGENTS.md` 或 `swf/` 时，运行本 Skill 目录下的接入脚本：`sh <本 Skill 目录>/scripts/bootstrap.sh`（Windows 命令行没有 `sh` 时，用 Git for Windows 的 `sh.exe`）。脚本自动定位 SWF 发布包，复制 `AGENTS.md`、`CLAUDE.md`、`GEMINI.md`、`swf/` 并运行 `swf/init.sh`。按输出中 `bootstrap:` 开头的行处理：
+   - `installed`：告诉开发者“已自动接入 SWF（版本 x）”及生成的文件；新增文件**不自动提交**，提醒开发者审阅后提交。
+   - `present`：已接入，继续下一步。
+   - `version-mismatch <项目版本> <发布包版本>`：告知两个版本并询问是否升级；开发者同意后加 `--upgrade` 重跑。不升级也可以继续。
+   - `warn <说明>`：原样转告开发者。
+   - `blocked <原因>` 或 `failed <说明>`：停止，原样转告原因并请开发者处理。**不要绕过**：不要手动复制文件，也不要改用 `--force`。
 2. 完整阅读 `AGENTS.md`（本会话尚未读过时），运行 `sh swf/status.sh`。
 
 ## 选择子步骤
