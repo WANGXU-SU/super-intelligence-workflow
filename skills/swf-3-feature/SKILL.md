@@ -9,7 +9,7 @@ description: 【3 功能开发】SWF 工作流阶段 E：起草或续写功能�
 
 ## 前置检查
 
-1. 确认项目根目录存在 `AGENTS.md` 与 `swf/`；不存在则停止，提示开发者先运行 SWF 发布仓库的 `install/install.sh`（Windows 用 `install/install.ps1`）。
+1. 确认项目根目录存在 `AGENTS.md` 与 `swf/`；不存在时按同级 `swf-1-session` Skill「前置检查」第 1 条运行其 `scripts/bootstrap.sh` 自动接入（脚本在 `<本 Skill 目录>/../swf-1-session/scripts/`），并按其输出处理；`blocked` 或 `failed` 时停止。
 2. 完整阅读 `AGENTS.md`（本会话尚未读过时），运行 `sh swf/status.sh`。
 
 ## 选择子步骤

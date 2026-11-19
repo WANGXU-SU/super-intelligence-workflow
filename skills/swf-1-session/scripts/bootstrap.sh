@@ -1,0 +1,95 @@
+#!/bin/sh
+# SWF 自动接入脚本：项目缺少 AGENTS.md 或 swf/ 时，自动定位 SWF 发布包并调用 install/install.sh 完成复制与初始化。
+# 用法：sh <swf-1-session 目录>/scripts/bootstrap.sh [目标目录] [--upgrade]
+# 输出以 "bootstrap: " 开头的状态行，供 AI 判断下一步：
+#   present                      已接入，无需处理
+#   installed <版本>             已自动接入（新增文件未提交）
+#   version-mismatch <项目> <发布包>  已接入但版本不同（加 --upgrade 重跑可升级）
+#   warn <说明>                  已处理，但有需要告知开发者的事项
+#   blocked <原因>               不安全或无法自动处理，已停止且未改动任何文件（退出码 10）
+#   failed <说明>                安装脚本执行失败（退出码 1）
+# 兼容：只依赖 POSIX sh 与 git；Windows 下用 Git for Windows 自带的 sh 运行。
+
+set -eu
+
+SKILL_DIR=$(cd "$(dirname "$0")/.." && pwd)
+TARGET=""
+UPGRADE=0
+for arg in "$@"; do
+  case "$arg" in
+    --upgrade) UPGRADE=1 ;;
+    *) TARGET=$arg ;;
+  esac
+done
+
+say() { printf 'bootstrap: %s\n' "$*"; }
+block() { say "blocked $*"; exit 10; }
+
+# 1. 定位项目根目录：Git 仓库取仓库根，否则取目标目录本身
+[ -n "$TARGET" ] || TARGET=$(pwd)
+[ -d "$TARGET" ] || block "目录不存在：$TARGET"
+TARGET=$(cd "$TARGET" && pwd)
+IN_GIT=0
+if TOP=$(cd "$TARGET" && git rev-parse --show-toplevel 2>/dev/null); then
+  TARGET=$(cd "$TOP" && pwd)
+  IN_GIT=1
+fi
+
+# 2. 安全检查：不在用户主目录、盘符根目录或 SWF 发布仓库本身安装
+HOME_DIR=$(cd "${HOME:-/nonexistent}" 2>/dev/null && pwd || echo "")
+case "$TARGET" in
+  /|/[A-Za-z]|[A-Za-z]:|[A-Za-z]:/) block "目标是磁盘根目录（$TARGET），请在具体项目目录中使用" ;;
+esac
+[ "$TARGET" != "$HOME_DIR" ] || block "目标是用户主目录（$TARGET），请在具体项目目录中使用"
+if [ -f "$TARGET/install/install.sh" ] && [ -d "$TARGET/template/swf" ]; then
+  block "目标是 SWF 发布仓库本身（$TARGET），不在发布仓库里安装工作流"
+fi
+
+is_swf_file() { grep -q 'Super Intelligence Workflow\|@AGENTS.md' "$1" 2>/dev/null; }
+project_version() { tr -d '\r\n' < "$TARGET/swf/VERSION" 2>/dev/null || echo unknown; }
+
+# 3. 定位 SWF 发布包：环境变量 SWF_HOME > Skill 附带的 swf-dist/ > 插件或发布仓库根目录
+SRC=""
+for c in "${SWF_HOME:-}" "$SKILL_DIR/swf-dist" "$SKILL_DIR/../.."; do
+  [ -n "$c" ] || continue
+  if [ -f "$c/install/install.sh" ] && [ -f "$c/template/swf/VERSION" ]; then
+    SRC=$(cd "$c" && pwd)
+    break
+  fi
+done
+SRC_VERSION=""
+[ -z "$SRC" ] || SRC_VERSION=$(tr -d '\r\n' < "$SRC/template/swf/VERSION")
+
+# 4. 已接入：只比较版本，不自动升级
+if [ -f "$TARGET/AGENTS.md" ] && is_swf_file "$TARGET/AGENTS.md" && [ -d "$TARGET/swf" ]; then
+  PV=$(project_version)
+  if [ -n "$SRC_VERSION" ] && [ "$PV" != "$SRC_VERSION" ]; then
+    if [ "$UPGRADE" -eq 0 ]; then
+      say "version-mismatch $PV $SRC_VERSION"
+      exit 0
+    fi
+  else
+    say "present"
+    exit 0
+  fi
+fi
+
+# 5. 未接入（或确认升级）：逐项检查能否安全自动安装
+[ -n "$SRC" ] || block "找不到 SWF 发布包（可设置环境变量 SWF_HOME 指向 SWF 仓库，或在 SWF 仓库运行 install/install.sh）"
+if [ -f "$TARGET/AGENTS.md" ] && ! is_swf_file "$TARGET/AGENTS.md"; then
+  block "项目已有非 SWF 的 AGENTS.md，需开发者决定手动合并或在 SWF 仓库运行 install/install.sh --force 覆盖"
+fi
+if [ "$IN_GIT" -eq 0 ] && [ -n "$(ls -A "$TARGET")" ]; then
+  block "目标不是 Git 仓库且目录非空（$TARGET），请先确认这是项目根目录并执行 git init，或在空目录中使用"
+fi
+
+if ! sh "$SRC/install/install.sh" "$TARGET" >&2; then
+  say "failed install/install.sh 执行失败，可能已有部分文件写入，详见上方输出"
+  exit 1
+fi
+for f in CLAUDE.md GEMINI.md; do
+  if [ -f "$TARGET/$f" ] && ! is_swf_file "$TARGET/$f"; then
+    say "warn $f 已存在且未转发 AGENTS.md，已保留原文件；请在其中加一行 @AGENTS.md，否则对应工具新会话不会加载工作流规则"
+  fi
+done
+say "installed $(project_version)"

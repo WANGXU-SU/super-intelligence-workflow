@@ -1,6 +1,7 @@
 #!/bin/sh
 # SWF 安装 / 升级脚本（幂等）：把 template/ 复制进目标项目，并按需分发 skills/。
 # 用法：sh install/install.sh <目标项目目录> [--tools claude,codex,cursor,gemini,copilot] [--force] [--with-standards] [--with-ui]
+#       sh install/install.sh --user [--tools claude]   （用户级安装 Skill，并附带发布包供 swf-1-session 自动接入项目）
 
 set -eu
 
@@ -8,6 +9,7 @@ SRC=$(cd "$(dirname "$0")/.." && pwd)
 TARGET=""
 TOOLS=""
 FORCE=0
+USER_MODE=0
 INIT_ARGS=""
 
 while [ $# -gt 0 ]; do
@@ -15,8 +17,9 @@ while [ $# -gt 0 ]; do
     --tools) TOOLS="$2"; shift 2 ;;
     --tools=*) TOOLS="${1#--tools=}"; shift ;;
     --force) FORCE=1; shift ;;
+    --user) USER_MODE=1; shift ;;
     --with-standards|--with-ui) INIT_ARGS="$INIT_ARGS $1"; shift ;;
-    -h|--help) sed -n '2,3p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,4p' "$0"; exit 0 ;;
     *)
       if [ -z "$TARGET" ]; then TARGET="$1"; shift
       else printf '[install] 未知参数：%s\n' "$1" >&2; exit 2
@@ -24,6 +27,33 @@ while [ $# -gt 0 ]; do
       ;;
   esac
 done
+
+# 用户级安装：Skill 复制到用户目录，并在 swf-1-session/swf-dist/ 附带发布包（template/ + 安装脚本），
+# 使 swf-1-session 在未接入的项目里能自动复制并初始化，无需再回到本仓库执行。
+if [ "$USER_MODE" -eq 1 ]; then
+  [ -n "${HOME:-}" ] || { printf '[install] 未设置 HOME，无法定位用户目录\n' >&2; exit 2; }
+  OLD_IFS=$IFS; IFS=','
+  for tool in ${TOOLS:-claude}; do
+    case "$tool" in
+      claude) udir="$HOME/.claude/skills" ;;
+      *) printf '[install] 暂不支持 %s 的用户级安装（目录未核实），请改用项目级 --tools\n' "$tool" >&2; continue ;;
+    esac
+    mkdir -p "$udir"
+    for s in "$SRC"/skills/swf-*; do
+      rm -rf "$udir/$(basename "$s")"
+      cp -R "$s" "$udir/"
+    done
+    dist="$udir/swf-1-session/swf-dist"
+    mkdir -p "$dist/install"
+    cp -R "$SRC/template" "$dist/template"
+    cp "$SRC/install/install.sh" "$dist/install/install.sh"
+    cp "$SRC/VERSION" "$dist/VERSION"
+    printf '[install] 已安装用户级 Skill 到 %s（附带发布包 %s）\n' "$udir" "$(cat "$SRC/VERSION")"
+  done
+  IFS=$OLD_IFS
+  [ -n "$TARGET" ] || exit 0
+  TOOLS=""
+fi
 
 [ -n "$TARGET" ] || { printf '[install] 请指定目标项目目录\n' >&2; exit 2; }
 [ -d "$TARGET" ] || { printf '[install] 目录不存在：%s\n' "$TARGET" >&2; exit 2; }

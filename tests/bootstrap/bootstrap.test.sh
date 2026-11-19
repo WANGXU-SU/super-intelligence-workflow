@@ -1,0 +1,83 @@
+#!/bin/sh
+# swf-1-session 自动接入脚本测试：全部在临时目录中运行，HOME 也指向临时目录
+. "$(dirname "$0")/../lib.sh"
+BS="$ROOT/skills/swf-1-session/scripts/bootstrap.sh"
+
+R=$(mktemp -d) || abort "无法创建临时目录"
+case "$R" in ""|"$ROOT"|"$ROOT"/*) abort "临时目录位置异常：$R" ;; esac
+export HOME="$R/home"
+mkdir -p "$HOME"
+
+# run <目录> [参数...]：在目录中运行脚本，输出写入 $R/out
+run() { d=$1; shift; (cd "$d" && sh "$BS" "$@") > "$R/out" 2>/dev/null; echo $? > "$R/rc"; }
+says() { grep -q "^bootstrap: $1" "$R/out"; }
+rc_is() { [ "$(cat "$R/rc")" = "$1" ]; }
+newgit() { mkdir -p "$1" && (cd "$1" && git init -q -b main); }
+
+# 1. 空 Git 仓库：自动接入
+newgit "$R/p1"
+run "$R/p1"
+expect_ok "空 Git 仓库自动接入" says "installed $(cat "$ROOT/VERSION")"
+expect_ok "接入后生成 AGENTS.md 与 swf/" test -f "$R/p1/AGENTS.md" -a -f "$R/p1/swf/status.sh"
+expect_ok "接入后钩子已启用" test "$(cd "$R/p1" && git config core.hooksPath)" = "swf/hooks"
+
+# 2. 子目录中运行：定位到仓库根，且再次运行为 present
+mkdir -p "$R/p1/src/deep"
+run "$R/p1/src/deep"
+expect_ok "已接入时输出 present（子目录定位到仓库根）" says "present"
+expect_fail "子目录中不会重复生成 AGENTS.md" test -f "$R/p1/src/deep/AGENTS.md"
+
+# 3. 版本不同：只提示，--upgrade 才升级
+printf '0.0.0\n' > "$R/p1/swf/VERSION"
+run "$R/p1"
+expect_ok "版本不同时提示 version-mismatch" says "version-mismatch 0.0.0 $(cat "$ROOT/VERSION")"
+expect_ok "未加 --upgrade 不改动 swf/" grep -qx '0.0.0' "$R/p1/swf/VERSION"
+run "$R/p1" --upgrade
+expect_ok "加 --upgrade 后完成升级" says "installed $(cat "$ROOT/VERSION")"
+
+# 4. 空的非 Git 目录：接入并初始化 Git
+mkdir -p "$R/p2"
+run "$R/p2"
+expect_ok "空的非 Git 目录自动接入" says "installed"
+expect_ok "空的非 Git 目录接入后已是 Git 仓库" test -d "$R/p2/.git"
+
+# 5. 非空的非 Git 目录：拒绝且不改动
+mkdir -p "$R/p3" && echo x > "$R/p3/a.txt"
+run "$R/p3"
+expect_ok "非空的非 Git 目录被拒（退出码 10）" rc_is 10
+expect_fail "被拒时不生成 swf/" test -d "$R/p3/swf"
+
+# 6. 已有非 SWF 的 AGENTS.md：拒绝且原文件不变
+newgit "$R/p4" && echo '# 我自己的规则' > "$R/p4/AGENTS.md"
+run "$R/p4"
+expect_ok "已有非 SWF 的 AGENTS.md 被拒" says "blocked"
+expect_ok "原 AGENTS.md 未被改动" grep -qx '# 我自己的规则' "$R/p4/AGENTS.md"
+
+# 7. 已有非 SWF 的 CLAUDE.md：接入但给出 warn，原文件保留
+newgit "$R/p5" && echo '# 团队约定' > "$R/p5/CLAUDE.md"
+run "$R/p5"
+expect_ok "已有非 SWF 的 CLAUDE.md 时给出 warn" says "warn CLAUDE.md"
+expect_ok "原 CLAUDE.md 保留" grep -qx '# 团队约定' "$R/p5/CLAUDE.md"
+
+# 8. SWF 发布仓库本身、用户主目录：拒绝
+newgit "$R/p6" && mkdir -p "$R/p6/template/swf" "$R/p6/install" && : > "$R/p6/install/install.sh"
+run "$R/p6"
+expect_ok "SWF 发布仓库本身被拒" says "blocked"
+run "$HOME"
+expect_ok "用户主目录被拒" says "blocked"
+
+# 9. 用户级安装：Skill 附带发布包，脱离本仓库也能自动接入
+sh "$ROOT/install/install.sh" --user >/dev/null 2>&1
+UB="$HOME/.claude/skills/swf-1-session/scripts/bootstrap.sh"
+expect_ok "用户级安装附带发布包" test -f "$HOME/.claude/skills/swf-1-session/swf-dist/template/swf/VERSION"
+expect_ok "用户级安装包含全部 6 个 Skill" test "$(ls -d "$HOME"/.claude/skills/swf-* | wc -l | tr -d ' ')" = 6
+newgit "$R/p7"
+(cd "$R/p7" && sh "$UB") > "$R/out" 2>/dev/null
+expect_ok "用户级 Skill 用附带发布包自动接入" says "installed"
+
+# 10. 找不到发布包：拒绝
+mkdir -p "$R/lone/scripts" && cp "$BS" "$R/lone/scripts/" && newgit "$R/p8"
+(cd "$R/p8" && sh "$R/lone/scripts/bootstrap.sh") > "$R/out" 2>/dev/null
+expect_ok "找不到发布包时被拒" says "blocked 找不到 SWF 发布包"
+
+finish

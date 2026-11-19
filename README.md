@@ -45,10 +45,11 @@ powershell -File install/install.ps1 <项目目录> --tools claude
 - `--with-standards`：生成 `docs/standards/`；
 - `--with-ui`：生成 `docs/inputs/ui/{exact,reference}/`；
 - `--force`：覆盖已存在且非 SWF 生成的 `AGENTS.md` / `CLAUDE.md` / `GEMINI.md`。
+- `--user`：用户级安装 Skill（目前仅 `claude`，装到 `~/.claude/skills`），并在 `swf-1-session/swf-dist/` 附带发布包；可不带项目目录单独使用。
 
 升级时重复执行同一命令即可：`swf/` 整包替换，`docs/`、`scripts/project-checks.sh`、`.swf.local.md` 不会被改动。
 
-Claude Code 用户也可以用插件市场安装 Skill：`/plugin marketplace add <本仓库的 Git 地址或本地路径>`，再 `/plugin install super-intelligence-workflow@swf`。插件只提供 Skill，项目文件仍需运行一次安装脚本。
+Claude Code 用户也可以用插件市场安装 Skill：`/plugin marketplace add <本仓库的 Git 地址或本地路径>`，再 `/plugin install super-intelligence-workflow@swf`。插件包含完整发布包，`swf-1-session` 可直接自动接入项目。
 
 本仓库只是普通 Git 仓库，推送到 GitHub、GitLab 还是公司内网 Git 服务由使用者自行决定。
 
@@ -67,7 +68,13 @@ Claude Code 用户也可以用插件市场安装 Skill：`/plugin marketplace ad
 
 ## 开始使用
 
-安装后在项目里让 AI 调用 `swf-1-session`（或直接说“运行 sh swf/status.sh 并告诉我下一步”），按提示推进即可。流程总览见 `template/swf/README.md`。
+安装后在项目里让 AI 调用 `swf-1-session`（或直接说“运行 sh swf/status.sh 并告诉我下一步”），按提示推进即可。
+
+### 自动接入（无需先跑安装脚本）
+
+以用户级（`--user`）或插件方式安装 Skill 后，在任何还没接入 SWF 的项目里调用 `swf-1-session`（其他 5 个 Skill 同样会转交），它会运行 `scripts/bootstrap.sh`：自动定位发布包（`SWF_HOME` > Skill 附带的 `swf-dist/` > 插件或本仓库根目录），复制 `AGENTS.md`、`CLAUDE.md`、`GEMINI.md`、`swf/` 并运行 `swf/init.sh`。新增文件不会自动提交。
+
+以下情况脚本会停止且不改动任何文件，交给开发者决定：已有非 SWF 的 `AGENTS.md`；目标不是 Git 仓库且目录非空；目标是用户主目录、磁盘根目录或 SWF 发布仓库本身；找不到发布包。已有非 SWF 的 `CLAUDE.md` / `GEMINI.md` 时保留原文件并提示补一行 `@AGENTS.md`。已接入但版本不同时只提示，开发者同意后才加 `--upgrade` 升级。流程总览见 `template/swf/README.md`。
 
 ## 开发
 
