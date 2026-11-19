@@ -4,7 +4,8 @@
 # 输出以 "bootstrap: " 开头的状态行，供 AI 判断下一步：
 #   present                      已接入，无需处理
 #   installed <版本>             已自动接入（新增文件未提交）
-#   version-mismatch <项目> <发布包>  已接入但版本不同（加 --upgrade 重跑可升级）
+#   version-mismatch <项目> <发布包>  已接入且发布包更新（加 --upgrade 重跑可升级）
+#   source-older <项目> <发布包>  已接入但发布包比项目旧（Skill 附带的发布包过期，需重装 Skill；不会降级）
 #   warn <说明>                  已处理，但有需要告知开发者的事项
 #   blocked <原因>               不安全或无法自动处理，已停止且未改动任何文件（退出码 10）
 #   failed <说明>                安装脚本执行失败（退出码 1）
@@ -12,7 +13,7 @@
 
 set -eu
 
-SKILL_DIR=$(cd "$(dirname "$0")/.." && pwd)
+SKILL_DIR=$(cd "$(dirname "$0")/.." && pwd -P)   # -P：链接安装时解析到 SWF 仓库内的真实路径
 TARGET=""
 UPGRADE=0
 for arg in "$@"; do
@@ -60,10 +61,31 @@ done
 SRC_VERSION=""
 [ -z "$SRC" ] || SRC_VERSION=$(tr -d '\r\n' < "$SRC/template/swf/VERSION")
 
-# 4. 已接入：只比较版本，不自动升级
+# 比较版本号（按数字逐段比较）：输出 -1 / 0 / 1；无法解析的版本（如 unknown）视为最旧
+ver_cmp() {
+  awk -v a="$1" -v b="$2" 'BEGIN {
+    va = (a ~ /^[0-9]+(\.[0-9]+)*$/); vb = (b ~ /^[0-9]+(\.[0-9]+)*$/)
+    if (!va || !vb) { print (va == vb ? 0 : (va ? 1 : -1)); exit }
+    na = split(a, x, "."); nb = split(b, y, "."); n = (na > nb ? na : nb)
+    for (i = 1; i <= n; i++) {
+      p = (i <= na ? x[i] + 0 : 0); q = (i <= nb ? y[i] + 0 : 0)
+      if (p < q) { print -1; exit }
+      if (p > q) { print 1; exit }
+    }
+    print 0
+  }'
+}
+
+# 4. 已接入：只比较版本，不自动升级；发布包比项目旧时绝不“升级”，避免降级
 if [ -f "$TARGET/AGENTS.md" ] && is_swf_file "$TARGET/AGENTS.md" && [ -d "$TARGET/swf" ]; then
   PV=$(project_version)
-  if [ -n "$SRC_VERSION" ] && [ "$PV" != "$SRC_VERSION" ]; then
+  CMP=0
+  [ -z "$SRC_VERSION" ] || CMP=$(ver_cmp "$PV" "$SRC_VERSION")
+  if [ "$CMP" = "1" ]; then
+    [ "$UPGRADE" -eq 0 ] || block "项目版本 $PV 比发布包 $SRC_VERSION 新，拒绝降级；请先更新 Skill（在 SWF 仓库运行 install --user）"
+    say "source-older $PV $SRC_VERSION"
+    exit 0
+  elif [ "$CMP" = "-1" ]; then
     if [ "$UPGRADE" -eq 0 ]; then
       say "version-mismatch $PV $SRC_VERSION"
       exit 0

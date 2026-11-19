@@ -1,16 +1,51 @@
 #!/bin/sh
 # SWF 安装 / 升级脚本（幂等）：把 template/ 复制进目标项目，并按需分发 skills/。
 # 用法：sh install/install.sh <目标项目目录> [--tools claude,codex,cursor,gemini,copilot] [--force] [--with-standards] [--with-ui]
-#       sh install/install.sh --user [--tools claude]   （用户级安装 Skill，并附带发布包供 swf-1-session 自动接入项目）
+#       sh install/install.sh --user [--link] [--tools all|claude,codex,gemini,cursor,copilot]
+#         用户级安装 Skill；未指定 --tools 时在终端中交互选择（可选全部），非交互环境默认全部。--link 改为链接到本仓库 skills/，之后改仓库即对所有工具生效；
+#         不加 --link 时复制，并在 swf-1-session/swf-dist/ 附带发布包供自动接入项目。
 
 set -eu
 
-SRC=$(cd "$(dirname "$0")/.." && pwd)
+SRC=$(cd "$(dirname "$0")/.." && pwd -P)
 TARGET=""
 TOOLS=""
 FORCE=0
 USER_MODE=0
+LINK=0
 INIT_ARGS=""
+
+is_windows() { case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) return 0 ;; esac; return 1; }
+
+# 删除目录或链接：遇到链接（含 Windows 目录联接）只删链接本身，绝不跟随删除链接目标
+remove_path() {
+  if [ -L "$1" ]; then
+    if is_windows; then
+      MSYS2_ARG_CONV_EXCL="*" cmd /c rmdir "$(cygpath -w "$1")" >/dev/null 2>&1 || rm -f "$1"
+    else
+      rm -f "$1"
+    fi
+  elif [ -e "$1" ]; then
+    rm -rf "$1"
+  fi
+  if [ -e "$1" ] || [ -L "$1" ]; then
+    printf '[install] 无法删除 %s\n' "$1" >&2
+    exit 1
+  fi
+}
+
+# 建立目录链接：Windows 用目录联接（无需管理员权限），其他系统用符号链接
+link_dir() {
+  if is_windows; then
+    MSYS2_ARG_CONV_EXCL="*" cmd /c mklink /J "$(cygpath -w "$2")" "$(cygpath -w "$1")" >/dev/null
+  else
+    ln -s "$1" "$2"
+  fi
+  if [ ! -L "$2" ] || [ ! -f "$2/SKILL.md" ]; then
+    printf '[install] 建立链接失败：%s -> %s\n' "$2" "$1" >&2
+    exit 1
+  fi
+}
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -18,8 +53,9 @@ while [ $# -gt 0 ]; do
     --tools=*) TOOLS="${1#--tools=}"; shift ;;
     --force) FORCE=1; shift ;;
     --user) USER_MODE=1; shift ;;
+    --link) LINK=1; shift ;;
     --with-standards|--with-ui) INIT_ARGS="$INIT_ARGS $1"; shift ;;
-    -h|--help) sed -n '2,4p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,6p' "$0"; exit 0 ;;
     *)
       if [ -z "$TARGET" ]; then TARGET="$1"; shift
       else printf '[install] 未知参数：%s\n' "$1" >&2; exit 2
@@ -28,29 +64,103 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-# 用户级安装：Skill 复制到用户目录，并在 swf-1-session/swf-dist/ 附带发布包（template/ + 安装脚本），
-# 使 swf-1-session 在未接入的项目里能自动复制并初始化，无需再回到本仓库执行。
-if [ "$USER_MODE" -eq 1 ]; then
-  [ -n "${HOME:-}" ] || { printf '[install] 未设置 HOME，无法定位用户目录\n' >&2; exit 2; }
-  OLD_IFS=$IFS; IFS=','
-  for tool in ${TOOLS:-claude}; do
-    case "$tool" in
-      claude) udir="$HOME/.claude/skills" ;;
-      *) printf '[install] 暂不支持 %s 的用户级安装（目录未核实），请改用项目级 --tools\n' "$tool" >&2; continue ;;
-    esac
-    mkdir -p "$udir"
-    for s in "$SRC"/skills/swf-*; do
-      rm -rf "$udir/$(basename "$s")"
+# 用户级安装：各工具读取的用户级 Skill 目录有重叠，只装必要的目录，避免同一工具读到两份：
+#   ~/.claude/skills  Claude Code（Cursor、Copilot CLI 也读取）
+#   ~/.agents/skills  Codex、Gemini CLI（Copilot CLI 也读取）
+#   ~/.cursor/skills  仅当未选 claude 时为 Cursor 安装
+#   ~/.copilot/skills 仅当未选 claude、codex、gemini 时为 Copilot CLI 安装
+install_user_dir() {
+  udir=$1
+  mkdir -p "$udir"
+  for s in "$SRC"/skills/swf-*; do
+    name=$(basename "$s")
+    remove_path "$udir/$name"
+    if [ "$LINK" -eq 1 ]; then
+      link_dir "$s" "$udir/$name"
+    else
       cp -R "$s" "$udir/"
-    done
+    fi
+  done
+  if [ "$LINK" -eq 1 ]; then
+    printf '[install] 已链接 Skill 到 %s（%s；指向 %s/skills，改仓库即生效）\n' "$udir" "$2" "$SRC"
+  else
+    # 附带发布包（template/ + 安装脚本），使 swf-1-session 在未接入的项目里能自动复制并初始化
     dist="$udir/swf-1-session/swf-dist"
     mkdir -p "$dist/install"
     cp -R "$SRC/template" "$dist/template"
     cp "$SRC/install/install.sh" "$dist/install/install.sh"
     cp "$SRC/VERSION" "$dist/VERSION"
-    printf '[install] 已安装用户级 Skill 到 %s（附带发布包 %s）\n' "$udir" "$(cat "$SRC/VERSION")"
+    printf '[install] 已复制 Skill 到 %s（%s；附带发布包 %s）\n' "$udir" "$2" "$(cat "$SRC/VERSION")"
+  fi
+}
+
+ALL_TOOLS="claude,codex,gemini,cursor,copilot"
+
+# 交互选择工具：可多选（逗号或空格分隔，序号或名称均可），a 或直接回车为全部
+choose_tools() {
+  tries=0
+  while [ "$tries" -lt 3 ]; do
+    tries=$((tries + 1))
+    {
+      printf '请选择要安装 Skill 的工具（可多选，用逗号或空格分隔；直接回车 = 全部）：\n'
+      printf '  1) Claude Code\n  2) Codex\n  3) Gemini CLI\n  4) Cursor\n  5) Copilot CLI\n  a) 全部\n'
+      printf '选择：'
+    } >&2
+    IFS= read -r ans || ans=""
+    picked=""
+    bad=""
+    for x in $(printf '%s' "$ans" | tr ',，' '  '); do
+      case "$x" in
+        a|A|all|全部) picked=$ALL_TOOLS; break ;;
+        1|claude) t=claude ;;
+        2|codex) t=codex ;;
+        3|gemini) t=gemini ;;
+        4|cursor) t=cursor ;;
+        5|copilot) t=copilot ;;
+        *) bad="$bad $x"; continue ;;
+      esac
+      case ",$picked," in *",$t,"*) ;; *) picked="${picked:+$picked,}$t" ;; esac
+    done
+    [ -n "$(printf '%s' "$ans" | tr -d ' ,，')" ] || picked=$ALL_TOOLS
+    if [ -z "$bad" ] && [ -n "$picked" ]; then
+      TOOLS=$picked
+      return 0
+    fi
+    printf '[install] 无法识别：%s，请重新选择\n' "${bad:-（空）}" >&2
   done
-  IFS=$OLD_IFS
+  printf '[install] 多次未能识别选择，已退出；也可用 --tools 指定，如 --tools all\n' >&2
+  exit 2
+}
+
+if [ "$USER_MODE" -eq 1 ]; then
+  [ -n "${HOME:-}" ] || { printf '[install] 未设置 HOME，无法定位用户目录\n' >&2; exit 2; }
+  # 未指定 --tools：在终端中交互选择；非交互环境（脚本、CI）默认全部
+  if [ -z "$TOOLS" ]; then
+    if [ -t 0 ] || [ "${SWF_INSTALL_PROMPT:-0}" = "1" ]; then
+      choose_tools
+    else
+      TOOLS=$ALL_TOOLS
+      printf '[install] 非交互环境且未指定 --tools，默认安装到全部工具\n'
+    fi
+  fi
+  [ "$TOOLS" != "all" ] || TOOLS=$ALL_TOOLS
+  printf '[install] 安装到：%s（%s）\n' "$TOOLS" "$([ "$LINK" -eq 1 ] && echo 链接模式 || echo 复制模式)"
+  SEL=",$TOOLS,"
+  for tool in $(printf '%s' "$TOOLS" | tr ',' ' '); do
+    case "$tool" in
+      claude|codex|gemini|cursor|copilot) ;;
+      *) printf '[install] 未知工具：%s（支持 claude,codex,gemini,cursor,copilot）\n' "$tool" >&2; exit 2 ;;
+    esac
+  done
+  sel() { case "$SEL" in *",$1,"*) return 0 ;; esac; return 1; }
+  U_CLAUDE=0; U_AGENTS=0
+  if sel claude; then U_CLAUDE=1; install_user_dir "$HOME/.claude/skills" "Claude Code，Cursor、Copilot CLI 也读取"; fi
+  if sel codex || sel gemini; then U_AGENTS=1; install_user_dir "$HOME/.agents/skills" "Codex、Gemini CLI，Copilot CLI 也读取"; fi
+  if sel cursor && [ "$U_CLAUDE" -eq 0 ]; then install_user_dir "$HOME/.cursor/skills" "Cursor"; fi
+  if sel copilot && [ "$U_CLAUDE" -eq 0 ] && [ "$U_AGENTS" -eq 0 ]; then install_user_dir "$HOME/.copilot/skills" "Copilot CLI"; fi
+  if sel gemini; then
+    printf '[install] 提示：Gemini CLI 的 Agent Skills 如尚未启用，需在其设置中开启\n'
+  fi
   [ -n "$TARGET" ] || exit 0
   TOOLS=""
 fi
@@ -69,47 +179,59 @@ rm -rf "$TARGET/swf"
 cp -R "$SRC/template/swf" "$TARGET/swf"
 printf '[install] 已安装 swf/（版本 %s）\n' "$(cat "$SRC/VERSION")"
 
-# 3. 根目录入口文件：不存在则复制；属于 SWF 的旧版本则覆盖；其他内容默认跳过（--force 强制覆盖）
+# 3. 根目录入口文件：
+#    - 不存在则复制；
+#    - AGENTS.md 是 SWF 只读资产（含 SWF 标题）时整体更新；
+#    - CLAUDE.md / GEMINI.md 是薄转发文件，开发者可能追加了自己的内容，与模板不完全一致时一律保留；
+#    - --force 覆盖前先备份为 <文件名>.swf-bak。
+same_content() { [ "$(LC_ALL=C tr -d '\r' < "$1")" = "$(LC_ALL=C tr -d '\r' < "$2")" ]; }
 for f in AGENTS.md CLAUDE.md GEMINI.md; do
-  if [ ! -f "$TARGET/$f" ]; then
-    cp "$SRC/template/$f" "$TARGET/$f"
+  dst="$TARGET/$f"
+  if [ ! -f "$dst" ]; then
+    cp "$SRC/template/$f" "$dst"
     printf '[install] 已生成 %s\n' "$f"
-  elif [ "$FORCE" -eq 1 ] || grep -q 'Super Intelligence Workflow\|@AGENTS.md' "$TARGET/$f"; then
-    cp "$SRC/template/$f" "$TARGET/$f"
+  elif same_content "$dst" "$SRC/template/$f"; then
+    printf '[install] %s 已是最新\n' "$f"
+  elif [ "$FORCE" -eq 1 ]; then
+    cp "$dst" "$dst.swf-bak"
+    cp "$SRC/template/$f" "$dst"
+    printf '[install] 已覆盖 %s（原文件备份为 %s.swf-bak）\n' "$f" "$f"
+  elif [ "$f" = "AGENTS.md" ] && grep -q 'Super Intelligence Workflow' "$dst"; then
+    cp "$SRC/template/$f" "$dst"
     printf '[install] 已更新 %s\n' "$f"
+  elif [ "$f" != "AGENTS.md" ] && grep -q '@AGENTS.md' "$dst"; then
+    printf '[install] 保留 %s：含自定义内容，且已转发 AGENTS.md\n' "$f"
   else
-    printf '[install] 跳过 %s：已存在且不是 SWF 生成的文件（如需覆盖加 --force，或手动合并）\n' "$f"
+    printf '[install] 跳过 %s：已存在且不是 SWF 生成的文件（需在其中加一行 @AGENTS.md 或手动合并；确需覆盖加 --force，会先备份）\n' "$f"
   fi
 done
 
-# 4. 分发 Skill 到各工具读取目录
-#    注意：各工具的项目级 Skill 目录以其官方文档为准，下表为初始约定，发布前须逐一核实。
-skill_dir() {
-  case "$1" in
-    claude) echo ".claude/skills" ;;
-    codex) echo ".agents/skills" ;;
-    cursor) echo ".cursor/skills" ;;
-    gemini) echo ".gemini/skills" ;;
-    copilot) echo ".github/skills" ;;
-    *) echo "" ;;
-  esac
+# 4. 分发 Skill 到各工具读取的项目级目录。目录有重叠，只装必要的目录，避免同一工具读到两份：
+#    .claude/skills（Claude Code；Cursor、Copilot 也读取）、.agents/skills（Codex、Gemini CLI；Copilot 也读取）、
+#    .cursor/skills（仅未选 claude 时）、.github/skills（仅未选 claude、codex、gemini 时）
+copy_project_skills() {
+  mkdir -p "$TARGET/$1"
+  for s in "$SRC"/skills/swf-*; do
+    remove_path "$TARGET/$1/$(basename "$s")"
+    cp -R "$s" "$TARGET/$1/"
+  done
+  printf '[install] 已分发 Skill 到 %s（%s）\n' "$1" "$2"
 }
 if [ -n "$TOOLS" ]; then
-  OLD_IFS=$IFS; IFS=','
-  for tool in $TOOLS; do
-    dir=$(skill_dir "$tool")
-    if [ -z "$dir" ]; then
-      printf '[install] 未知工具：%s（支持 claude,codex,cursor,gemini,copilot）\n' "$tool" >&2
-      continue
-    fi
-    mkdir -p "$TARGET/$dir"
-    for s in "$SRC"/skills/swf-*; do
-      rm -rf "$TARGET/$dir/$(basename "$s")"
-      cp -R "$s" "$TARGET/$dir/"
-    done
-    printf '[install] 已分发 Skill 到 %s\n' "$dir"
+  [ "$TOOLS" != "all" ] || TOOLS=$ALL_TOOLS
+  PSEL=",$TOOLS,"
+  psel() { case "$PSEL" in *",$1,"*) return 0 ;; esac; return 1; }
+  for tool in $(printf '%s' "$TOOLS" | tr ',' ' '); do
+    case "$tool" in
+      claude|codex|gemini|cursor|copilot) ;;
+      *) printf '[install] 未知工具：%s（支持 claude,codex,gemini,cursor,copilot）\n' "$tool" >&2 ;;
+    esac
   done
-  IFS=$OLD_IFS
+  P_CLAUDE=0; P_AGENTS=0
+  if psel claude; then P_CLAUDE=1; copy_project_skills .claude/skills "Claude Code，Cursor、Copilot 也读取"; fi
+  if psel codex || psel gemini; then P_AGENTS=1; copy_project_skills .agents/skills "Codex、Gemini CLI，Copilot 也读取"; fi
+  if psel cursor && [ "$P_CLAUDE" -eq 0 ]; then copy_project_skills .cursor/skills "Cursor"; fi
+  if psel copilot && [ "$P_CLAUDE" -eq 0 ] && [ "$P_AGENTS" -eq 0 ]; then copy_project_skills .github/skills "Copilot"; fi
 fi
 
 # 5. 运行项目初始化（生成 docs/、scripts/project-checks.sh、.swf.local.md 并启用钩子）

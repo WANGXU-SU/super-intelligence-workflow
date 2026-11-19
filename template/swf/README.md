@@ -4,11 +4,13 @@
 
 | 文件 | 定位 | 何时使用 |
 |---|---|---|
-| [AGENTS.md](../AGENTS.md) | 工作流常驻核心规范（约 90 行） | 每次会话必读（AI 工具自动加载，渐进式披露） |
-| [guide.md](guide.md) | 启动指南、阶段 E 细则与模板 | 阶段 A–D 启动、旁路流程、新建功能文件时按需读 |
+| [AGENTS.md](../AGENTS.md) | 工作流常驻核心规范（约 76 行） | 每次会话必读（AI 工具自动加载，渐进式披露） |
+| [guide.md](guide.md) | 启动指南、阶段 E 细则、模板、确认引导（§9）与路由规则（§10） | 阶段 A–D 启动、旁路流程、新建功能文件、引导确认或人工判定阶段时按需读 |
 | [prompts.md](prompts.md) | 提示词速查手册 | 分“日常主线”和“按需工具箱”，平时 AI 自动填好 |
 | [init.sh](init.sh) | 阶段 A 一键初始化与脚手架生成脚本 | 自动生成外部配套文件并启用钩子（幂等可重跑） |
 | [status.sh](status.sh) | 当前阶段自动检查脚本 | 每次新会话开场只读运行，秒级定位进度 |
+| [check-feature.sh](check-feature.sh) | 动工前一致性检查（只读） | 功能文件起草完成、开发者确认（P6）前运行：`sh swf/check-feature.sh Fxxx`（细则见 guide.md §4.6） |
+| [sh.ps1](sh.ps1) | Windows PowerShell 下运行上述 `.sh` 脚本的包装 | PowerShell 找不到 `sh` 时，如 `powershell -NoProfile -File swf/sh.ps1 swf/status.sh` |
 | [local.example.md](local.example.md) | 个人能力配置只读模板源 | `init.sh` 自动据此生成根目录 `.swf.local.md`（不入 Git） |
 | [hooks/pre-commit](hooks/pre-commit) | 通用提交前门禁钩子 | 拦截违规提交并自动调用外部 `scripts/project-checks.sh` |
 | [hooks/commit-msg](hooks/commit-msg) | 通用提交信息门禁钩子 | 强制 `feat/Fxxx` 分支提交说明包含 `Fxxx` |
@@ -92,7 +94,7 @@ sequenceDiagram
     rect rgba(99, 155, 255, 0.12)
         Note over Human,Git: ① 起草与确认（main 分支）
         Human->>Dev: P5 起草功能文件
-        Dev-->>Human: 打包提问（每轮 <=4 题，带推荐答案，可点选）
+        Dev-->>Human: 打包提问（带推荐答案，可点选）
         Human->>Dev: 回答或“全按建议”
         Dev->>Git: 提交功能文件，backlog 改 待确认
         Human->>Dev: P6 确认并建分支
@@ -277,7 +279,7 @@ flowchart LR
         G2["scripts/project-checks.sh（项目外部扩展）\n项目红线扫描 + 快速验证"]
     end
 
-    Human <-->|"打包提问 <=4 题（可点选）\n或 .swf.local.md"| AI
+    Human <-->|"打包提问（可点选）\n或 .swf.local.md"| AI
     AI -->|"每次 commit 自动触发"| Gate
 ```
 

@@ -35,6 +35,19 @@ expect_ok "未加 --upgrade 不改动 swf/" grep -qx '0.0.0' "$R/p1/swf/VERSION"
 run "$R/p1" --upgrade
 expect_ok "加 --upgrade 后完成升级" says "installed $(cat "$ROOT/VERSION")"
 
+# 3b. 项目比发布包新：只提示重装 Skill，--upgrade 被拒且不降级；按数字比较（0.10.0 > 0.9.0）
+printf '99.0.0\n' > "$R/p1/swf/VERSION"
+run "$R/p1"
+expect_ok "项目版本更新时提示 source-older" says "source-older 99.0.0"
+run "$R/p1" --upgrade
+expect_ok "项目版本更新时 --upgrade 被拒" rc_is 10
+expect_ok "被拒后项目版本保持不变" grep -qx '99.0.0' "$R/p1/swf/VERSION"
+printf '0.10.0\n' > "$R/p1/swf/VERSION"
+run "$R/p1"
+expect_ok "版本按数字逐段比较（0.10.0 比 0.2.x 新）" says "source-older 0.10.0"
+printf '0.0.0\n' > "$R/p1/swf/VERSION"
+run "$R/p1" --upgrade
+
 # 4. 空的非 Git 目录：接入并初始化 Git
 mkdir -p "$R/p2"
 run "$R/p2"

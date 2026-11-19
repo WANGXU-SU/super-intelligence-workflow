@@ -1,6 +1,43 @@
 # 更新记录
 
-## 0.1.0（未发布）
+## 0.2.4（未发布）
+
+- 新增动工前一致性检查（参考 Spec Kit 的 analyze）：`swf/check-feature.sh Fxxx` 机械检查功能文件的必备章节、AC 与任务格式、每条 AC 是否被任务覆盖、任务是否写明验证方式、模板占位内容与 backlog 状态；`guide.md` 新增 §4.6，补充 AC 可验证性、范围、待确认事项临时方案、红线与前端约定冲突等语义自查。P5 起草收尾时执行，P6 确认摘要附检查结果。功能文件模板的任务行改为写明“覆盖 ACx”。
+- 新增会话启动钩子（参考 Superpowers）：`swf-1-session/scripts/session-start.sh` 在会话开始时自动运行 `swf/status.sh` 并把结果作为上下文；未接入 SWF 的目录不输出。插件方式通过 `hooks/hooks.json` 自动启用，用户级安装按 README 在 `~/.claude/settings.json` 中配置。`AGENTS.md` §0 与各 Skill 写明已有 `[SWF]` 自动输出时不必重复运行。
+
+## 0.2.3
+
+- 修复：安装时含自定义内容的 `CLAUDE.md` / `GEMINI.md` 会被整体覆盖（只要含 `@AGENTS.md` 就当作 SWF 文件）。现在只有 `AGENTS.md` 会整体更新，转发文件与模板不完全一致时一律保留；`--force` 覆盖前先备份为 `*.swf-bak`。
+- 修复：Windows PowerShell 找不到 `sh`（Git 的 sh 通常不在 PATH，`bash` 可能是 WSL），Codex、Cursor 等工具无法运行 `status.sh` 与接入脚本。新增 `swf/sh.ps1` 与 `swf-1-session/scripts/sh.ps1`，自动定位 Git 自带的 sh 并以 UTF-8 输出；`AGENTS.md` §0 与各 Skill 写明 Windows 下的命令。
+- 修复：接入脚本只判断版本是否相等，Skill 附带的发布包比项目旧时也会提示“升级”，实际会降级。现在按数字逐段比较版本，发布包更旧时输出 `source-older` 并拒绝 `--upgrade`。
+- 修复：`commit-msg` 用子串匹配功能编号，`feat/F1` 上写 `F12` 也会放行。现在要求完整编号，前后不能紧贴字母或数字。
+
+## 0.2.2
+
+- `docs/project.md` 模板新增可选的第 6 节“前端约定”（组件库、主题色、页面骨架、常用页面写法、设计图），用于保证各功能页面前后一致，不要求开发者懂设计：阶段 C 只请开发者拍板组件库，其余给推荐默认值，页面骨架由首个带界面的功能回填。`guide.md` §3.3、P2 提示词同步；P10 审查新增“是否遵循前端约定”一项。
+
+## 0.2.1
+
+- 精简常驻规则：`AGENTS.md` 由 90 行减至 76 行。§0 改为“以 `status.sh` 输出为准”加一张阶段摘要表，阶段判定与“开发中”细分路由移至 `guide.md` 新增的 §10；§3 的“打包提问”“下一步”两行及各工具说明压缩为一条“提问与确认”原则，工具差异、数量、文字形式与失败兜底移至 `guide.md` 新增的 §9.4。
+- 同步更新 6 个 Skill、`prompts.md` P0、`status.sh` 注释与 `swf/README.md` 中的引用。
+
+## 0.2.0
+
+- `swf-1-session` 新增自动接入脚本 `scripts/bootstrap.sh`：项目缺少 `AGENTS.md` 或 `swf/` 时自动复制并初始化，不安全的情况停止交给开发者；其他 5 个 Skill 的前置检查改为转交该脚本。
+- `install.sh` 新增 `--user`：用户级安装 Skill 并附带发布包。
+- 修正插件市场清单中的插件名为 `super-intelligence-workflow`，与安装命令一致。
+- 修正 `install.ps1`：改为纯 ASCII，避免 Windows PowerShell 5.1 按 GBK 读取时解析失败；`sh.exe` 改为从 `git.exe` 所在目录向上查找，兼容 Git 位于 `mingw64/bin` 下的情况。
+- 常驻规则接入 Skill：`AGENTS.md` §0 路由表改为“下一步（Skill / 提示词）”，新增 P 编号与 Skill 对照；回复末尾的“下一步”写明 Skill 名与 P 编号。
+- `status.sh` 新增 `next_skill` / `next_prompt` / `next_hint`，阶段 A–E（含“开发中”细分路由）的下一步由脚本算出；钩子未启用时优先提示初始化。
+- 打包提问与下一步支持点选：`AGENTS.md` §3 新增“打包提问”“下一步”两行，有选项式提问能力的工具（Claude Code、Codex、Cursor、Gemini CLI、Copilot CLI 等）弹出选项，否则用统一格式的文字；打包提问不再写死题数，每次题数与选项数按当前工具上限；`.swf.local.md` 新增 `ask_ui: auto | off`。
+- 6 个 Skill、`prompts.md` P0 与 `init.sh` 生成的 `docs/inputs/README.md` 统一为“Skill 名（P 编号）”的说法。
+- 人工确认点统一引导：`guide.md` 新增 §9（通用做法、逐项审阅、确认点清单）。所有需开发者确认、选择或同意之处先给决策摘要再给选项，内容多时按实际单元数逐项过（优先项在前、每轮题数按工具上限，可批量接受剩余项），改文件与提交由 AI 完成；提到选项必须实际给出。`AGENTS.md` §3、阶段 B–D 步骤、6 个 Skill、`status.sh` 提示与 `prompts.md`（新增 P4 逐项审阅）同步；swf-2 / swf-3 新增“引导审阅”子步骤。
+- `install.sh --user` 支持全部工具（默认 claude,codex,gemini,cursor,copilot），按各工具实际读取的用户级目录去重安装（`~/.claude/skills` 与 `~/.agents/skills` 即覆盖全部五个工具）；新增 `--link`，把 Skill 链接到本仓库 `skills/`（Windows 用目录联接），改仓库即对所有工具生效。项目级 `--tools` 同样去重。删除旧安装时遇到链接只删链接本身。
+- 选项式提问失败兜底：调用报错、返回不可用、被跳过、被取消或未拿到答案时，同一回复改用编号文字选项并不再调用；未拿到答案不视为同意。注明已知限制：Codex 的 `request_user_input` 仅 Plan 等模式可用（默认模式视为不具备），Cursor 的 `AskQuestion` 主要在 Plan 模式可用。
+- 澄清提问改为“只问关键问题”（参考 GitHub Spec Kit 的 clarify）：`guide.md` §9.2 不再逐条过全部内容，而是先把内容分为“需开发者拍板 / 只能等需求方答复 / 无需确认”三类，待需求方事项列清单整体确认，只按影响大小提问需拍板的问题；每题标题即问题本身、选项为该题的具体候选答案并附推荐理由，不再使用“临时方案可行 / 保持”等每题相同的通用选项；答一题写一题，开发者可随时说“够了”。
+- 版本号升至 0.2.0，已接入 0.1.0 的项目开场时会收到升级提示。
+
+## 0.1.0
 
 - 从 small-watershed-ews 项目抽离通用工作流，资产包目录定名为 `swf/`。
 - 新增 6 个按场景合并的跨工具 Skill（`swf-1-session` … `swf-6-change`，覆盖 P0–P16，带序号，描述开头附中文名，人工确认点强制停下）。
@@ -8,11 +45,3 @@
 - 新增安装 / 升级脚本 `install/install.sh` 与 Windows 包装 `install/install.ps1`。
 - `status.sh` 新增 `swf_version` 输出。
 - 新增钩子与 status.sh 的隔离仓库测试（不绑定任何代码托管平台）。
-- `swf-1-session` 新增自动接入脚本 `scripts/bootstrap.sh`：项目缺少 `AGENTS.md` 或 `swf/` 时自动复制并初始化，不安全的情况停止交给开发者；其他 5 个 Skill 的前置检查改为转交该脚本。
-- `install.sh` 新增 `--user`：用户级安装 Skill 并附带发布包。
-- 修正插件市场清单中的插件名为 `super-intelligence-workflow`，与安装命令一致。
-- 修正 `install.ps1`：改为纯 ASCII，避免 Windows PowerShell 5.1 按 GBK 读取时解析失败；`sh.exe` 改为从 `git.exe` 所在目录向上查找，兼容 Git 位于 `mingw64/bin` 下的情况。
-- 常驻规则接入 Skill：`AGENTS.md` §0 路由表改为“下一步（Skill / 提示词）”，新增 P 编号与 Skill 对照；回复末尾的“下一步”写明 Skill 名与 P 编号。
-- `status.sh` 新增 `next_skill` / `next_prompt` / `next_hint`，阶段 A–E（含“开发中”细分路由）的下一步由脚本算出；钩子未启用时优先提示初始化。
-- 打包提问与下一步支持点选：`AGENTS.md` §3 新增“打包提问”“下一步”两行，有选项式提问能力的工具（Claude Code、Codex、Cursor、Gemini CLI、Copilot CLI 等）弹出选项，否则用统一格式的文字；打包提问上限由每轮 5 题改为 4 题；`.swf.local.md` 新增 `ask_ui: auto | off`。
-- 6 个 Skill、`prompts.md` P0 与 `init.sh` 生成的 `docs/inputs/README.md` 统一为“Skill 名（P 编号）”的说法。

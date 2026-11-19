@@ -18,17 +18,13 @@ case "$BRANCH" in
     FID=$(printf '%s' "$BRANCH" | sed -n 's|^feat/\(F[0-9][0-9]*\).*$|\1|p')
     if [ -n "$FID" ]; then
       FIRST_LINE=$(LC_ALL=C tr -d '\r' < "$MSG_FILE" | head -n 1)
-      # 首行须包含 Fxxx；合并提交已在上方放行
-      case "$FIRST_LINE" in
-        *"$FID"*)
-          exit 0
-          ;;
-        *)
-          printf '[commit-msg] 失败：当前在功能分支 %s，提交说明首行必须包含功能编号 %s\n' "$BRANCH" "$FID" >&2
-          printf '[commit-msg] 示例：feat(user): %s 新增登录接口\n' "$FID" >&2
-          exit 1
-          ;;
-      esac
+      # 首行须包含完整的 Fxxx（前后不能紧贴字母或数字，避免 feat/F1 上写 F12 也放行）；合并提交已在上方放行
+      if printf '%s\n' "$FIRST_LINE" | LC_ALL=C grep -Eq "(^|[^A-Za-z0-9])${FID}([^0-9]|\$)"; then
+        exit 0
+      fi
+      printf '[commit-msg] 失败：当前在功能分支 %s，提交说明首行必须包含功能编号 %s\n' "$BRANCH" "$FID" >&2
+      printf '[commit-msg] 示例：feat(user): %s 新增登录接口\n' "$FID" >&2
+      exit 1
     fi
     ;;
 esac

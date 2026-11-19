@@ -1,0 +1,49 @@
+#!/bin/sh
+# 动工前一致性检查（swf/check-feature.sh）与会话启动脚本测试
+. "$(dirname "$0")/../lib.sh"
+enter_new_repo
+
+chk() { sh swf/check-feature.sh "$@" > "$R/.chk" 2>&1; }
+says() { grep -q "^check: $1" "$R/.chk"; }
+
+printf '# 功能清单\n\n状态：已确认\n\n| 编号 | 功能 | 状态 | 备注 |\n|---|---|---|---|\n| F001 | 导出 | 待确认 | |\n' > docs/backlog.md
+FF=docs/features/F001-export.md
+good() {
+  printf '# F001 导出\n\n## 要做什么\n导出报表；不做打印。\n\n## 验收标准\n- [ ] AC1 选中日期后点导出，得到 xlsx\n- [ ] AC2 无数据时提示“暂无数据”\n\n## 方案\n后端生成。\n\n## 任务\n- [ ] T1 导出接口（覆盖 AC1；验证：单元测试）\n- [ ] T2 冒烟检查（覆盖 AC1、AC2；验证：冒烟测试）\n\n## 进度\n\n## 变更记录\n' > "$FF"
+}
+
+expect_fail "缺少功能文件时报错" chk F001
+good
+expect_ok "规范的功能文件通过检查" chk F001
+expect_ok "通过时输出 ok 与验收标准条数" says "ok F001 通过机械检查（共 2 条验收标准）"
+
+good; sed -i 's/覆盖 AC1、AC2/覆盖 AC1/' "$FF"
+chk F001
+expect_ok "AC2 未被任务覆盖时报错" says "error AC2 没有对应的任务"
+
+good; sed -i 's/（覆盖 AC1；验证：单元测试）/（覆盖 AC1）/' "$FF"
+chk F001
+expect_ok "任务未写验证方式时报错" says "error 以下任务没有写明验证方式：T1"
+
+good; sed -i 's/覆盖 AC1、AC2/覆盖 AC10、AC2/; s/（覆盖 AC1；/（覆盖 AC12；/' "$FF"
+chk F001
+expect_ok "AC10 / AC12 不算覆盖 AC1" says "error AC1 没有对应的任务"
+
+good; sed -i '/^- \[ \] AC2/a - [ ] AC3' "$FF"
+chk F001
+expect_ok "只写编号的占位条目给出提醒" says "warn 仍有模板占位内容"
+
+good; sed -i '/^## 方案$/d' "$FF"
+expect_fail "缺少必备章节时报错" chk F001
+
+good; sed -i 's/| 待确认 |/| 开发中 |/' docs/backlog.md
+chk F001
+expect_ok "backlog 状态不是待确认时提醒" says "warn docs/backlog.md 中 F001 的状态"
+
+# 会话启动脚本：已接入 SWF 时输出状态，未接入时不输出
+SS="$ROOT/skills/swf-1-session/scripts/session-start.sh"
+expect_ok "会话启动脚本在 SWF 项目中输出阶段" sh -c "CLAUDE_PROJECT_DIR='$R' sh '$SS' | grep -q '^stage: '"
+mkdir -p "$R/../swf-plain-$$" && (cd "$R/../swf-plain-$$" && git init -q -b main)
+expect_ok "会话启动脚本在未接入的项目中不输出" test -z "$(CLAUDE_PROJECT_DIR="$R/../swf-plain-$$" sh "$SS")"
+rm -rf "$R/../swf-plain-$$"
+finish
