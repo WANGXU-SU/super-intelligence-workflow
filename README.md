@@ -109,7 +109,7 @@ Claude Code 用户也可以用插件市场安装 Skill：`/plugin marketplace ad
 
 ## 开始使用
 
-安装后在项目里让 AI 调用 `swf-1-session`（或直接说“运行 sh swf/status.sh 并告诉我下一步”），按提示推进即可。`swf/status.sh` 末尾的 `next_skill` / `next_prompt` 给出下一步该调用的 Skill 与对应提示词；工具支持选项式提问时（如 Claude Code、Codex、Cursor、Gemini CLI），打包提问和下一步会以选项弹出，点选即可推进，否则以统一格式的文字给出。
+安装后在项目里让 AI 调用 `swf-1-session`（或直接说“运行 sh swf/status.sh 并告诉我下一步”），按提示推进即可。`swf/status.sh` 末尾的 `next_skill` / `next_prompt` 给出下一步该调用的 Skill 与对应提示词；工具支持选项式提问时（如 Claude Code、Codex、Cursor、Gemini CLI），提问和下一步会以选项弹出，一个弹框一题，点选即可推进，否则以统一格式的文字逐题给出。**Codex 默认模式不能弹框**：提问较多的阶段请切到 Plan 模式，或在 `~/.codex/config.toml` 的 `[features]` 中开启 `default_mode_request_user_input = true`（仍在开发中）；Cursor 提问较多时同样建议用 Plan 模式。
 
 ### 自动接入（无需先跑安装脚本）
 

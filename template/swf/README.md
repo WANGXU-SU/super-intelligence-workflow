@@ -94,7 +94,7 @@ sequenceDiagram
     rect rgba(99, 155, 255, 0.12)
         Note over Human,Git: ① 起草与确认（main 分支）
         Human->>Dev: P5 起草功能文件
-        Dev-->>Human: 打包提问（带推荐答案，可点选）
+        Dev-->>Human: 逐题提问（一题一弹，带推荐答案）
         Human->>Dev: 回答或“全按建议”
         Dev->>Git: 提交功能文件，backlog 改 待确认
         Human->>Dev: P6 确认并建分支
@@ -264,7 +264,7 @@ flowchart TD
 flowchart LR
     subgraph Human["人（决策与把关）"]
         H1["唯一确认权：草稿 -> 已确认"]
-        H2["拍板权：答复打包提问 / 裁决建议与遗留"]
+        H2["拍板权：答复逐题提问 / 裁决建议与遗留"]
         H3["最终验收权：试用、防复发复盘并确认合并"]
     end
 
@@ -279,7 +279,7 @@ flowchart LR
         G2["scripts/project-checks.sh（项目外部扩展）\n项目红线扫描 + 快速验证"]
     end
 
-    Human <-->|"打包提问（可点选）\n或 .swf.local.md"| AI
+    Human <-->|"逐题提问（一题一弹）\n或 .swf.local.md"| AI
     AI -->|"每次 commit 自动触发"| Gate
 ```
 
