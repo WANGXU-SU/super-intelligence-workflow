@@ -9,6 +9,7 @@
 | [prompts.md](prompts.md) | 提示词速查手册 | 分“日常主线”和“按需工具箱”，平时 AI 自动填好 |
 | [init.sh](init.sh) | 阶段 A 一键初始化与脚手架生成脚本 | 自动生成外部配套文件并启用钩子（幂等可重跑） |
 | [status.sh](status.sh) | 当前阶段自动检查脚本 | 每次新会话开场只读运行，秒级定位进度 |
+| [export-questions.sh](export-questions.sh) | 导出待需求方答复的清单（只读） | 要把待确认事项发给需求方时：`sh swf/export-questions.sh`（细则见 guide.md §3.2 第 6 条） |
 | [check-feature.sh](check-feature.sh) | 动工前一致性检查（只读） | 功能文件起草完成、开发者确认（P6）前运行：`sh swf/check-feature.sh Fxxx`（细则见 guide.md §4.6） |
 | [sh.ps1](sh.ps1) | Windows PowerShell 下运行上述 `.sh` 脚本的包装 | PowerShell 找不到 `sh` 时，如 `powershell -NoProfile -File swf/sh.ps1 swf/status.sh` |
 | [local.example.md](local.example.md) | 个人能力配置只读模板源 | `init.sh` 自动据此生成根目录 `.swf.local.md`（不入 Git） |

@@ -1,6 +1,6 @@
 ---
 name: swf-1-session
-description: 【1 会话开场与交接】SWF 工作流：新会话开场查看当前阶段与下一步、换会话或换工具后接续开发某个功能、会话结束或上下文将满时收尾交接。用户问“现在到哪了”“下一步做什么”“接着做 Fxxx”“今天先到这”时使用。
+description: 【1 会话开场与交接】SWF 工作流：新会话开场查看当前阶段与下一步、换会话或换工具后接续开发某个功能、会话结束或上下文将满时收尾交接。用户问“现在到哪了”“下一步做什么”，说“继续”“下一步”“接着来”“接着做 Fxxx”“今天先到这”时使用。
 ---
 
 # 1 会话开场与交接（swf-1-session）
@@ -12,7 +12,11 @@ description: 【1 会话开场与交接】SWF 工作流：新会话开场查看�
 1. 项目根目录（Git 仓库根；不是 Git 仓库时为当前目录）缺少 `AGENTS.md` 或 `swf/` 时，运行本 Skill 目录下的接入脚本：`sh <本 Skill 目录>/scripts/bootstrap.sh`（Windows PowerShell 找不到 `sh` 时改用 `powershell -NoProfile -File <本 Skill 目录>/scripts/sh.ps1 <本 Skill 目录>/scripts/bootstrap.sh`；不要用 `bash`，它可能是 WSL）。脚本自动定位 SWF 发布包，复制 `AGENTS.md`、`CLAUDE.md`、`GEMINI.md`、`swf/` 并运行 `swf/init.sh`。按输出中 `bootstrap:` 开头的行处理：
    - `installed`：告诉开发者“已自动接入 SWF（版本 x）”及生成的文件；新增文件**不自动提交**，提醒开发者审阅后提交。
    - `present`：已接入，继续下一步。
-   - `version-mismatch <项目版本> <发布包版本>`：发布包更新，告知两个版本并询问是否升级；开发者同意后加 `--upgrade` 重跑。不升级也可以继续。
+   - `version-mismatch <项目版本> <发布包版本>`：发布包更新。把随后的 `change` 行整理成 3–5 条“升级后有什么不同”的摘要告诉开发者，再弹一个框：
+     - `upgrade-kind patch` 且 `branch main`：**升级并提交（推荐）** / 暂不升级。选升级时加 `--upgrade` 重跑，成功后只提交 SWF 自身的文件（`git add swf AGENTS.md CLAUDE.md GEMINI.md .gitattributes .gitignore`，提交说明 `chore: 升级 SWF 至 <版本>`），不夹带其他改动；
+     - `upgrade-kind minor` / `major`：同样推荐升级，但摘要中提醒开发者留意行为变化；
+     - 当前在功能分支：推荐“暂不升级，回到 main 后再升”，避免升级提交混进功能分支。
+     不升级也可以照常继续。
    - `source-older <项目版本> <发布包版本>`：Skill 附带的发布包比项目旧，告知开发者重装 Skill（在 SWF 仓库运行 `install --user`）；照常继续，**不要**加 `--upgrade`（会被拒绝，避免降级）。
    - `warn <说明>`：原样转告开发者。
    - `blocked <原因>` 或 `failed <说明>`：停止，原样转告原因并请开发者处理。**不要绕过**：不要手动复制文件，也不要改用 `--force`。
@@ -23,6 +27,9 @@ description: 【1 会话开场与交接】SWF 工作流：新会话开场查看�
 | 子步骤 | 对应 | 何时选 |
 |---|---|---|
 | 开场 | P0 | 默认：无参数、问当前状态或下一步 |
+| 继续 | 按 `next_skill` 转交 | 开发者说“继续”“下一步”“接着来”，且没有指定其他任务 |
+
+**“继续”的做法**：先把 `summary` 一行告诉开发者，再弹一个框：“开始：<`next_hint`>（调用 `next_skill`，对应 `next_prompt`）（推荐）/ 先不做”。开发者点开始后，**直接调用该 Skill 执行这一步**，不要求开发者再输入 Skill 名或提示词；工具不支持 Skill 时，打开 `swf/prompts.md` 中对应的 P 编号照做。`next_skill` 为 `-`（如全部完成）时，只汇报状态。`next_skill` 就是 swf-1-session 本身时（初始化、接续核对），在本 Skill 内直接执行。
 | 接续 | P8 | 指定了要接续的功能编号；或 status.sh 显示功能“开发中”且本会话尚未核对基线 |
 | 收尾 | P14 | 开发者表示要结束、上下文将满，或同一问题连续 2 次纠偏未果 |
 

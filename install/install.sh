@@ -4,6 +4,7 @@
 #       sh install/install.sh --user [--link] [--tools all|claude,codex,gemini,cursor,copilot]
 #         用户级安装 Skill；未指定 --tools 时在终端中交互选择（可选全部），非交互环境默认全部。--link 改为链接到本仓库 skills/，之后改仓库即对所有工具生效；
 #         不加 --link 时复制，并在 swf-1-session/swf-dist/ 附带发布包供自动接入项目。
+#       sh install/install.sh --uninstall --user   （停用：删除各工具用户级目录中的 SWF Skill，只删 SWF 自己的条目，并提示移除会话钩子）
 
 set -eu
 
@@ -13,6 +14,7 @@ TOOLS=""
 FORCE=0
 USER_MODE=0
 LINK=0
+UNINSTALL=0
 INIT_ARGS=""
 
 is_windows() { case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) return 0 ;; esac; return 1; }
@@ -54,8 +56,9 @@ while [ $# -gt 0 ]; do
     --force) FORCE=1; shift ;;
     --user) USER_MODE=1; shift ;;
     --link) LINK=1; shift ;;
+    --uninstall) UNINSTALL=1; shift ;;
     --with-standards|--with-ui) INIT_ARGS="$INIT_ARGS $1"; shift ;;
-    -h|--help) sed -n '2,6p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,7p' "$0"; exit 0 ;;
     *)
       if [ -z "$TARGET" ]; then TARGET="$1"; shift
       else printf '[install] 未知参数：%s\n' "$1" >&2; exit 2
@@ -90,6 +93,7 @@ install_user_dir() {
     cp -R "$SRC/template" "$dist/template"
     cp "$SRC/install/install.sh" "$dist/install/install.sh"
     cp "$SRC/VERSION" "$dist/VERSION"
+    [ ! -f "$SRC/CHANGELOG.md" ] || cp "$SRC/CHANGELOG.md" "$dist/CHANGELOG.md"
     printf '[install] 已复制 Skill 到 %s（%s；附带发布包 %s）\n' "$udir" "$2" "$(cat "$SRC/VERSION")"
   fi
 }
@@ -131,6 +135,28 @@ choose_tools() {
   printf '[install] 多次未能识别选择，已退出；也可用 --tools 指定，如 --tools all\n' >&2
   exit 2
 }
+
+# 停用：只删除 SWF 自己的 Skill 条目（链接只删链接本身），不动同目录下的其他 Skill
+if [ "$UNINSTALL" -eq 1 ]; then
+  [ "$USER_MODE" -eq 1 ] || { printf '[install] --uninstall 目前只支持用户级，请加 --user\n' >&2; exit 2; }
+  [ -n "${HOME:-}" ] || { printf '[install] 未设置 HOME，无法定位用户目录\n' >&2; exit 2; }
+  REMOVED=0
+  for udir in "$HOME/.claude/skills" "$HOME/.agents/skills" "$HOME/.cursor/skills" "$HOME/.copilot/skills"; do
+    for s in "$udir"/swf-[1-6]-*; do
+      [ -e "$s" ] || [ -L "$s" ] || continue
+      if [ -L "$s" ] || grep -q 'SWF 工作流' "$s/SKILL.md" 2>/dev/null; then
+        remove_path "$s"
+        REMOVED=$((REMOVED + 1))
+      fi
+    done
+  done
+  printf '[install] 已删除 %s 个 SWF Skill 条目（各工具目录中的其他 Skill 未改动）\n' "$REMOVED"
+  if grep -q 'session-start.sh' "$HOME/.claude/settings.json" 2>/dev/null; then
+    printf '[install] 提示：~/.claude/settings.json 中仍有 SWF 会话启动钩子（session-start.sh），请手动删除对应的 SessionStart 条目\n'
+  fi
+  printf '[install] 已接入项目中的 swf/、AGENTS.md 等文件属于项目，未改动\n'
+  exit 0
+fi
 
 if [ "$USER_MODE" -eq 1 ]; then
   [ -n "${HOME:-}" ] || { printf '[install] 未设置 HOME，无法定位用户目录\n' >&2; exit 2; }

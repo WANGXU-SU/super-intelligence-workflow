@@ -40,6 +40,24 @@ good; sed -i 's/| 待确认 |/| 开发中 |/' docs/backlog.md
 chk F001
 expect_ok "backlog 状态不是待确认时提醒" says "warn docs/backlog.md 中 F001 的状态"
 
+# 导出待答复清单：只导出“待答复”，优先项在前
+printf '# 待确认事项
+
+状态：已确认
+
+| 编号 | 事项 | 确认必要性与影响范围 | 确认前的临时方案 | 优先 | 答复状态 | 结论 |
+|---|---|---|---|---|---|---|
+| 1 | 上报协议 | 影响接口 | 按 SL651 | 否 | 待答复 | |
+| 2 | 告警阈值 | 影响预警 | 暂用 50mm | 是 | 待答复 | |
+| 3 | 部署位置 | 影响网络 | 内网 | 是 | 已答复 | 内网 |
+' > docs/open-questions.md
+sh swf/export-questions.sh > "$R/.exp" 2>&1
+EXP=$(ls docs/exports/open-questions-*.md 2>/dev/null | head -n 1)
+expect_ok "导出待答复清单到 docs/exports/" test -n "$EXP"
+expect_ok "导出共 2 项、优先 1 项" grep -q '共 2 项，其中优先 1 项' "$EXP"
+expect_ok "优先项排在第一" grep -q '^## 1\. 告警阈值（优先）' "$EXP"
+expect_fail "已答复事项不导出" grep -q '部署位置' "$EXP"
+
 # 会话启动脚本：已接入 SWF 时输出状态，未接入时不输出
 SS="$ROOT/skills/swf-1-session/scripts/session-start.sh"
 expect_ok "会话启动脚本在 SWF 项目中输出阶段" sh -c "CLAUDE_PROJECT_DIR='$R' sh '$SS' | grep -q '^stage: '"
