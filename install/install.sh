@@ -72,9 +72,20 @@ done
 #   ~/.agents/skills  Codex、Gemini CLI（Copilot CLI 也读取）
 #   ~/.cursor/skills  仅当未选 claude 时为 Cursor 安装
 #   ~/.copilot/skills 仅当未选 claude、codex、gemini 时为 Copilot CLI 安装
+# 清理改名前的旧 Skill（0.4.0 起 swf-2-bootstrap → swf-2-plan，swf-5-ship → swf-5-deliver）；只删 SWF 自己的条目
+remove_legacy() {
+  for old in swf-2-bootstrap swf-5-ship; do
+    if [ -L "$1/$old" ] || grep -q 'SWF 工作流' "$1/$old/SKILL.md" 2>/dev/null; then
+      remove_path "$1/$old"
+      printf '[install] 已移除旧名称的 Skill：%s\n' "$1/$old"
+    fi
+  done
+}
+
 install_user_dir() {
   udir=$1
   mkdir -p "$udir"
+  remove_legacy "$udir"
   for s in "$SRC"/skills/swf-*; do
     name=$(basename "$s")
     remove_path "$udir/$name"
@@ -200,7 +211,7 @@ if [ -d "$TARGET/.workflow" ]; then
   printf '[install] 提示：发现旧版 .workflow/ 目录，确认无本地改动后请手动删除；.workflow.local.md 可改名为 .swf.local.md\n'
 fi
 
-# 2. swf/ 为纯通用只读资产包，整包替换
+# 2. swf/ 是通用的只读文件，整体替换
 rm -rf "$TARGET/swf"
 cp -R "$SRC/template/swf" "$TARGET/swf"
 printf '[install] 已安装 swf/（版本 %s）\n' "$(cat "$SRC/VERSION")"
@@ -237,6 +248,7 @@ done
 #    .cursor/skills（仅未选 claude 时）、.github/skills（仅未选 claude、codex、gemini 时）
 copy_project_skills() {
   mkdir -p "$TARGET/$1"
+  remove_legacy "$TARGET/$1"
   for s in "$SRC"/skills/swf-*; do
     remove_path "$TARGET/$1/$(basename "$s")"
     cp -R "$s" "$TARGET/$1/"

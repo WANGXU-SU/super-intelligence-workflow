@@ -1,7 +1,7 @@
 #!/bin/sh
 # SWF 自动接入脚本：项目缺少 AGENTS.md 或 swf/ 时，自动定位 SWF 发布包并调用 install/install.sh 完成复制与初始化。
-# 用法：sh <swf-1-session 目录>/scripts/bootstrap.sh [目标目录] [--upgrade]
-# 输出以 "bootstrap: " 开头的状态行，供 AI 判断下一步：
+# 用法：sh <swf-1-session 目录>/scripts/onboard.sh [目标目录] [--upgrade]
+# 输出以 "onboard: " 开头的状态行，供 AI 判断下一步：
 #   present                      已接入，无需处理
 #   installed <版本>             已自动接入（新增文件未提交）
 #   version-mismatch <项目> <发布包>  已接入且发布包更新（加 --upgrade 重跑可升级）
@@ -24,7 +24,7 @@ for arg in "$@"; do
   esac
 done
 
-say() { printf 'bootstrap: %s\n' "$*"; }
+say() { printf 'onboard: %s\n' "$*"; }
 block() { say "blocked $*"; exit 10; }
 
 # 1. 定位项目根目录：Git 仓库取仓库根，否则取目标目录本身
@@ -47,7 +47,7 @@ if [ -f "$TARGET/install/install.sh" ] && [ -d "$TARGET/template/swf" ]; then
   block "目标是 SWF 发布仓库本身（$TARGET），不在发布仓库里安装工作流"
 fi
 
-is_swf_file() { grep -q 'Super Intelligence Workflow\|@AGENTS.md' "$1" 2>/dev/null; }
+is_swf_file() { grep -Eq 'Super Intelligence Workflow|@AGENTS\.md' "$1" 2>/dev/null; }
 project_version() { tr -d '\r\n' < "$TARGET/swf/VERSION" 2>/dev/null || echo unknown; }
 
 # 3. 定位 SWF 发布包：环境变量 SWF_HOME > Skill 附带的 swf-dist/ > 插件或发布仓库根目录

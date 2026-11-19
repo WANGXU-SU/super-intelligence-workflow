@@ -1,7 +1,7 @@
 #!/bin/sh
 # swf-1-session 自动接入脚本测试：全部在临时目录中运行，HOME 也指向临时目录
 . "$(dirname "$0")/../lib.sh"
-BS="$ROOT/skills/swf-1-session/scripts/bootstrap.sh"
+BS="$ROOT/skills/swf-1-session/scripts/onboard.sh"
 
 R=$(mktemp -d) || abort "无法创建临时目录"
 case "$R" in ""|"$ROOT"|"$ROOT"/*) abort "临时目录位置异常：$R" ;; esac
@@ -10,7 +10,7 @@ mkdir -p "$HOME"
 
 # run <目录> [参数...]：在目录中运行脚本，输出写入 $R/out
 run() { d=$1; shift; (cd "$d" && sh "$BS" "$@") > "$R/out" 2>/dev/null; echo $? > "$R/rc"; }
-says() { grep -q "^bootstrap: $1" "$R/out"; }
+says() { grep -q "^onboard: $1" "$R/out"; }
 rc_is() { [ "$(cat "$R/rc")" = "$1" ]; }
 newgit() { mkdir -p "$1" && (cd "$1" && git init -q -b main); }
 
@@ -97,7 +97,7 @@ expect_ok "用户主目录被拒" says "blocked"
 
 # 9. 用户级安装：Skill 附带发布包，脱离本仓库也能自动接入
 sh "$ROOT/install/install.sh" --user >/dev/null 2>&1
-UB="$HOME/.claude/skills/swf-1-session/scripts/bootstrap.sh"
+UB="$HOME/.claude/skills/swf-1-session/scripts/onboard.sh"
 expect_ok "用户级安装附带发布包" test -f "$HOME/.claude/skills/swf-1-session/swf-dist/template/swf/VERSION"
 expect_ok "用户级安装包含全部 6 个 Skill" test "$(ls -d "$HOME"/.claude/skills/swf-* | wc -l | tr -d ' ')" = 6
 newgit "$R/p7"
@@ -106,7 +106,7 @@ expect_ok "用户级 Skill 用附带发布包自动接入" says "installed"
 
 # 10. 找不到发布包：拒绝
 mkdir -p "$R/lone/scripts" && cp "$BS" "$R/lone/scripts/" && newgit "$R/p8"
-(cd "$R/p8" && sh "$R/lone/scripts/bootstrap.sh") > "$R/out" 2>/dev/null
+(cd "$R/p8" && sh "$R/lone/scripts/onboard.sh") > "$R/out" 2>/dev/null
 expect_ok "找不到发布包时被拒" says "blocked 找不到 SWF 发布包"
 
 finish

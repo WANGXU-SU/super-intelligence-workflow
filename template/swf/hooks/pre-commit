@@ -1,6 +1,6 @@
 #!/bin/sh
 # 通用提交前检查钩子（AGENTS.md §5）
-# 随 swf/ 通用资产包复制，执行 sh swf/init.sh 自动启用。
+# 随 swf/ 一起复制到项目中，运行 sh swf/init.sh 时自动启用。
 # 项目专属检查（红线、快速验证）放到仓库外部的 scripts/project-checks.sh（与 swf/ 解耦）。
 
 set -eu

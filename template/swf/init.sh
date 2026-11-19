@@ -1,6 +1,6 @@
 #!/bin/sh
-# 阶段 A 一键初始化脚本（幂等，新项目、存量项目、新克隆仓库均可安全重复运行）
-# 职责：由纯通用的 swf/ 只读资产包，自动生成并接通项目外部的配套目录、脚本与本地配置。
+# 阶段 A 的初始化脚本：新项目、已有项目、新克隆的仓库都可以放心重复运行。
+# 作用：在 swf/ 之外生成项目需要的目录、脚本与本地配置，并启用提交钩子。
 # 用法：sh swf/init.sh [--with-standards] [--with-ui]
 
 set -eu
@@ -34,8 +34,8 @@ if [ ! -f docs/inputs/README.md ]; then
   cat <<'EOF' > docs/inputs/README.md
 # 需求材料
 
-把原始需求材料放在这里，只放不改；放好后在最后的“材料说明”里登记，再调用 `swf-2-bootstrap`（或发 `swf/prompts.md` 的 P1）梳理需求。
-如果是自研/内部项目、没有现成需求文档，可以直接调用 `swf-2-bootstrap`（或发 `swf/prompts.md` 的 P1），由 AI 通过访谈生成 `docs/inputs/requirements.md`。本文件的清单部分不要删。
+把原始需求材料放在这里，只放不改；放好后在最后的“材料说明”里登记，再调用 `swf-2-plan`（或发 `swf/prompts.md` 的 P1）梳理需求。
+如果是自研/内部项目、没有现成需求文档，可以直接调用 `swf-2-plan`（或发 `swf/prompts.md` 的 P1），由 AI 通过访谈生成 `docs/inputs/requirements.md`。本文件的清单部分不要删。
 
 ## 关键信息（有现成材料时建议提供）
 
