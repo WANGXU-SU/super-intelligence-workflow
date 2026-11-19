@@ -4,18 +4,57 @@ enter_new_repo
 
 out() { sh swf/status.sh; }
 has() { out | grep -qx "$1"; }
+# next <skill> <prompt>：校验 status.sh 给出的下一步
+next() { out | grep -qx "next_skill: $1" && out | grep -qx "next_prompt: $2"; }
 
 expect_ok "安装后钩子已启用" has "hooks: enabled"
 expect_ok "输出工作流版本" has "swf_version: $(cat "$ROOT/VERSION")"
 expect_ok "无材料时为阶段 A" has "stage: A 准备材料"
+expect_ok "阶段 A 下一步为 swf-2-bootstrap P1" next swf-2-bootstrap P1
 
 mkdir -p docs/inputs/ui/exact && echo png > docs/inputs/ui/exact/F001-login.png
 expect_ok "深层设计图计入需求材料" has "stage: B 梳理需求"
+expect_ok "无 open-questions 时下一步为 P1" next swf-2-bootstrap P1
+printf '# 待确认事项\n\n状态：草稿\n' > docs/open-questions.md
+expect_ok "open-questions 为草稿时下一步为 P4" next swf-2-bootstrap P4
 
-for f in open-questions project; do printf '# %s\n\n状态：已确认\n' "$f" > "docs/$f.md"; done
+printf '# 待确认事项\n\n状态：已确认\n' > docs/open-questions.md
+expect_ok "无 project 时下一步为 P2" next swf-2-bootstrap P2
+printf '# 技术方案\n\n状态：已确认\n' > docs/project.md
+expect_ok "无 backlog 时下一步为 P3" next swf-2-bootstrap P3
+
 printf '# 功能清单\n\n状态：已确认\n\n| 编号 | 功能 | 状态 | 备注 |\n|---|---|---|---|\n| F001 | 甲 | 阻塞 | 等答复 |\n| F002 | 乙 | 阻塞 | 已解除，排队待恢复 |\n| F003 | 丙 | 未开始 | |\n' > docs/backlog.md
 expect_ok "多个阻塞时优先选中排队待恢复的功能" has "active_feature: F002 乙 (阻塞)"
+expect_ok "排队待恢复时下一步为 swf-6-change P9" next swf-6-change P9
+
+printf '# 功能清单\n\n状态：已确认\n\n| 编号 | 功能 | 状态 | 备注 |\n|---|---|---|---|\n| F001 | 甲 | 阻塞 | 等答复 |\n| F003 | 丙 | 未开始 | |\n' > docs/backlog.md
+expect_ok "阻塞且有未开始功能时下一步为起草 P5" next swf-3-feature P5
+expect_ok "提示可先起草的功能编号" has "next_hint: F001 阻塞中，可先起草 F003 功能文件（先核对前置依赖已完成）"
+
+# “开发中”细分路由：在 feat/F003 上放功能文件
+printf '# 功能清单\n\n状态：已确认\n\n| 编号 | 功能 | 状态 | 备注 |\n|---|---|---|---|\n| F003 | 丙 | 开发中 | |\n' > docs/backlog.md
+git add -A && git commit -q -m "docs: F003 开发中" || abort "main 提交失败"
+git checkout -q -b feat/F003
+FF=docs/features/F003-c.md
+printf '# F003 丙\n\n## 任务\n- [ ] T1 实现\n\n## 进度\n' > "$FF"
+git add -A && git commit -q -m "docs: F003 功能文件" || abort "feat 提交失败"
+expect_ok "有未勾选任务时下一步为 swf-3-feature P7" next swf-3-feature P7
+
+printf '# F003 丙\n\n## 任务\n- [x] T1 实现\n\n## 进度\n- 任务：T1 完成\n' > "$FF"
+git commit -q -am "feat: F003 完成 T1" || abort "feat 提交失败"
+expect_ok "任务完成且无审查时下一步为初审 P10" next swf-4-review P10
+
+printf '# F003 丙\n\n## 任务\n- [x] T1 实现\n\n## 进度\n- 任务：T1 完成\n- 代码审查：第 1 次，有 1 条必须改\n\n## 审查记录\n### 第 1 次\n' > "$FF"
+git commit -q -am "docs: F003 审查" || abort "feat 提交失败"
+expect_ok "审查有问题时下一步为 swf-4-review P11" next swf-4-review P11
+
+printf '# F003 丙\n\n## 任务\n- [x] T1 实现\n\n## 进度\n- 任务：T1 完成\n- 代码审查：第 1 次，没有问题\n\n## 审查记录\n### 第 1 次\n' > "$FF"
+git commit -q -am "docs: F003 审查通过" || abort "feat 提交失败"
+expect_ok "审查没有问题时下一步为 swf-5-ship P12" next swf-5-ship P12
+git checkout -q main
+expect_ok "在 main 上也能读取功能分支的进度" next swf-5-ship P12
 
 git config --unset core.hooksPath
 expect_ok "未启用钩子时输出 disabled" has "hooks: disabled"
+expect_ok "未启用钩子时下一步优先为初始化" next swf-1-session P0
 finish

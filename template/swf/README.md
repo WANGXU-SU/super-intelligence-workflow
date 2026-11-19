@@ -4,7 +4,7 @@
 
 | 文件 | 定位 | 何时使用 |
 |---|---|---|
-| [AGENTS.md](../AGENTS.md) | 工作流常驻核心规范（<90 行） | 每次会话必读（AI 工具自动加载，渐进式披露） |
+| [AGENTS.md](../AGENTS.md) | 工作流常驻核心规范（约 90 行） | 每次会话必读（AI 工具自动加载，渐进式披露） |
 | [guide.md](guide.md) | 启动指南、阶段 E 细则与模板 | 阶段 A–D 启动、旁路流程、新建功能文件时按需读 |
 | [prompts.md](prompts.md) | 提示词速查手册 | 分“日常主线”和“按需工具箱”，平时 AI 自动填好 |
 | [init.sh](init.sh) | 阶段 A 一键初始化与脚手架生成脚本 | 自动生成外部配套文件并启用钩子（幂等可重跑） |
@@ -92,7 +92,7 @@ sequenceDiagram
     rect rgba(99, 155, 255, 0.12)
         Note over Human,Git: ① 起草与确认（main 分支）
         Human->>Dev: P5 起草功能文件
-        Dev-->>Human: 打包提问（<=5 题，带推荐答案）
+        Dev-->>Human: 打包提问（每轮 <=4 题，带推荐答案，可点选）
         Human->>Dev: 回答或“全按建议”
         Dev->>Git: 提交功能文件，backlog 改 待确认
         Human->>Dev: P6 确认并建分支
@@ -277,7 +277,7 @@ flowchart LR
         G2["scripts/project-checks.sh（项目外部扩展）\n项目红线扫描 + 快速验证"]
     end
 
-    Human <-->|"打包提问 <=5 题\n或 .swf.local.md"| AI
+    Human <-->|"打包提问 <=4 题（可点选）\n或 .swf.local.md"| AI
     AI -->|"每次 commit 自动触发"| Gate
 ```
 
