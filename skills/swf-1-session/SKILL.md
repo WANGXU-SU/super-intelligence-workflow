@@ -10,7 +10,7 @@ description: 【1 会话开始与交接】SWF 工作流：新会话开始时查�
 ## 开始前（含自动接入）
 
 1. 项目根目录（Git 仓库根；不是 Git 仓库时为当前目录）缺少 `AGENTS.md` 或 `swf/` 时，运行本 Skill 目录下的接入脚本 `sh <本 Skill 目录>/scripts/onboard.sh`。Windows PowerShell 找不到 `sh` 时，改用 `powershell -NoProfile -File <本 Skill 目录>/scripts/sh.ps1 <本 Skill 目录>/scripts/onboard.sh`；不要用 `bash`，它可能指向 WSL。脚本会找到 SWF 发布包，复制 `AGENTS.md`、`CLAUDE.md`、`GEMINI.md`、`swf/` 并运行 `swf/init.sh`。按输出中以 `onboard:` 开头的行处理：
-   - `installed <版本>`：告诉开发者“已自动接入 SWF（版本 x）”和生成了哪些文件。新增文件**不自动提交**，提醒开发者审阅后提交。
+   - `installed <版本>`：告诉开发者“已自动接入 SWF（版本 x）”和生成了哪些文件，再弹一个框：提交（推荐）/ 我先看看。选提交时只提交这次生成的文件（`git add AGENTS.md CLAUDE.md GEMINI.md swf docs scripts .gitignore .gitattributes`，提交说明 `chore: 初始化工作流与项目目录`）；开发者选择之前不提交。
    - `present`：已接入，继续。
    - `version-mismatch <项目版本> <发布包版本>`：发布包比项目新。把随后的 `change` 行整理成 3–5 条“升级后有什么不同”告诉开发者，再弹一个框：
      - `upgrade-kind patch` 且 `branch main`：**升级并提交（推荐）** / 暂不升级。选升级时加 `--upgrade` 重跑脚本，成功后只提交 SWF 自己的文件（`git add swf AGENTS.md CLAUDE.md GEMINI.md .gitattributes .gitignore`，提交说明 `chore: 升级 SWF 至 <版本>`），不夹带其他改动；
@@ -39,7 +39,7 @@ description: 【1 会话开始与交接】SWF 工作流：新会话开始时查�
 1. 按上表选定子步骤，先告诉开发者“本次执行 Px（名称）”和判断依据，再动手。`status.sh` 的 `next_prompt` 可以直接作为依据；无法判定，或与 `status.sh` 给出的阶段不符时，说明情况并请开发者选择，不要猜。
 2. 打开 `swf/prompts.md` 中对应的 Px 一节，把其中的代码块当作本次指令执行。`{编号}`、`{slug}` 等占位符从调用参数、`docs/backlog.md` 或 `status.sh` 的输出补全，补不全时先问。Px 引用的 `swf/guide/` 章节按需阅读。
 3. 一次只执行一个子步骤。完成后汇报结果，并按 `AGENTS.md` §3「提问与确认」给出下一步：能弹框时弹出选项，第一项是 `status.sh` 给出的下一步（写明将调用的 Skill 和要做的事）；不能弹框时附上 Skill 名或填好的提示词。开发者选择或回复后再继续，不要自动进入下一个子步骤，尤其是下方“必须停下”的地方。
-4. 需要开发者确认、选择或同意的地方（包括下方“必须停下”的各点），按 `swf/guide/confirm.md` §9 处理：先用几行说明要决定什么，再给选项；每个弹框只放一个问题，选项是这道题的具体候选答案，推荐项放在第一个；内容多时按 §9.2 只问需要拍板的关键问题。改文件和提交由 AI 完成，不要让开发者自己去文件里改；说了“请选择”，就必须真的给出选项。
+4. 需要开发者确认、选择或同意的地方（包括下方“必须停下”的各点），按 `swf/guide/confirm.md` §9 处理：先用几行说明要决定什么，再给选项；每个弹框只放一个问题，选项是这道题的具体候选答案，推荐项放在第一个；按 §9.2 的规定选择审阅方式：需求说明、待确认事项、功能清单和验收标准逐条确认，其他内容才只问关键问题并列出默认假设。改文件和提交由 AI 完成，不要让开发者自己去文件里改；说了“请选择”，就必须真的给出选项。
 
 ## 必须停下
 
