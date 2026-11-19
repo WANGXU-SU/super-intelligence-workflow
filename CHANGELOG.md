@@ -1,6 +1,14 @@
 # 更新记录
 
-## 0.3.0（未发布）
+## 0.4.0（未发布）
+
+- **重命名（不兼容）**：Skill `swf-2-bootstrap` 改为 `swf-2-plan`（中文名“项目规划”），`swf-5-ship` 改为 `swf-5-deliver`；接入脚本 `bootstrap.sh` 改为 `onboard.sh`，输出前缀 `bootstrap:` 改为 `onboard:`，消除 bootstrap 一词的两种含义。安装脚本会自动清理旧名字的 Skill（只删 SWF 自己的条目），重新运行一次安装即可。
+- 全面修订文字：给 AI 看的规则（`AGENTS.md`、6 个 Skill、`swf/guide/`、`prompts.md`）改为更准确、可直接执行的写法，会话开始时的流程改为分步列出，“开场”“硬暂停”“零碰壁”等含糊说法改为直白的表述；6 个 Skill 的公共段落统一为同一份文字。给人看的 `README.md` 按“快速开始 → Skill 清单 → 安装 → 常用脚本”重新组织；`status.sh` 给出的下一步提示改为不含文件路径的通顺说法。
+- `swf/README.md` 的流程图：节点换行改用 `<br/>`（原来的 `\n` 在 GitHub 等处会原样显示），统一配色，人机分工图改为纵向排列；8 张图均已实际渲染检查。
+- 修复：`swf-1-session` 的子步骤表被一段说明插在中间，导致“接续”“收尾”两行不在表格中。
+- 修复：接入脚本判断 SWF 文件时用了 GNU 专有的 `grep '\|'` 写法，macOS 的 BSD grep 不支持；改为 `grep -E`。
+
+## 0.3.0
 
 - 拆分 `swf/guide.md`：按章拆到 `swf/guide/` 下 6 个文件（`stages.md` §3、`feature.md` §4 与 §6、`templates.md` §7、`hooks.md` §8、`confirm.md` §9、`routing.md` §10），章节号不变；`guide.md` 改为 15 行的索引，AI 只读当前需要的那一份。全仓库引用改为直接指向对应文件。
 - 新增 `swf/doctor.sh` 一键体检（只读）：检查接入文件、`CLAUDE.md` / `GEMINI.md` 转发、提交钩子、脚本换行符（按字节数判断，不依赖 grep 对 CR 的处理）、`.gitattributes` / `.gitignore` 规则、配套文件、`status.sh` 输出、各工具用户级 Skill 数量与版本、会话启动钩子，每项给出修复办法，有必须处理的问题时退出码为 1。

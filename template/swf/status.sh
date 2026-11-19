@@ -63,9 +63,9 @@ next_step() {
 # 阶段 B–D 的下一步：文档缺失则起草，草稿或缺状态行则审阅后确认 / 修改
 doc_next() {
   case "$1" in
-    缺失) next_step swf-2-bootstrap "$3" "$4" ;;
-    草稿) next_step swf-2-bootstrap P4 "带开发者澄清 $2 草稿中需拍板的问题（guide/confirm.md §9.2），或直接确认 / 提出修改意见" ;;
-    *) next_step swf-2-bootstrap P4 "$2 前 10 行缺少状态行，补齐后再确认或修改" ;;
+    缺失) next_step swf-2-plan "$3" "$4" ;;
+    草稿) next_step swf-2-plan P4 "带开发者审阅 $2 草稿，或直接确认 / 提出修改意见" ;;
+    *) next_step swf-2-plan P4 "$2 的前 10 行缺少状态行，补上后再确认或修改" ;;
   esac
 }
 
@@ -84,7 +84,7 @@ fi
 if [ "$INPUT_COUNT" -eq 0 ]; then
   printf 'stage: A 准备材料\ndetail: docs/inputs/ 下暂无需求材料（除 README.md 外）\n'
   SUMMARY="阶段 A 准备材料｜尚无需求材料"
-  next_step swf-2-bootstrap P1 "把需求材料放进 docs/inputs/ 后梳理需求；没有现成材料可直接开始访谈"
+  next_step swf-2-plan P1 "把需求材料放进 docs/inputs/ 后梳理需求；没有现成材料时可以直接开始访谈"
   exit 0
 fi
 
@@ -223,7 +223,7 @@ for st in "设计中" "待确认" "开发中" "阻塞" "未开始"; do
 
     case "$st" in
       设计中) next_step swf-3-feature P5 "续写 $FID 功能文件" ;;
-      待确认) next_step swf-3-feature P6 "先运行 sh swf/check-feature.sh $FID（guide/feature.md §4.6），再带开发者澄清需拍板的问题（guide/confirm.md §9.2）后确认并建分支，或提出修改意见（P4 要改）" ;;
+      待确认) next_step swf-3-feature P6 "做完动工前检查后，带开发者审阅 $FID 功能文件，确认后建分支" ;;
       未开始) next_step swf-3-feature P5 "起草 $FID 功能文件（先核对前置依赖已完成）" ;;
       阻塞)
         printf 'blocked_note: %s\n' "$FNOTE"
@@ -234,7 +234,7 @@ for st in "设计中" "待确认" "开发中" "阻塞" "未开始"; do
             if [ -n "$NEXT_NEW" ]; then
               next_step swf-3-feature P5 "$FID 阻塞中，可先起草 $NEXT_NEW 功能文件（先核对前置依赖已完成）"
             else
-              next_step swf-6-change P15 "等待 $FID 的阻塞答复，收到后登记答复并解除阻塞（P15 + P9）"
+              next_step swf-6-change P15 "等待 $FID 的答复；收到后先登记答复，再解除阻塞（P15、P9）"
             fi
             ;;
         esac
@@ -263,28 +263,28 @@ for st in "设计中" "待确认" "开发中" "阻塞" "未开始"; do
         printf 'review_count: %s\n' "$HAS_REVIEW"
         # “开发中”细分路由（swf/guide/routing.md §10，顺序命中）
         if [ "$PENDING_CHANGE" -gt 0 ]; then
-          next_step swf-3-feature - "确认 $FID 变更记录中的（待人确认）项，确认前不继续开发"
+          next_step swf-3-feature - "请开发者确认 $FID 变更记录中“待人确认”的项，确认前不继续开发"
         elif [ "$UNCHECKED" -gt 0 ]; then
-          next_step swf-3-feature P7 "执行 $FID 的下一个任务（新会话先用 swf-1-session 核对接续 P8）"
+          next_step swf-3-feature P7 "执行 $FID 的下一个任务（新会话先核对接续）"
         else
           case "$LAST_PROG" in
             "- 任务："*)
               if [ "$HAS_REVIEW" -eq 0 ]; then
-                next_step swf-4-review P10 "对 $FID 做独立初审（建议在新会话或只读子代理中进行）"
+                next_step swf-4-review P10 "对 $FID 做独立初审（建议另开会话或交给只读子代理）"
               else
-                next_step swf-4-review P10 "对 $FID 做复审（只审增量）"
+                next_step swf-4-review P10 "对 $FID 做复审（只审新改动）"
               fi
               ;;
-            "- 代码审查："*没有问题*|"- 已处理审查："*) next_step swf-5-ship P12 "对 $FID 做实际验证" ;;
+            "- 代码审查："*没有问题*|"- 已处理审查："*) next_step swf-5-deliver P12 "对 $FID 做实际验证" ;;
             "- 代码审查："*) next_step swf-4-review P11 "处理 $FID 的审查结论" ;;
-            "- 实际验证："*) next_step swf-5-ship P13 "$FID 验证全部通过则出验收报告；有未决项先等开发者答复" ;;
-            "- 验收报告："*) next_step swf-5-ship P13 "开发者试用 $FID 后确认并合并" ;;
-            *) next_step swf-1-session P8 "无法从 $FID 的进度判断下一步，先核对接续" ;;
+            "- 实际验证："*) next_step swf-5-deliver P13 "$FID 验证全部通过时出验收报告；还有未决项时先等开发者答复" ;;
+            "- 验收报告："*) next_step swf-5-deliver P13 "等开发者试用 $FID，确认后合并" ;;
+            *) next_step swf-1-session P8 "从 $FID 的进度判断不出下一步，先核对接续" ;;
           esac
         fi
       else
         printf 'feature_file: 未在分支 %s 找到 docs/features/%s-*.md\n' "$FBRANCH" "$FID"
-        next_step swf-1-session P8 "核对 $FID：功能分支上缺少功能文件"
+        next_step swf-1-session P8 "核对 $FID：功能分支上找不到功能文件"
       fi
     fi
     exit 0
@@ -292,4 +292,4 @@ for st in "设计中" "待确认" "开发中" "阻塞" "未开始"; do
 done
 
 printf 'active_feature: 全部已完成\n'
-next_step - - "全部功能已完成，汇报可交付状态及遗留项"
+next_step - - "全部功能已完成，汇报可交付的状态和遗留项"

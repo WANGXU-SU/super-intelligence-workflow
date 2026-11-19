@@ -10,19 +10,19 @@ next() { out | grep -qx "next_skill: $1" && out | grep -qx "next_prompt: $2"; }
 expect_ok "安装后钩子已启用" has "hooks: enabled"
 expect_ok "输出工作流版本" has "swf_version: $(cat "$ROOT/VERSION")"
 expect_ok "无材料时为阶段 A" has "stage: A 准备材料"
-expect_ok "阶段 A 下一步为 swf-2-bootstrap P1" next swf-2-bootstrap P1
+expect_ok "阶段 A 下一步为 swf-2-plan P1" next swf-2-plan P1
 expect_ok "阶段 A 输出一行进度" sh -c "sh swf/status.sh | grep -q '^summary: 阶段 A 准备材料｜'"
 
 mkdir -p docs/inputs/ui/exact && echo png > docs/inputs/ui/exact/F001-login.png
 expect_ok "深层设计图计入需求材料" has "stage: B 梳理需求"
-expect_ok "无 open-questions 时下一步为 P1" next swf-2-bootstrap P1
+expect_ok "无 open-questions 时下一步为 P1" next swf-2-plan P1
 printf '# 待确认事项\n\n状态：草稿\n' > docs/open-questions.md
-expect_ok "open-questions 为草稿时下一步为 P4" next swf-2-bootstrap P4
+expect_ok "open-questions 为草稿时下一步为 P4" next swf-2-plan P4
 
 printf '# 待确认事项\n\n状态：已确认\n' > docs/open-questions.md
-expect_ok "无 project 时下一步为 P2" next swf-2-bootstrap P2
+expect_ok "无 project 时下一步为 P2" next swf-2-plan P2
 printf '# 技术方案\n\n状态：已确认\n' > docs/project.md
-expect_ok "无 backlog 时下一步为 P3" next swf-2-bootstrap P3
+expect_ok "无 backlog 时下一步为 P3" next swf-2-plan P3
 
 printf '# 功能清单\n\n状态：已确认\n\n| 编号 | 功能 | 状态 | 备注 |\n|---|---|---|---|\n| F001 | 甲 | 阻塞 | 等答复 |\n| F002 | 乙 | 阻塞 | 已解除，排队待恢复 |\n| F003 | 丙 | 未开始 | |\n' > docs/backlog.md
 expect_ok "多个阻塞时优先选中排队待恢复的功能" has "active_feature: F002 乙 (阻塞)"
@@ -52,9 +52,9 @@ expect_ok "审查有问题时下一步为 swf-4-review P11" next swf-4-review P1
 
 printf '# F003 丙\n\n## 任务\n- [x] T1 实现\n\n## 进度\n- 任务：T1 完成\n- 代码审查：第 1 次，没有问题\n\n## 审查记录\n### 第 1 次\n' > "$FF"
 git commit -q -am "docs: F003 审查通过" || abort "feat 提交失败"
-expect_ok "审查没有问题时下一步为 swf-5-ship P12" next swf-5-ship P12
+expect_ok "审查没有问题时下一步为 swf-5-deliver P12" next swf-5-deliver P12
 git checkout -q main
-expect_ok "在 main 上也能读取功能分支的进度" next swf-5-ship P12
+expect_ok "在 main 上也能读取功能分支的进度" next swf-5-deliver P12
 
 # Windows：PowerShell 包装能找到 Git 自带的 sh 并正常输出中文
 if command -v powershell.exe >/dev/null 2>&1; then

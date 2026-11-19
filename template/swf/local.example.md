@@ -1,11 +1,11 @@
-# 本地个人工作流能力配置（只读模板源）
+# 个人配置模板（只读）
 #
-# 运行 `sh swf/init.sh` 时会自动在仓库根目录生成 `.swf.local.md`（如尚不存在）。
-# `.swf.local.md` 已写入 .gitignore，仅对本机生效，不会提交到共享仓库。
-# 请勿修改 `swf/` 目录内的本模板文件，保持 `swf/` 为纯通用只读资产包。
+# 运行 `sh swf/init.sh` 时，如果仓库根目录还没有 `.swf.local.md`，会按本模板生成一份。
+# `.swf.local.md` 已加入 .gitignore，只对本机生效，不会提交到共享仓库。
+# 请改 `.swf.local.md`，不要改本模板：`swf/` 中的文件升级时会被整体覆盖。
 
-subagent: auto          # auto（AI 先自检工具列表，支持则用、不支持静默回退）| on | off
-review_mode: auto       # auto（支持只读子代理则直接派发，否则单次回复给出二选一）| subagent | new_session
-test_runner: auto       # auto（支持子代理则隔离跑测试，否则主会话安静模式运行）| subagent | inline_quiet
-worktree: off           # off（默认单目录操作）| on（并行审查或插队 P16 热修时使用 git worktree）
-ask_ui: auto            # auto（工具有选项式提问能力则提问与下一步用点选（一题一弹），否则文字编号选项）| off（一律文字）
+subagent: auto          # auto：工具有子代理能力就用，没有就在主会话完成 | on | off
+review_mode: auto       # auto：能派只读子代理就派，否则在一次回复中给出两种审查方式 | subagent | new_session
+test_runner: auto       # auto：能派子代理就让它运行测试，否则在主会话用安静参数运行 | subagent | inline_quiet
+worktree: off           # off：默认在同一目录操作 | on：并行审查或插入 P16 小修复时用 git worktree 另开目录
+ask_ui: auto            # auto：工具能弹框就用点选（一题一弹），否则用编号的文字选项 | off：一律用文字

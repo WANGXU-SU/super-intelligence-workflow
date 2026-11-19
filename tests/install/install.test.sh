@@ -52,8 +52,8 @@ expect_ok "链接模式：Skill 目录为链接" is_link "$HOME/.claude/skills/s
 expect_ok "链接模式：内容来自仓库" cmp -s "$HOME/.claude/skills/swf-3-feature/SKILL.md" "$SRC/skills/swf-3-feature/SKILL.md"
 expect_ok "链接模式：不在仓库里生成 swf-dist" no_dir "$SRC/skills/swf-1-session/swf-dist"
 mkdir -p "$R/proj" && (cd "$R/proj" && git init -q -b main)
-(cd "$R/proj" && sh "$HOME/.claude/skills/swf-1-session/scripts/bootstrap.sh") > "$R/out" 2>/dev/null
-expect_ok "链接安装的 Skill 能定位仓库并自动接入项目" grep -q '^bootstrap: installed' "$R/out"
+(cd "$R/proj" && sh "$HOME/.claude/skills/swf-1-session/scripts/onboard.sh") > "$R/out" 2>/dev/null
+expect_ok "链接安装的 Skill 能定位仓库并自动接入项目" grep -q '^onboard: installed' "$R/out"
 
 # 5. 链接与复制互相切换：只删链接本身，仓库副本完好
 inst --user --tools claude
@@ -64,6 +64,14 @@ inst --user --link --tools claude
 expect_ok "复制改回链接后为链接" is_link "$HOME/.claude/skills/swf-1-session"
 inst --user --link --tools claude
 expect_ok "重复链接安装后仓库副本仍完整" test "$(count "$SRC/skills")" = 6 -a -f "$SRC/skills/swf-6-change/SKILL.md"
+
+# 5a. 改名前的旧 Skill（swf-2-bootstrap、swf-5-ship）在重装时被清理，同名的非 SWF 目录不动
+mkdir -p "$HOME/.claude/skills/swf-5-ship" && echo "SWF 工作流旧版" > "$HOME/.claude/skills/swf-5-ship/SKILL.md"
+mkdir -p "$HOME/.claude/skills/swf-2-bootstrap" && echo "别人的同名 Skill" > "$HOME/.claude/skills/swf-2-bootstrap/SKILL.md"
+inst --user --link --tools claude
+expect_ok "重装时清理旧名字的 SWF Skill" no_dir "$HOME/.claude/skills/swf-5-ship"
+expect_ok "同名但不是 SWF 的目录不删" test -f "$HOME/.claude/skills/swf-2-bootstrap/SKILL.md"
+rm -rf "$HOME/.claude/skills/swf-2-bootstrap"
 
 # 5b. 停用：只删 SWF 自己的条目，其他 Skill 与仓库副本都不动
 mkdir -p "$HOME/.claude/skills/my-own-skill" && echo keep > "$HOME/.claude/skills/my-own-skill/SKILL.md"
