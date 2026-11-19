@@ -1,0 +1,117 @@
+#!/bin/sh
+# 通用提交前检查钩子（AGENTS.md §5）
+# 随 swf/ 通用资产包复制，执行 sh swf/init.sh 自动启用。
+# 项目专属检查（红线、快速验证）放到仓库外部的 scripts/project-checks.sh（与 swf/ 解耦）。
+
+set -eu
+
+STAGED_FILES=$(git -c core.quotepath=false diff --cached --name-only --diff-filter=ACMR)
+STAGED_ALL=$(git -c core.quotepath=false diff --cached --name-only)
+BRANCH=$(git symbolic-ref --short HEAD 2>/dev/null || echo "")
+GIT_DIR=$(git rev-parse --git-dir)
+FAILED=0
+
+fail() {
+  printf '[pre-commit] 失败：%s\n' "$1" >&2
+  FAILED=1
+}
+
+# 1. 禁止提交 spike/ 目录下的文件
+if printf '%s\n' "$STAGED_ALL" | grep -q '^spike/'; then
+  fail "禁止提交 spike/ 目录下的探索代码"
+fi
+
+# 2. feat/* 分支禁止修改 docs/backlog.md（合并 main 且内容一致时放行）
+case "$BRANCH" in
+  feat/*)
+    if printf '%s\n' "$STAGED_ALL" | grep -qx 'docs/backlog.md'; then
+      ALLOW_MERGE=0
+      if [ -f "$GIT_DIR/MERGE_HEAD" ]; then
+        STAGED_HASH=$(git show :docs/backlog.md 2>/dev/null | LC_ALL=C tr -d '\r' | git hash-object --stdin)
+        MAIN_HASH=$(git show main:docs/backlog.md 2>/dev/null | LC_ALL=C tr -d '\r' | git hash-object --stdin)
+        if [ -n "$STAGED_HASH" ] && [ "$STAGED_HASH" = "$MAIN_HASH" ]; then
+          ALLOW_MERGE=1
+        fi
+      fi
+      if [ "$ALLOW_MERGE" -eq 0 ]; then
+        fail "当前在功能分支 ($BRANCH)，禁止修改 docs/backlog.md（请切回 main 修改）"
+      fi
+    fi
+    ;;
+esac
+
+# 3. 检查三份核心文档的状态行（前 10 行内须有独立一行“状态：草稿”或“状态：已确认”）
+for doc in "docs/open-questions.md" "docs/project.md" "docs/backlog.md"; do
+  if printf '%s\n' "$STAGED_FILES" | grep -qx "$doc"; then
+    if ! git show ":$doc" | LC_ALL=C tr -d '\r' | head -n 10 | grep -qE '^状态：(草稿|已确认)$'; then
+      fail "$doc 前 10 行内缺少合法的状态行（须为独立一行：状态：草稿 或 状态：已确认）"
+    fi
+  fi
+done
+
+# 4. 检查 docs/backlog.md 表格中“状态”列的取值（仅解析同时含“编号”和“状态”列的首个表格）
+if printf '%s\n' "$STAGED_FILES" | grep -qx 'docs/backlog.md'; then
+  BAD_STATUS=$(git show ':docs/backlog.md' | LC_ALL=C tr -d '\r' | awk -F'|' '
+    function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
+    {
+      if (in_table) {
+        if ($0 !~ /^\|/) exit
+        if ($0 ~ /^\|[ \t:-]+\|/) next
+        val = trim($scol)
+        if (val != "未开始" && val != "设计中" && val != "待确认" && val != "开发中" && val != "已完成" && val != "阻塞") {
+          printf "第 %d 行状态非法：%s\n", NR, val
+        }
+        next
+      }
+      if ($0 ~ /^\|/) {
+        idcol = 0; scol = 0
+        for (i = 2; i < NF; i++) {
+          h = trim($i)
+          if (h == "编号") idcol = i
+          if (h == "状态") scol = i
+        }
+        if (idcol > 0 && scol > 0) {
+          in_table = 1
+          found = 1
+        }
+      }
+    }
+    END {
+      if (!found) {
+        print "backlog.md 未找到含 编号/状态 列的表格"
+      }
+    }
+  ')
+  if [ -n "$BAD_STATUS" ]; then
+    fail "docs/backlog.md 校验失败：
+$BAD_STATUS"
+  fi
+fi
+
+# 5. 检查功能文件 docs/features/F*.md 中“## 进度”列表项的固定前缀
+FEATURE_FILES=$(printf '%s\n' "$STAGED_FILES" | grep -E '^docs/features/F[0-9]+.*\.md$' || true)
+if [ -n "$FEATURE_FILES" ]; then
+  printf '%s\n' "$FEATURE_FILES" | while IFS= read -r ffile; do
+    [ -n "$ffile" ] || continue
+    BAD_PROG=$(git show ":$ffile" | LC_ALL=C tr -d '\r' | awk '
+      /^## 进度[ \t]*$/ { in_sec = 1; next }
+      /^## / { in_sec = 0 }
+      in_sec && /^- / {
+        if ($0 !~ /^- (任务：|代码审查：|已处理审查：|实际验证：|验收报告：)/) {
+          printf "第 %d 行：%s\n", NR, $0
+        }
+      }
+    ')
+    if [ -n "$BAD_PROG" ]; then
+      printf '[pre-commit] 失败：%s 的“进度”存在不规范前缀：\n%s\n' "$ffile" "$BAD_PROG" >&2
+      exit 1
+    fi
+  done || FAILED=1
+fi
+
+# 6. 调用项目专属检查（位于 swf/ 外部，避免升级 swf/ 时覆盖项目脚本）
+if [ "$FAILED" -eq 0 ] && [ -f "scripts/project-checks.sh" ]; then
+  sh scripts/project-checks.sh || FAILED=1
+fi
+
+exit "$FAILED"

@@ -1,0 +1,36 @@
+#!/bin/sh
+# 通用提交信息检查钩子（AGENTS.md §5 / swf/guide.md §8）
+# 规则：当前在 feat/Fxxx 分支上提交（非合并提交）时，提交说明必须包含对应功能编号 Fxxx。
+
+set -eu
+
+MSG_FILE="$1"
+BRANCH=$(git symbolic-ref --short HEAD 2>/dev/null || echo "")
+GIT_DIR=$(git rev-parse --git-dir)
+
+# 合并提交放行
+if [ -f "$GIT_DIR/MERGE_HEAD" ]; then
+  exit 0
+fi
+
+case "$BRANCH" in
+  feat/F[0-9]*)
+    FID=$(printf '%s' "$BRANCH" | sed -n 's|^feat/\(F[0-9][0-9]*\).*$|\1|p')
+    if [ -n "$FID" ]; then
+      FIRST_LINE=$(LC_ALL=C tr -d '\r' < "$MSG_FILE" | head -n 1)
+      # 首行须包含 Fxxx；合并提交已在上方放行
+      case "$FIRST_LINE" in
+        *"$FID"*)
+          exit 0
+          ;;
+        *)
+          printf '[commit-msg] 失败：当前在功能分支 %s，提交说明首行必须包含功能编号 %s\n' "$BRANCH" "$FID" >&2
+          printf '[commit-msg] 示例：feat(user): %s 新增登录接口\n' "$FID" >&2
+          exit 1
+          ;;
+      esac
+    fi
+    ;;
+esac
+
+exit 0
