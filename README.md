@@ -1,0 +1,82 @@
+# Super Intelligence Workflow（SWF）
+
+面向单人或小团队 + AI 串行开发的阶段化工作流：需求梳理 → 技术方案 → 功能清单 → 功能开发闭环（起草、任务、独立审查、实际验证、验收合并）。
+流程状态全部落在 Git 仓库的文档里，换会话、换人、换 AI 工具都能无缝接续；关键规则由 Git 钩子强制兜底。
+
+## 仓库结构
+
+| 路径 | 作用 | 是否安装进项目 |
+|---|---|---|
+| `template/` | 原样复制到项目根目录的内容（`AGENTS.md`、`CLAUDE.md`、`GEMINI.md`、`swf/`） | 是 |
+| `skills/` | 6 个按场景合并的标准 SKILL.md（`swf-1-session` … `swf-6-change`，覆盖 P0–P16，见下方清单） | 按 `--tools` 分发 |
+| `.claude-plugin/` | Claude Code 插件与插件市场清单 | 否（插件方式安装） |
+| `install/` | 安装 / 升级脚本 | 否 |
+| `tests/` | 在隔离临时仓库中运行的钩子与 status.sh 测试 | 否 |
+| `examples/` | 示例项目 | 否 |
+
+规则只在 `template/swf/` 维护一份；`skills/` 里只写触发条件和“去读哪一节”，不重复规则。
+
+## 兼容方式（四层）
+
+| 层 | 内容 | 适用范围 |
+|---|---|---|
+| 门禁 | Git 钩子 + `swf/status.sh` | 所有人、所有工具（Git 执行） |
+| 规则 | `AGENTS.md`（Claude 经 `CLAUDE.md`、Gemini 经 `GEMINI.md` 转发） | 主流 AI 编码工具 |
+| 能力 | `skills/swf-*`（只用 `name`、`description` 标准字段） | 支持 SKILL.md 的工具 |
+| 兜底 | `swf/prompts.md` 手动复制提示词 | 任何工具 |
+
+## 安装 / 升级
+
+在 SWF 仓库目录下执行（目标项目须为 Git 仓库或空目录）：
+
+```sh
+sh install/install.sh <项目目录> --tools claude,codex
+```
+
+Windows PowerShell：
+
+```powershell
+powershell -File install/install.ps1 <项目目录> --tools claude
+```
+
+可选参数：
+
+- `--tools`：把 Skill 分发到对应工具目录，可选 `claude`、`codex`、`cursor`、`gemini`、`copilot`；
+- `--with-standards`：生成 `docs/standards/`；
+- `--with-ui`：生成 `docs/inputs/ui/{exact,reference}/`；
+- `--force`：覆盖已存在且非 SWF 生成的 `AGENTS.md` / `CLAUDE.md` / `GEMINI.md`。
+
+升级时重复执行同一命令即可：`swf/` 整包替换，`docs/`、`scripts/project-checks.sh`、`.swf.local.md` 不会被改动。
+
+Claude Code 用户也可以用插件市场安装 Skill：`/plugin marketplace add <本仓库的 Git 地址或本地路径>`，再 `/plugin install super-intelligence-workflow@swf`。插件只提供 Skill，项目文件仍需运行一次安装脚本。
+
+本仓库只是普通 Git 仓库，推送到 GitHub、GitLab 还是公司内网 Git 服务由使用者自行决定。
+
+## Skill 清单
+
+按使用场景合并为 6 个 Skill。Skill 名称只能用小写英文，所以序号写进名称（`swf-1` … `swf-6`，按名称排序即按流程顺序），中文名写在描述开头的【】里，命令补全菜单中可见。每个 Skill 先按参数或 `status.sh` 判定本次执行哪个 P 步骤、告知开发者后再执行，一次只执行一个步骤，人工确认点必须停下。
+
+| 序号 | 中文名 | Skill 名称 | 覆盖步骤 | 使用场景 |
+|---|---|---|---|---|
+| 1 | 会话开场与交接 | `swf-1-session` | P0、P8、P14 | 开场查状态与下一步、换会话接续、结束收尾 |
+| 2 | 项目启动 | `swf-2-bootstrap` | P1–P4 | 梳理需求、技术方案、功能清单、确认或修改草稿 |
+| 3 | 功能开发 | `swf-3-feature` | P5、P6、P7（含功能文件 P4 要改） | 起草功能文件、确认建分支、执行任务 |
+| 4 | 代码审查 | `swf-4-review` | P10、P11 | 独立初审或复审、处理审查、免复审 |
+| 5 | 验收交付 | `swf-5-ship` | P12、P13 | 实际验证、验收报告、确认合并 |
+| 6 | 变更与异常 | `swf-6-change` | P9、P15、P16 | 解除阻塞、新材料或答复、已完成功能小修复 |
+
+## 开始使用
+
+安装后在项目里让 AI 调用 `swf-1-session`（或直接说“运行 sh swf/status.sh 并告诉我下一步”），按提示推进即可。流程总览见 `template/swf/README.md`。
+
+## 开发
+
+```sh
+sh tests/run.sh
+```
+
+改版本时同时修改 `VERSION`、`template/swf/VERSION` 和 `.claude-plugin/plugin.json`，`tests/check-version.sh` 会校验三者一致。
+
+## 许可
+
+MIT

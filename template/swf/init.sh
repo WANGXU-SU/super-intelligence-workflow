@@ -1,0 +1,139 @@
+#!/bin/sh
+# 阶段 A 一键初始化脚本（幂等，新项目、存量项目、新克隆仓库均可安全重复运行）
+# 职责：由纯通用的 swf/ 只读资产包，自动生成并接通项目外部的配套目录、脚本与本地配置。
+# 用法：sh swf/init.sh [--with-standards] [--with-ui]
+
+set -eu
+
+WITH_STANDARDS=0
+WITH_UI=0
+for arg in "$@"; do
+  case "$arg" in
+    --with-standards) WITH_STANDARDS=1 ;;
+    --with-ui) WITH_UI=1 ;;
+  esac
+done
+
+# 1. 初始化 git 仓库（存量仓库不动历史）
+if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  git init -b main
+  printf '[init] 已初始化 git 仓库（默认分支 main）\n'
+fi
+
+# 2. 创建项目文档与脚本目录
+mkdir -p docs/inputs docs/features scripts
+if [ "$WITH_STANDARDS" -eq 1 ]; then
+  mkdir -p docs/standards
+fi
+if [ "$WITH_UI" -eq 1 ]; then
+  mkdir -p docs/inputs/ui/exact docs/inputs/ui/reference
+fi
+
+# 3. 自动生成 docs/inputs/README.md（已存在则不覆盖）
+if [ ! -f docs/inputs/README.md ]; then
+  cat <<'EOF' > docs/inputs/README.md
+# 需求材料
+
+把原始需求材料放在这里，只放不改；放好后在最后的“材料说明”里登记，再发 `swf/prompts.md` 的 P1 梳理需求。
+如果是自研/内部项目、没有现成需求文档，可以直接发 P1，由 AI 通过访谈生成 `docs/inputs/requirements.md`。本文件的清单部分不要删。
+
+## 关键信息（有现成材料时建议提供）
+
+| 类别 | 内容 | 例子 |
+|---|---|---|
+| 需求 | 系统要做什么、有哪些功能、给谁用 | 需求说明书、PRD、设计方案、业务流程说明 |
+| 约束 | 工期、验收标准、必须遵守的规范，以及对技术的限制 | 性能/安全/合规要求、指定技术栈或依赖限制 |
+| 环境 | 部署在哪里、运行与网络条件、要对接哪些已有系统 | 部署说明、网络拓扑、已有系统的接口文档 |
+
+## 有就放
+
+会议纪要、需求方的答复、界面原型或截图、示例数据（如导入导出模板、接口样例）、已有系统的数据库表结构。
+
+## 设计图放 docs/inputs/ui/（可选，有前端界面时建）
+
+- `docs/inputs/ui/exact/`：**1:1 严格还原**（高保真定稿：布局、间距、配色与交互元素严格对齐，建议带功能编号命名如 `F003-login.png`）。
+- `docs/inputs/ui/reference/`：**风格还原**（仅提取配色、字体、圆角与视觉语言，内容与布局按需求文档调整）。
+- 线上设计稿（Figma / 蓝湖等）或大体积源文件（`.fig` / `.psd`）不入 Git，直接在下方“材料说明”登记链接并注明“1:1 还原”或“风格参考”。
+
+## 放到 docs/standards/（可选）
+
+行业标准、通信协议、第三方接口规范（没有则无需建此目录）。
+
+## 不要放
+
+- 和这个系统无关的内容：商务报价、资质证明等。整本文件里只有部分章节相关的，只放相关章节，或者在下面的“材料说明”里注明看哪几章。
+- 同一份文件的多个版本：只放最新版。
+- 其他项目的资料、网上搜来的参考文章、开发设计文档（放 `docs/`）。
+- 密码、密钥、账号：环境说明里用“（另行提供）”代替。
+
+文件名写清楚内容和日期，例如 `需求说明书-2026-06-29.pdf`。
+
+## 材料说明
+
+| 文件 / 链接 | 内容与还原要求（1:1 还原 / 风格参考） | 重点看哪些章节 / 关联功能 |
+|---|---|---|
+| | | |
+EOF
+  printf '[init] 已生成 docs/inputs/README.md\n'
+fi
+
+# 4. 自动生成项目专属检查脚本骨架 scripts/project-checks.sh（与 swf/ 解耦，已存在不覆盖）
+if [ ! -f scripts/project-checks.sh ]; then
+  cat <<'EOF' > scripts/project-checks.sh
+#!/bin/sh
+# 项目专属提交前检查扩展（由 swf/hooks/pre-commit 自动调用）
+# 本文件归属当前业务项目并纳入 Git；升级通用 swf/ 目录时不会被覆盖。
+# 可在工程脚手架阶段（如 F001）按 docs/project.md §5 补充项目红线扫描与轻量快速检查。
+
+set -eu
+
+# 示例：禁止提交某些红线写法（扫描时注意排除本脚本与测试目录）
+# if git diff --cached -- src/ | grep -q 'FORBIDDEN_PATTERN'; then
+#   printf '[project-checks] 命中项目红线：FORBIDDEN_PATTERN\n' >&2
+#   exit 1
+# fi
+
+exit 0
+EOF
+  chmod +x scripts/project-checks.sh 2>/dev/null || true
+  printf '[init] 已生成 scripts/project-checks.sh（项目专属门禁骨架）\n'
+fi
+
+# 5. 自动生成个人本地能力配置 .swf.local.md（不入 Git，已存在不覆盖）
+if [ ! -f .swf.local.md ] && [ -f swf/local.example.md ]; then
+  {
+    printf '# 本机个人工作流配置（由 swf/local.example.md 生成，不入 Git，可自由修改）\n\n'
+    sed -n '/^subagent:/,$p' swf/local.example.md
+  } > .swf.local.md
+  printf '[init] 已生成 .swf.local.md（仅本机生效，已由 .gitignore 忽略）\n'
+fi
+
+# 6. 空目录补 .gitkeep
+for dir in docs/features docs/standards docs/inputs/ui/exact docs/inputs/ui/reference; do
+  if [ -d "$dir" ] && [ -z "$(ls -A "$dir")" ]; then
+    : > "$dir/.gitkeep"
+  fi
+done
+
+# 7. 确保 .gitignore 包含 spike/ 与 .swf.local.md
+touch .gitignore
+for ign in 'spike/' '.swf.local.md'; do
+  if ! grep -Fqx "$ign" .gitignore 2>/dev/null; then
+    printf '%s\n' "$ign" >> .gitignore
+    printf '[init] 已在 .gitignore 追加 %s\n' "$ign"
+  fi
+done
+
+# 8. 确保 .gitattributes 配置 LF 换行
+touch .gitattributes
+for rule in '* text=auto' 'swf/hooks/* text eol=lf' '*.sh text eol=lf'; do
+  if ! grep -Fqx "$rule" .gitattributes 2>/dev/null; then
+    printf '%s\n' "$rule" >> .gitattributes
+  fi
+done
+
+# 9. 启用通用提交钩子
+git config core.hooksPath swf/hooks
+chmod +x swf/hooks/pre-commit swf/hooks/commit-msg swf/init.sh swf/status.sh scripts/project-checks.sh 2>/dev/null || true
+printf '[init] 已启用提交钩子：core.hooksPath = swf/hooks\n'
+printf '[init] 初始化完成。\n'
