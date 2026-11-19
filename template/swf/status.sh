@@ -1,7 +1,7 @@
 #!/bin/sh
-# 自动判断当前项目所处的工作流阶段（判定规则见 swf/guide.md §10，只读，不切换分支）
+# 自动判断当前项目所处的工作流阶段（判定规则见 swf/guide/routing.md §10，只读，不切换分支）
 # 用法：sh swf/status.sh
-# 末尾三行 next_skill / next_prompt / next_hint 为按 swf/guide.md §10 路由算出的下一步（没有对应项时为 -）
+# 末尾三行 next_skill / next_prompt / next_hint 为按 swf/guide/routing.md §10 路由算出的下一步（没有对应项时为 -）
 
 set -eu
 
@@ -64,7 +64,7 @@ next_step() {
 doc_next() {
   case "$1" in
     缺失) next_step swf-2-bootstrap "$3" "$4" ;;
-    草稿) next_step swf-2-bootstrap P4 "带开发者澄清 $2 草稿中需拍板的问题（guide §9.2），或直接确认 / 提出修改意见" ;;
+    草稿) next_step swf-2-bootstrap P4 "带开发者澄清 $2 草稿中需拍板的问题（guide/confirm.md §9.2），或直接确认 / 提出修改意见" ;;
     *) next_step swf-2-bootstrap P4 "$2 前 10 行缺少状态行，补齐后再确认或修改" ;;
   esac
 }
@@ -223,7 +223,7 @@ for st in "设计中" "待确认" "开发中" "阻塞" "未开始"; do
 
     case "$st" in
       设计中) next_step swf-3-feature P5 "续写 $FID 功能文件" ;;
-      待确认) next_step swf-3-feature P6 "先运行 sh swf/check-feature.sh $FID（guide §4.6），再带开发者澄清需拍板的问题（guide §9.2）后确认并建分支，或提出修改意见（P4 要改）" ;;
+      待确认) next_step swf-3-feature P6 "先运行 sh swf/check-feature.sh $FID（guide/feature.md §4.6），再带开发者澄清需拍板的问题（guide/confirm.md §9.2）后确认并建分支，或提出修改意见（P4 要改）" ;;
       未开始) next_step swf-3-feature P5 "起草 $FID 功能文件（先核对前置依赖已完成）" ;;
       阻塞)
         printf 'blocked_note: %s\n' "$FNOTE"
@@ -261,7 +261,7 @@ for st in "设计中" "待确认" "开发中" "阻塞" "未开始"; do
         printf 'unchecked_tasks: %s\n' "$UNCHECKED"
         printf 'last_progress: %s\n' "${LAST_PROG:-无}"
         printf 'review_count: %s\n' "$HAS_REVIEW"
-        # “开发中”细分路由（swf/guide.md §10，顺序命中）
+        # “开发中”细分路由（swf/guide/routing.md §10，顺序命中）
         if [ "$PENDING_CHANGE" -gt 0 ]; then
           next_step swf-3-feature - "确认 $FID 变更记录中的（待人确认）项，确认前不继续开发"
         elif [ "$UNCHECKED" -gt 0 ]; then

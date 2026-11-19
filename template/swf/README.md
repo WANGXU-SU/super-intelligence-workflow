@@ -5,12 +5,14 @@
 | 文件 | 定位 | 何时使用 |
 |---|---|---|
 | [AGENTS.md](../AGENTS.md) | 工作流常驻核心规范（约 76 行） | 每次会话必读（AI 工具自动加载，渐进式披露） |
-| [guide.md](guide.md) | 启动指南、阶段 E 细则、模板、确认引导（§9）与路由规则（§10） | 阶段 A–D 启动、旁路流程、新建功能文件、引导确认或人工判定阶段时按需读 |
+| [guide.md](guide.md) | 按需配套手册索引：章节号 → 文件 | 先看索引，再只读需要的那一份 |
+| [guide/](guide/) | `stages.md`（§3 阶段 A–D）、`feature.md`（§4 阶段 E 细则、§6 功能文件模板）、`templates.md`（§7 核心文档模板）、`hooks.md`（§8 钩子）、`confirm.md`（§9 确认引导）、`routing.md`（§10 路由规则） | 引用写作 `swf/guide/<文件>` §x.y，按需读对应文件 |
 | [prompts.md](prompts.md) | 提示词速查手册 | 分“日常主线”和“按需工具箱”，平时 AI 自动填好 |
 | [init.sh](init.sh) | 阶段 A 一键初始化与脚手架生成脚本 | 自动生成外部配套文件并启用钩子（幂等可重跑） |
 | [status.sh](status.sh) | 当前阶段自动检查脚本 | 每次新会话开场只读运行，秒级定位进度 |
-| [export-questions.sh](export-questions.sh) | 导出待需求方答复的清单（只读） | 要把待确认事项发给需求方时：`sh swf/export-questions.sh`（细则见 guide.md §3.2 第 6 条） |
-| [check-feature.sh](check-feature.sh) | 动工前一致性检查（只读） | 功能文件起草完成、开发者确认（P6）前运行：`sh swf/check-feature.sh Fxxx`（细则见 guide.md §4.6） |
+| [doctor.sh](doctor.sh) | 一键体检（只读） | 出现异常、换电脑或换工具后：`sh swf/doctor.sh`，逐项给出修复办法 |
+| [export-questions.sh](export-questions.sh) | 导出待需求方答复的清单（只读） | 要把待确认事项发给需求方时：`sh swf/export-questions.sh`（细则见 swf/guide/stages.md §3.2 第 6 条） |
+| [check-feature.sh](check-feature.sh) | 动工前一致性检查（只读） | 功能文件起草完成、开发者确认（P6）前运行：`sh swf/check-feature.sh Fxxx`（细则见 swf/guide/feature.md §4.6） |
 | [sh.ps1](sh.ps1) | Windows PowerShell 下运行上述 `.sh` 脚本的包装 | PowerShell 找不到 `sh` 时，如 `powershell -NoProfile -File swf/sh.ps1 swf/status.sh` |
 | [local.example.md](local.example.md) | 个人能力配置只读模板源 | `init.sh` 自动据此生成根目录 `.swf.local.md`（不入 Git） |
 | [hooks/pre-commit](hooks/pre-commit) | 通用提交前门禁钩子 | 拦截违规提交并自动调用外部 `scripts/project-checks.sh` |
@@ -234,7 +236,7 @@ flowchart TD
     Bug(["发现问题"]) --> Where{"发生在哪个阶段？"}
 
     Where -->|"任务编码中（P7）"| Fix1["当场修复 + 跑快速验证"]
-    Fix1 -->|"连续 3 次未解"| Blk["标 阻塞 停下汇报（guide.md §4.3）"]
+    Fix1 -->|"连续 3 次未解"| Blk["标 阻塞 停下汇报（swf/guide/feature.md §4.3）"]
 
     Where -->|"代码审查（P10）"| Fix2["开发会话 P11 决策 -> 加任务 P7 修复"]
     Fix2 --> BizCheck{"是否变动了业务逻辑？"}

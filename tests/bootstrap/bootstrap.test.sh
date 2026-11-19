@@ -31,12 +31,21 @@ expect_fail "子目录中不会重复生成 AGENTS.md" test -f "$R/p1/src/deep/A
 printf '0.0.0\n' > "$R/p1/swf/VERSION"
 run "$R/p1"
 expect_ok "版本不同时提示 version-mismatch" says "version-mismatch 0.0.0 $(cat "$ROOT/VERSION")"
-PATCH_BASE="$(cut -d. -f1,2 < "$ROOT/VERSION").0"
-printf '%s\n' "$PATCH_BASE" > "$R/p1/swf/VERSION"
-run "$R/p1"
+# 升级类型与变更摘要：用固定版本号的临时发布包（SWF_HOME），不依赖本仓库当前版本
+FAKE="$R/fake-src"
+mkdir -p "$FAKE" && cp -R "$ROOT/install" "$ROOT/template" "$FAKE/"
+printf '9.9.5\n' > "$FAKE/template/swf/VERSION"
+printf '# 更新记录\n\n## 9.9.5（未发布）\n\n- 新功能甲。细节\n\n## 9.9.2\n\n- 修复乙：细节\n\n## 9.9.1\n\n- 旧内容\n' > "$FAKE/CHANGELOG.md"
+printf '9.9.1\n' > "$R/p1/swf/VERSION"
+(cd "$R/p1" && SWF_HOME="$FAKE" sh "$BS") > "$R/out" 2>/dev/null
 expect_ok "同一次版本内升级标为 patch" says "upgrade-kind patch"
-expect_ok "升级提示附带变更摘要" says "change \[$(cat "$ROOT/VERSION")\]"
+expect_ok "升级提示附带新版本的变更摘要" says "change \[9.9.5\] 新功能甲$"
+expect_ok "升级提示附带中间版本的变更摘要" says "change \[9.9.2\] 修复乙$"
+expect_fail "不列出项目已有版本的变更" says "change \[9.9.1\]"
 expect_ok "升级提示附带当前分支" says "branch main"
+printf '9.8.0\n' > "$R/p1/swf/VERSION"
+(cd "$R/p1" && SWF_HOME="$FAKE" sh "$BS") > "$R/out" 2>/dev/null
+expect_ok "次版本不同标为 minor" says "upgrade-kind minor"
 printf '0.0.0\n' > "$R/p1/swf/VERSION"
 expect_ok "未加 --upgrade 不改动 swf/" grep -qx '0.0.0' "$R/p1/swf/VERSION"
 run "$R/p1" --upgrade

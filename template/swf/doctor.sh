@@ -1,0 +1,129 @@
+#!/bin/sh
+# SWF 一键体检（只读）：检查项目接入、钩子、换行符、转发文件、Skill 安装与会话钩子，逐项给出修复办法。
+# 用法：sh swf/doctor.sh        Windows PowerShell：powershell -NoProfile -File swf/sh.ps1 swf/doctor.sh
+# 每行以 "doctor: " 开头：ok / warn（建议处理）/ error（必须处理）；存在 error 时退出码为 1。
+
+set -u
+
+ERR=0
+WARN=0
+ok() { printf 'doctor: ok    %s\n' "$1"; }
+warn() { printf 'doctor: warn  %s\n' "$1"; WARN=$((WARN + 1)); }
+err() { printf 'doctor: error %s\n' "$1"; ERR=$((ERR + 1)); }
+
+# 1. 项目根目录与接入文件
+TOP=$(git rev-parse --show-toplevel 2>/dev/null) || {
+  err "当前目录不是 Git 仓库 → 在项目根目录运行 sh swf/init.sh（会执行 git init）"
+  exit 1
+}
+cd "$TOP" || exit 1
+ok "Git 仓库：$TOP"
+
+if [ -f swf/VERSION ]; then
+  PV=$(tr -d '\r\n' < swf/VERSION)
+  ok "swf/ 已接入，版本 $PV"
+else
+  err "缺少 swf/ → 调用 swf-1-session 自动接入，或在 SWF 仓库运行 install/install.sh <项目目录>"
+  PV=unknown
+fi
+
+if [ -f AGENTS.md ] && grep -q 'Super Intelligence Workflow' AGENTS.md; then
+  ok "AGENTS.md 为 SWF 规则"
+elif [ -f AGENTS.md ]; then
+  err "AGENTS.md 不是 SWF 规则 → 手动合并，或在 SWF 仓库运行 install.sh --force（会先备份）"
+else
+  err "缺少 AGENTS.md → 调用 swf-1-session 自动接入"
+fi
+
+for f in CLAUDE.md GEMINI.md; do
+  if [ ! -f "$f" ]; then
+    warn "缺少 $f → 对应工具不会自动加载 AGENTS.md；重跑安装即可生成"
+  elif grep -q '@AGENTS.md' "$f"; then
+    ok "$f 已转发 AGENTS.md"
+  else
+    warn "$f 未转发 AGENTS.md → 在其中加一行 @AGENTS.md"
+  fi
+done
+
+# 2. 提交钩子
+HP=$(git config core.hooksPath 2>/dev/null || echo "")
+if [ "$HP" = "swf/hooks" ]; then
+  ok "提交钩子已启用（core.hooksPath = swf/hooks）"
+else
+  err "提交钩子未启用（core.hooksPath = ${HP:-未设置}）→ 运行 sh swf/init.sh"
+fi
+for h in swf/hooks/pre-commit swf/hooks/commit-msg; do
+  [ -f "$h" ] || err "缺少 $h → 重跑安装恢复 swf/"
+done
+
+# 3. 换行符：脚本与钩子含 CRLF 时，sh 会报错或静默失效
+CRLF=""
+for f in swf/hooks/pre-commit swf/hooks/commit-msg swf/*.sh scripts/project-checks.sh; do
+  [ -f "$f" ] || continue
+  # 用字节数比较判断是否含 CR（部分 grep 在 Windows 上会忽略 CR）
+  if [ "$(LC_ALL=C tr -d '\r' < "$f" | wc -c)" -ne "$(wc -c < "$f")" ]; then CRLF="$CRLF $f"; fi
+done
+if [ -n "$CRLF" ]; then
+  err "以下脚本含 Windows 换行符（CRLF）：$CRLF → 确认 .gitattributes 有 '*.sh text eol=lf' 与 'swf/hooks/* text eol=lf'，再执行 git add --renormalize . 并重新检出"
+else
+  ok "脚本与钩子均为 LF 换行"
+fi
+for rule in '*.sh text eol=lf' 'swf/hooks/* text eol=lf'; do
+  grep -Fqx "$rule" .gitattributes 2>/dev/null || warn ".gitattributes 缺少规则 \"$rule\" → 运行 sh swf/init.sh 补齐"
+done
+for ign in 'spike/' '.swf.local.md'; do
+  grep -Fqx "$ign" .gitignore 2>/dev/null || warn ".gitignore 缺少 \"$ign\" → 运行 sh swf/init.sh 补齐"
+done
+
+# 4. 项目配套文件
+[ -f scripts/project-checks.sh ] && ok "scripts/project-checks.sh 存在" || warn "缺少 scripts/project-checks.sh → 运行 sh swf/init.sh 生成骨架"
+[ -f .swf.local.md ] && ok ".swf.local.md 存在（本机个人配置）" || warn "缺少 .swf.local.md → 运行 sh swf/init.sh 生成（未生成时按 auto 处理）"
+
+# 5. status.sh 能否正常给出进度
+if [ -f swf/status.sh ]; then
+  OUT=$(sh swf/status.sh 2>&1); RC=$?
+  SUM=$(printf '%s\n' "$OUT" | sed -n 's/^summary: //p' | head -n 1)
+  if [ "$RC" -eq 0 ] && [ -n "$SUM" ]; then
+    ok "status.sh 正常：$SUM"
+  else
+    err "status.sh 运行异常（退出码 $RC）→ 原始输出：$(printf '%s' "$OUT" | tail -n 3 | tr '\n' ' ')"
+  fi
+fi
+
+# 6. 用户级 Skill 安装与版本（各工具读取的目录）
+skill_version() {
+  # 链接安装读仓库的 VERSION，复制安装读附带发布包的 VERSION
+  d=$1
+  if [ -f "$d/swf-dist/VERSION" ]; then tr -d '\r\n' < "$d/swf-dist/VERSION"; return; fi
+  real=$(cd "$d" 2>/dev/null && pwd -P) || return
+  [ -f "$real/../../VERSION" ] && tr -d '\r\n' < "$real/../../VERSION"
+}
+FOUND=0
+if [ -n "${HOME:-}" ]; then
+  for udir in "$HOME/.claude/skills" "$HOME/.agents/skills" "$HOME/.cursor/skills" "$HOME/.copilot/skills"; do
+    [ -d "$udir/swf-1-session" ] || continue
+    FOUND=1
+    N=$(ls -d "$udir"/swf-[1-6]-* 2>/dev/null | wc -l | tr -d ' ')
+    SV=$(skill_version "$udir/swf-1-session")
+    MODE=复制
+    [ -L "$udir/swf-1-session" ] && MODE=链接
+    if [ "$N" -ne 6 ]; then
+      warn "$udir 只有 $N 个 SWF Skill → 在 SWF 仓库重跑 install --user"
+    elif [ -n "$SV" ] && [ "$PV" != "unknown" ] && [ "$SV" != "$PV" ]; then
+      warn "$udir：6 个 Skill（$MODE），Skill 版本 $SV 与项目版本 $PV 不同 → 调用 swf-1-session 按提示升级（或重装 Skill）"
+    else
+      ok "$udir：6 个 Skill（$MODE${SV:+，版本 $SV}）"
+    fi
+  done
+fi
+[ "$FOUND" -eq 1 ] || warn "未在用户级目录找到 SWF Skill（如用项目级或插件安装可忽略）→ 在 SWF 仓库运行 install --user"
+
+# 7. Claude Code 会话启动钩子（可选）
+if [ -n "${HOME:-}" ] && grep -q 'session-start.sh' "$HOME/.claude/settings.json" 2>/dev/null; then
+  ok "Claude Code 会话启动钩子已配置"
+else
+  warn "未配置 Claude Code 会话启动钩子（可选）→ 配置方法见 SWF 仓库 README“会话启动钩子”"
+fi
+
+printf 'doctor: 完成：%s 项需处理（error），%s 项建议处理（warn）\n' "$ERR" "$WARN"
+[ "$ERR" -eq 0 ]
