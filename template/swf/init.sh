@@ -34,8 +34,8 @@ if [ ! -f docs/inputs/README.md ]; then
   cat <<'EOF' > docs/inputs/README.md
 # 需求材料
 
-把原始需求材料放在这里，只放不改；放好后在最后的“材料说明”里登记，再发 `swf/prompts.md` 的 P1 梳理需求。
-如果是自研/内部项目、没有现成需求文档，可以直接发 P1，由 AI 通过访谈生成 `docs/inputs/requirements.md`。本文件的清单部分不要删。
+把原始需求材料放在这里，只放不改；放好后在最后的“材料说明”里登记，再调用 `swf-2-bootstrap`（或发 `swf/prompts.md` 的 P1）梳理需求。
+如果是自研/内部项目、没有现成需求文档，可以直接调用 `swf-2-bootstrap`（或发 `swf/prompts.md` 的 P1），由 AI 通过访谈生成 `docs/inputs/requirements.md`。本文件的清单部分不要删。
 
 ## 关键信息（有现成材料时建议提供）
 

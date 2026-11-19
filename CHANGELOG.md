@@ -12,3 +12,7 @@
 - `install.sh` 新增 `--user`：用户级安装 Skill 并附带发布包。
 - 修正插件市场清单中的插件名为 `super-intelligence-workflow`，与安装命令一致。
 - 修正 `install.ps1`：改为纯 ASCII，避免 Windows PowerShell 5.1 按 GBK 读取时解析失败；`sh.exe` 改为从 `git.exe` 所在目录向上查找，兼容 Git 位于 `mingw64/bin` 下的情况。
+- 常驻规则接入 Skill：`AGENTS.md` §0 路由表改为“下一步（Skill / 提示词）”，新增 P 编号与 Skill 对照；回复末尾的“下一步”写明 Skill 名与 P 编号。
+- `status.sh` 新增 `next_skill` / `next_prompt` / `next_hint`，阶段 A–E（含“开发中”细分路由）的下一步由脚本算出；钩子未启用时优先提示初始化。
+- 打包提问与下一步支持点选：`AGENTS.md` §3 新增“打包提问”“下一步”两行，有选项式提问能力的工具（Claude Code、Codex、Cursor、Gemini CLI、Copilot CLI 等）弹出选项，否则用统一格式的文字；打包提问上限由每轮 5 题改为 4 题；`.swf.local.md` 新增 `ask_ui: auto | off`。
+- 6 个 Skill、`prompts.md` P0 与 `init.sh` 生成的 `docs/inputs/README.md` 统一为“Skill 名（P 编号）”的说法。

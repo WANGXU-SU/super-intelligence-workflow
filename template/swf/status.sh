@@ -1,11 +1,13 @@
 #!/bin/sh
 # 自动判断当前项目所处的工作流阶段（对应 AGENTS.md §0，只读，不切换分支）
 # 用法：sh swf/status.sh
+# 末尾三行 next_skill / next_prompt / next_hint 为按 AGENTS.md §0 路由算出的下一步（没有对应项时为 -）
 
 set -eu
 
 if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   printf 'git_repo: no\nstage: A 准备材料\ndetail: 当前目录还不是 git 仓库\n'
+  printf 'next_skill: swf-1-session\nnext_prompt: P0\nnext_hint: 初始化项目（运行 sh swf/init.sh 并提交）\n'
   exit 0
 fi
 
@@ -47,6 +49,24 @@ doc_status() {
   fi
 }
 
+# 输出下一步；钩子未启用时优先提示初始化
+next_step() {
+  if [ "$HOOKS_STATE" = "disabled" ] && [ -f swf/init.sh ]; then
+    printf 'next_skill: swf-1-session\nnext_prompt: P0\nnext_hint: 先运行 sh swf/init.sh 启用钩子，再按阶段继续\n'
+  else
+    printf 'next_skill: %s\nnext_prompt: %s\nnext_hint: %s\n' "$1" "$2" "$3"
+  fi
+}
+
+# 阶段 B–D 的下一步：文档缺失则起草，草稿或缺状态行则审阅后确认 / 修改
+doc_next() {
+  case "$1" in
+    缺失) next_step swf-2-bootstrap "$3" "$4" ;;
+    草稿) next_step swf-2-bootstrap P4 "审阅 $2 草稿后确认，或提出修改意见" ;;
+    *) next_step swf-2-bootstrap P4 "$2 前 10 行缺少状态行，补齐后再确认或修改" ;;
+  esac
+}
+
 printf 'branch: %s\n' "$BRANCH"
 printf 'dirty_files: %s\n' "$DIRTY_COUNT"
 printf 'hooks: %s\n' "$HOOKS_STATE"
@@ -61,6 +81,7 @@ if [ -d docs/inputs ]; then
 fi
 if [ "$INPUT_COUNT" -eq 0 ]; then
   printf 'stage: A 准备材料\ndetail: docs/inputs/ 下暂无需求材料（除 README.md 外）\n'
+  next_step swf-2-bootstrap P1 "把需求材料放进 docs/inputs/ 后梳理需求；没有现成材料可直接开始访谈"
   exit 0
 fi
 
@@ -76,14 +97,17 @@ printf 'docs/backlog.md: %s\n' "$B_STATUS"
 
 if [ "$Q_STATUS" != "已确认" ]; then
   printf 'stage: B 梳理需求\ndetail: docs/open-questions.md 为「%s」\n' "$Q_STATUS"
+  doc_next "$Q_STATUS" docs/open-questions.md P1 "梳理需求并起草 docs/open-questions.md"
   exit 0
 fi
 if [ "$P_STATUS" != "已确认" ]; then
   printf 'stage: C 确定技术方案\ndetail: docs/project.md 为「%s」\n' "$P_STATUS"
+  doc_next "$P_STATUS" docs/project.md P2 "确定技术方案并起草 docs/project.md"
   exit 0
 fi
 if [ "$B_STATUS" != "已确认" ]; then
   printf 'stage: D 拆功能清单\ndetail: docs/backlog.md 为「%s」\n' "$B_STATUS"
+  doc_next "$B_STATUS" docs/backlog.md P3 "拆分功能清单并起草 docs/backlog.md"
   exit 0
 fi
 
@@ -104,6 +128,7 @@ HAS_BACKLOG_TABLE=$(printf '%s\n' "$B_CONTENT" | awk -F'|' '
 ')
 if [ "$HAS_BACKLOG_TABLE" != "1" ]; then
   printf 'active_feature: 无法解析 backlog 表格\n'
+  next_step - - "docs/backlog.md 中没有同时含“编号”和“状态”列的表格，请先修正"
   exit 0
 fi
 
@@ -167,9 +192,25 @@ for st in "设计中" "待确认" "开发中" "阻塞" "未开始"; do
     FNOTE=$(printf '%s' "$HIT" | cut -f3)
     printf 'active_feature: %s %s (%s)\n' "$FID" "$FNAME" "$st"
 
-    if [ "$st" = "阻塞" ]; then
-      printf 'blocked_note: %s\n' "$FNOTE"
-    fi
+    case "$st" in
+      设计中) next_step swf-3-feature P5 "续写 $FID 功能文件" ;;
+      待确认) next_step swf-3-feature P6 "审阅 $FID 功能文件后确认并建分支，或提出修改意见（P4 要改）" ;;
+      未开始) next_step swf-3-feature P5 "起草 $FID 功能文件（先核对前置依赖已完成）" ;;
+      阻塞)
+        printf 'blocked_note: %s\n' "$FNOTE"
+        case "$FNOTE" in
+          *排队待恢复*) next_step swf-6-change P9 "恢复 $FID 的开发" ;;
+          *)
+            NEXT_NEW=$(pick_feature "未开始" | cut -f1)
+            if [ -n "$NEXT_NEW" ]; then
+              next_step swf-3-feature P5 "$FID 阻塞中，可先起草 $NEXT_NEW 功能文件（先核对前置依赖已完成）"
+            else
+              next_step swf-6-change P15 "等待 $FID 的阻塞答复，收到后登记答复并解除阻塞（P15 + P9）"
+            fi
+            ;;
+        esac
+        ;;
+    esac
 
     if [ "$st" = "开发中" ]; then
       FBRANCH="feat/$FID"
@@ -189,8 +230,30 @@ for st in "设计中" "待确认" "开发中" "阻塞" "未开始"; do
         printf 'unchecked_tasks: %s\n' "$UNCHECKED"
         printf 'last_progress: %s\n' "${LAST_PROG:-无}"
         printf 'review_count: %s\n' "$HAS_REVIEW"
+        # “开发中”细分路由（AGENTS.md §0，顺序命中）
+        if [ "$PENDING_CHANGE" -gt 0 ]; then
+          next_step swf-3-feature - "确认 $FID 变更记录中的（待人确认）项，确认前不继续开发"
+        elif [ "$UNCHECKED" -gt 0 ]; then
+          next_step swf-3-feature P7 "执行 $FID 的下一个任务（新会话先用 swf-1-session 核对接续 P8）"
+        else
+          case "$LAST_PROG" in
+            "- 任务："*)
+              if [ "$HAS_REVIEW" -eq 0 ]; then
+                next_step swf-4-review P10 "对 $FID 做独立初审（建议在新会话或只读子代理中进行）"
+              else
+                next_step swf-4-review P10 "对 $FID 做复审（只审增量）"
+              fi
+              ;;
+            "- 代码审查："*没有问题*|"- 已处理审查："*) next_step swf-5-ship P12 "对 $FID 做实际验证" ;;
+            "- 代码审查："*) next_step swf-4-review P11 "处理 $FID 的审查结论" ;;
+            "- 实际验证："*) next_step swf-5-ship P13 "$FID 验证全部通过则出验收报告；有未决项先等开发者答复" ;;
+            "- 验收报告："*) next_step swf-5-ship P13 "开发者试用 $FID 后确认并合并" ;;
+            *) next_step swf-1-session P8 "无法从 $FID 的进度判断下一步，先核对接续" ;;
+          esac
+        fi
       else
         printf 'feature_file: 未在分支 %s 找到 docs/features/%s-*.md\n' "$FBRANCH" "$FID"
+        next_step swf-1-session P8 "核对 $FID：功能分支上缺少功能文件"
       fi
     fi
     exit 0
@@ -198,3 +261,4 @@ for st in "设计中" "待确认" "开发中" "阻塞" "未开始"; do
 done
 
 printf 'active_feature: 全部已完成\n'
+next_step - - "全部功能已完成，汇报可交付状态及遗留项"
