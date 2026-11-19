@@ -1,6 +1,18 @@
 # 更新记录
 
-## 0.2.4（未发布）
+## 0.2.6（未发布）
+
+- 技术选型改由开发者拍板（参考 Spec Kit plan 的“决策 / 理由 / 替代方案”）：`guide.md` §3.3 重写为“先逐题问偏好与约束 → 列决策清单 → 每项调研并核实版本后给 2–3 个候选与推荐 → 一题一弹由开发者选择”，AI 不得默认代定技术栈、依赖、部署方式或组件库；前端约定同样给候选让开发者选。
+- `docs/project.md` 模板新增第 7 节“技术选型记录”（选择、理由、比较过的方案、未选原因），技术栈一节注明均为开发者拍板的结果。
+- §9.2 明确技术决策一律归入“需开发者拍板”；§9.3 新增“技术选型”确认点；`AGENTS.md` 写明每题都必须给出推荐项、技术决策不得默认代定；P2 提示词与 swf-2-bootstrap 同步。
+
+## 0.2.5
+
+- 提问改为“一题一弹”（参考 grill-me、Spec Kit clarify）：每个弹框只放一个问题，答完再问下一题，下一题按上一题的答案调整；文字形式同样一次一题。“打包提问”统一改称“逐题提问”。
+- `AGENTS.md`「提问与确认」重新点名各工具的提问工具（Claude Code `AskUserQuestion`、Codex `request_user_input`、Cursor `AskQuestion`、Gemini CLI / Copilot CLI `ask_user`），避免模型对不上“选项式提问能力”。
+- 写明 Codex 默认模式不能弹框的办法：提问较多的阶段切到 Plan 模式，或开启 `default_mode_request_user_input`（仍在开发中）；Cursor 同样建议用 Plan 模式。
+
+## 0.2.4
 
 - 新增动工前一致性检查（参考 Spec Kit 的 analyze）：`swf/check-feature.sh Fxxx` 机械检查功能文件的必备章节、AC 与任务格式、每条 AC 是否被任务覆盖、任务是否写明验证方式、模板占位内容与 backlog 状态；`guide.md` 新增 §4.6，补充 AC 可验证性、范围、待确认事项临时方案、红线与前端约定冲突等语义自查。P5 起草收尾时执行，P6 确认摘要附检查结果。功能文件模板的任务行改为写明“覆盖 ACx”。
 - 新增会话启动钩子（参考 Superpowers）：`swf-1-session/scripts/session-start.sh` 在会话开始时自动运行 `swf/status.sh` 并把结果作为上下文；未接入 SWF 的目录不输出。插件方式通过 `hooks/hooks.json` 自动启用，用户级安装按 README 在 `~/.claude/settings.json` 中配置。`AGENTS.md` §0 与各 Skill 写明已有 `[SWF]` 自动输出时不必重复运行。
