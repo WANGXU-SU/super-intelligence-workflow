@@ -2,19 +2,19 @@
 
 > 本规范对参与开发的所有人员及 AI 编码工具均具约束力，与具体业务项目解耦。新项目或存量项目只需将 `AGENTS.md`、`CLAUDE.md` 与 `swf/` 复制至根目录即可接入；其他不默认加载 `AGENTS.md` 的工具（如 Cursor、Copilot）可仿照 `CLAUDE.md` 放置薄转发文件。
 > **适用范围**：默认面向单人或小团队 + AI 串行开发。若仓库启用了 `main` 分支保护，将合并（P13）与热修（P16）改为提 PR/MR 即可。
-> **文档分层**：本文件仅保留常驻铁律与路由摘要（判定细则见 `swf/guide.md` §10）；项目启动、阶段 E 操作细则与全部模板见 `swf/guide.md`（按需查阅），提示词见 `swf/prompts.md`，流程总览与图解见 `swf/README.md`。
+> **文档分层**：本文件仅保留常驻铁律与路由摘要（判定细则见 `swf/guide/routing.md` §10）；项目启动、阶段 E 操作细则、模板与确认引导按章拆在 `swf/guide/` 下（索引 `swf/guide.md`，**只读当前需要的那一份**），提示词见 `swf/prompts.md`，流程总览与图解见 `swf/README.md`。
 
 ## 0. 会话启动与阶段路由
 
-每次会话开始时，先运行 `sh swf/status.sh`（只读、不切换分支），**以其输出为准**：`stage` 为当前阶段，`next_skill` / `next_prompt` / `next_hint` 为下一步，`summary` 是给开发者看的一行进度，开场先原样告知开发者。存在未提交改动（`dirty_files` 大于 0）时先向开发者汇报；输出 `hooks: disabled`（如新克隆仓库）时先运行 `sh swf/init.sh`（幂等）。开发者在消息中明确指定其他任务时，优先响应开发者指令。会话开场若已有以 `[SWF]` 开头的自动状态输出（会话启动钩子），直接使用，不必重复运行。Windows PowerShell 找不到 `sh` 时，所有 `sh swf/xxx.sh` 改用 `powershell -NoProfile -File swf/sh.ps1 swf/xxx.sh`（不要用 `bash`，它可能是 WSL）。判定规则（阶段 A–E 及“开发中”细分路由）见 `swf/guide.md` §10；`status.sh` 无法运行时按该节人工判定，输出与该节不符时以该节为准并向开发者报告。
+每次会话开始时，先运行 `sh swf/status.sh`（只读、不切换分支），**以其输出为准**：`stage` 为当前阶段，`next_skill` / `next_prompt` / `next_hint` 为下一步，`summary` 是给开发者看的一行进度，开场先原样告知开发者。存在未提交改动（`dirty_files` 大于 0）时先向开发者汇报；输出 `hooks: disabled`（如新克隆仓库）时先运行 `sh swf/init.sh`（幂等）；运行异常或环境可疑时运行 `sh swf/doctor.sh` 体检。开发者在消息中明确指定其他任务时，优先响应开发者指令。会话开场若已有以 `[SWF]` 开头的自动状态输出（会话启动钩子），直接使用，不必重复运行。Windows PowerShell 找不到 `sh` 时，所有 `sh swf/xxx.sh` 改用 `powershell -NoProfile -File swf/sh.ps1 swf/xxx.sh`（不要用 `bash`，它可能是 WSL）。判定规则（阶段 A–E 及“开发中”细分路由）见 `swf/guide/routing.md` §10；`status.sh` 无法运行时按该节人工判定，输出与该节不符时以该节为准并向开发者报告。
 
 | 阶段 | 产出（均在 `main`） | Skill | 细则 |
 |---|---|---|---|
-| A 准备材料 | `docs/inputs/` 需求材料、初始化 | `swf-1-session` / `swf-2-bootstrap` | `swf/guide.md` §3.1 |
-| B 梳理需求 | `docs/open-questions.md` 已确认 | `swf-2-bootstrap` | `swf/guide.md` §3.2 |
-| C 技术方案 | `docs/project.md` 已确认 | `swf-2-bootstrap` | `swf/guide.md` §3.3 |
-| D 功能清单 | `docs/backlog.md` 已确认 | `swf-2-bootstrap` | `swf/guide.md` §3.4 |
-| E 功能开发 | 按 backlog 逐个功能完成本文件 §4 循环 | `swf-3` 至 `swf-6` | 本文件 §4 与 `swf/guide.md` §4 |
+| A 准备材料 | `docs/inputs/` 需求材料、初始化 | `swf-1-session` / `swf-2-bootstrap` | `swf/guide/stages.md` §3.1 |
+| B 梳理需求 | `docs/open-questions.md` 已确认 | `swf-2-bootstrap` | `swf/guide/stages.md` §3.2 |
+| C 技术方案 | `docs/project.md` 已确认 | `swf-2-bootstrap` | `swf/guide/stages.md` §3.3 |
+| D 功能清单 | `docs/backlog.md` 已确认 | `swf-2-bootstrap` | `swf/guide/stages.md` §3.4 |
+| E 功能开发 | 按 backlog 逐个功能完成本文件 §4 循环 | `swf-3` 至 `swf-6` | 本文件 §4 与 `swf/guide/feature.md` §4 |
 
 **回复末尾**：每次回复末尾附 `当前：… / 下一步：…`，下一步写明 Skill 名与 P 编号（如 `swf-2-bootstrap`（P1 梳理需求））；阶段推进、子步骤完成或交接时，按 §3「提问与确认」让开发者点选下一步，或附填好的提示词；普通问答与讨论无需。**Skill 对照**：P0/P8/P14 → `swf-1-session`；P1–P4（三份核心文档）→ `swf-2-bootstrap`；P5/P6/P7 及功能文件 P4 → `swf-3-feature`；P10/P11 → `swf-4-review`；P12/P13 → `swf-5-ship`；P9/P15/P16 → `swf-6-change`；工具不支持 Skill 时用 `swf/prompts.md` 的同号提示词。
 
@@ -28,7 +28,7 @@
 ## 2. 核心规则与自主度分级
 
 1. **方案未确认不写正式代码**：非“开发中”状态仅允许编写文档或在 `spike/` 中验证探索代码。
-2. **存疑即问、逐题提问**：先理清要问的问题，再一题一题地问（每题附推荐方案，形式见 §3「提问与确认」），严禁自行臆测业务规则；技术选型、依赖、部署方式等由开发者拍板：AI 按 `swf/guide.md` §3.3 整体出细化方案（附推荐理由与备选），开发者审阅调整，不得默认代定；涉及待确认事项时按 `docs/open-questions.md` 预设的临时方案执行，无临时方案则暂停询问。
+2. **存疑即问、逐题提问**：先理清要问的问题，再一题一题地问（每题附推荐方案，形式见 §3「提问与确认」），严禁自行臆测业务规则；技术选型、依赖、部署方式等由开发者拍板：AI 按 `swf/guide/stages.md` §3.3 整体出细化方案（附推荐理由与备选），开发者审阅调整，不得默认代定；涉及待确认事项时按 `docs/open-questions.md` 预设的临时方案执行，无临时方案则暂停询问。
 3. **单点聚焦**：全局同一时间仅允许 1 个功能处于 `设计中 / 待确认 / 开发中`（`阻塞` 不占名额）；每次仅改动当前任务所需文件，不顺手重构无关代码。
 4. **双层自主度**：
    - **可自主推进**：按已确认方案实现任务、补写与运行测试、修复编译/检查报错、勾选任务并提交（P7 连续可自动推进至全部任务完成）。
@@ -49,9 +49,9 @@
 | **独立代码审查**（P10） | 派发无编码上下文的只读子代理执行审查 | 在**同一次回复**中同时给出两项选择：①（推荐）另开独立会话，直接附上填好的 P10 提示词并提醒“完成后回本会话告知审查/复测是否通过”；② 若希望在当前会话直接执行，回复“是”即可按只读审查视角继续 |
 | **并行审查 / 紧急热修**（P16） | 若 `worktree: on`，通过 `git worktree` 开独立目录 | 默认单目录：先提交当前分支再切换至 `main` |
 
-**提问与确认**：凡需开发者回答、选择或同意之处（需求提问、草稿审阅、硬暂停、验收合并、下一步等），先给决策摘要，再给选项：标题即问题本身，选项为该题的具体候选答案，**每题都必须给出推荐项**（放第一并附理由），每个选项写明会执行什么。**每个弹框只放一个问题**，答完再问下一题，下一题按上一题的答案调整。工具有选项式提问能力时用它弹出（Claude Code：`AskUserQuestion`；Codex：`request_user_input`；Cursor：`AskQuestion`；Gemini CLI / Copilot CLI：`ask_user`），否则（含调用失败、`ask_ui: off`）用编号文字选项，同样一次一题；**未拿到答案不等于同意**。内容多时只问需拍板的关键问题；开发者只做选择，改文件与提交由 AI 完成。各工具差异与细则见 `swf/guide.md` §9。
+**提问与确认**：凡需开发者回答、选择或同意之处（需求提问、草稿审阅、硬暂停、验收合并、下一步等），先给决策摘要，再给选项：标题即问题本身，选项为该题的具体候选答案，**每题都必须给出推荐项**（放第一并附理由），每个选项写明会执行什么。**每个弹框只放一个问题**，答完再问下一题，下一题按上一题的答案调整。工具有选项式提问能力时用它弹出（Claude Code：`AskUserQuestion`；Codex：`request_user_input`；Cursor：`AskQuestion`；Gemini CLI / Copilot CLI：`ask_user`），否则（含调用失败、`ask_ui: off`）用编号文字选项，同样一次一题；**未拿到答案不等于同意**。内容多时只问需拍板的关键问题；开发者只做选择，改文件与提交由 AI 完成。各工具差异与细则见 `swf/guide/confirm.md` §9。
 
-## 4. 功能开发主循环（阶段 E，操作细则见 `swf/guide.md` §4）
+## 4. 功能开发主循环（阶段 E，操作细则见 `swf/guide/feature.md` §4）
 
 ```text
 ① 起草功能文件（main）─► ② 确认并建分支 ─► ③ 任务循环（feat/Fxxx）─► ④ 审查 → 实际验证 → 验收合并
@@ -59,18 +59,18 @@
                                                                         └──────────┘ 发现问题则加任务
 ```
 
-1. **① 起草与 ② 建分支（P5 / P6）**：在 `main` 逐题提问并按 `guide.md` §6 模板编写 `docs/features/Fxxx-slug.md`（可自动化的 AC 须安排先红后绿的冒烟检查任务），完成后将 `backlog.md` 改为 `待确认` 一并提交；开发者确认后改为 `开发中` 并拉出 `feat/Fxxx`。
+1. **① 起草与 ② 建分支（P5 / P6）**：在 `main` 逐题提问并按 `swf/guide/feature.md` §6 模板编写 `docs/features/Fxxx-slug.md`（可自动化的 AC 须安排先红后绿的冒烟检查任务），完成后将 `backlog.md` 改为 `待确认` 一并提交；开发者确认后改为 `开发中` 并拉出 `feat/Fxxx`。
 2. **③ 任务循环（P7）**：逐项完成未勾选任务 → 跑快速验证 → 勾选并追加 `- 任务：Tx 完成` → 保持 1 任务 1 Commit。途中需改方案时暂停并在功能文件标注 `（待人确认）`；试错失败记录至 `## 已排除尝试` 防止重复踩坑。
 3. **④ 审查、修复判定、验证与验收（P10–P13）**：
-   - **独立审查（P10）**：只读 diff、不改业务代码，按 `guide.md` §4.1 格式追加审查记录与进度；复审期间若合并过 `main`，结合 `git log --no-merges` 过滤无关提交。
+   - **独立审查（P10）**：只读 diff、不改业务代码，按 `swf/guide/feature.md` §4.1 格式追加审查记录与进度；复审期间若合并过 `main`，结合 `git log --no-merges` 过滤无关提交。
    - **修复后的测试与免复审判定（P11）**：凡变动业务逻辑、控制流、数据处理或边界条件（哪怕仅 1 行），必补单元测试并走 `P10 复审`；仅格式、重命名、注释或文案等非业务改动，AI 展示 diff 摘要并**主动询问开发者是否仍需测试/复审**，经明确确认无需后才可发 `P11 免复审`。
    - **实际验证（P12）**：执行全量验证 + 累计冒烟测试 + 必要手工验证，记录命令与结果证据；不通过则新增修复任务（修完先复审再重验）；缺条件无法验证项由开发者决定补齐条件或接受为遗留。
    - **验收与防复发复盘（P13）**：新工程约定同步至 `docs/project.md`（不在功能分支修改 `docs/open-questions.md`），验收报告附 1 行**防复发复盘**（将反复踩坑点沉淀为红线或钩子）；开发者试用确认后执行 `merge --no-ff` 合回 `main`、标为 `已完成` 并删除功能分支。
-4. **旁路流程**：需求变更与答复（P15）、阻塞与恢复（P9）、已完成功能小修复（P16）及 Worktree 用法详见 `swf/guide.md` §4.2–§4.5。
+4. **旁路流程**：需求变更与答复（P15）、阻塞与恢复（P9）、已完成功能小修复（P16）及 Worktree 用法详见 `swf/guide/feature.md` §4.2–§4.5。
 
 ## 5. 会话收尾（P14）与脚本门禁（§8）
 
 - **结束收尾**：① 运行快速验证（不通过则经开发者同意撤回未提交改动，绝不遗留损坏代码）→ ② 覆写功能文件 `## 交接`（仅保留最新一份）并补全 `## 已排除尝试` → ③ 全部提交，保持工作区干净。
-- **强制门禁**：阶段 A 运行 `sh swf/init.sh` 即自动启用 `swf/hooks/`（细则见 `guide.md` §8）：
+- **强制门禁**：阶段 A 运行 `sh swf/init.sh` 即自动启用 `swf/hooks/`（细则见 `swf/guide/hooks.md` §8）：
   - `pre-commit`：拦截 `spike/`、`feat/*` 修改 `docs/backlog.md`（`MERGE_HEAD` 内容一致时放行）、三份文档前 10 行状态行、`backlog.md` 状态列及功能文件进度前缀；若存在 `scripts/project-checks.sh` 则自动调用项目红线与快速检查。
   - `commit-msg`：强制 `feat/Fxxx` 分支非合并提交说明首行包含 `Fxxx`。

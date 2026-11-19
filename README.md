@@ -74,6 +74,10 @@ Gemini CLI 的 Agent Skills 如尚未启用，需在其设置中开启。全选�
 
 Claude Code 用户也可以用插件市场安装 Skill：`/plugin marketplace add <本仓库的 Git 地址或本地路径>`，再 `/plugin install super-intelligence-workflow@swf`。插件包含完整发布包，`swf-1-session` 可直接自动接入项目。
 
+### 一键体检
+
+在已接入的项目中运行 `sh swf/doctor.sh`（Windows PowerShell：`powershell -NoProfile -File swf/sh.ps1 swf/doctor.sh`），一次检查接入文件、转发文件、提交钩子、换行符、配套文件、`status.sh`、各工具的用户级 Skill 与版本、会话启动钩子，每项给出修复办法；有必须处理的问题时退出码为 1。
+
 ### 会话启动钩子（Claude Code，可选）
 
 `skills/swf-1-session/scripts/session-start.sh` 在会话开始时自动运行项目的 `swf/status.sh`，把阶段与下一步作为上下文交给 AI，不再依赖 AI 记得“开场先跑 status.sh”；未接入 SWF 的目录不输出任何内容，也不会阻断会话。

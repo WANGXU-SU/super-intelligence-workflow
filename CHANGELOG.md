@@ -1,6 +1,11 @@
 # 更新记录
 
-## 0.2.8（未发布）
+## 0.3.0（未发布）
+
+- 拆分 `swf/guide.md`：按章拆到 `swf/guide/` 下 6 个文件（`stages.md` §3、`feature.md` §4 与 §6、`templates.md` §7、`hooks.md` §8、`confirm.md` §9、`routing.md` §10），章节号不变；`guide.md` 改为 15 行的索引，AI 只读当前需要的那一份。全仓库引用改为直接指向对应文件。
+- 新增 `swf/doctor.sh` 一键体检（只读）：检查接入文件、`CLAUDE.md` / `GEMINI.md` 转发、提交钩子、脚本换行符（按字节数判断，不依赖 grep 对 CR 的处理）、`.gitattributes` / `.gitignore` 规则、配套文件、`status.sh` 输出、各工具用户级 Skill 数量与版本、会话启动钩子，每项给出修复办法，有必须处理的问题时退出码为 1。
+
+## 0.2.8
 
 - 升级提示附带变更摘要：接入脚本在 `version-mismatch` 后输出 `upgrade-kind`、当前分支与两个版本之间的 `change` 摘要；补丁升级且在 main 上时，swf-1-session 默认推荐“升级并提交”，只提交 SWF 自身文件；在功能分支上推荐回到 main 再升。用户级复制安装同时附带 CHANGELOG。
 - 开场一行进度：`status.sh` 新增 `summary`，如“阶段 E 功能开发｜功能 3/12 已完成｜F004 导出（开发中），任务 2/5｜下一步：…”，AI 开场先原样告知开发者。
