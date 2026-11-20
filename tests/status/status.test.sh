@@ -55,6 +55,11 @@ git commit -q -am "docs: F003 审查通过" || abort "feat 提交失败"
 expect_ok "审查没有问题时下一步为 swf-5-deliver P12" next swf-5-deliver P12
 git checkout -q main
 expect_ok "在 main 上也能读取功能分支的进度" next swf-5-deliver P12
+sed 's/| 开发中 |/| 已完成 |/' docs/backlog.md > docs/backlog.tmp && mv docs/backlog.tmp docs/backlog.md
+expect_ok "核心文档有未提交修改时输出文件名" has "uncommitted_core_docs: docs/backlog.md"
+expect_ok "核心文档有未提交修改时下一步先提醒提交" sh -c "sh swf/status.sh | grep -q '^next_hint: 先请开发者确认并提交核心文档的未提交修改（docs/backlog.md），再'"
+git checkout -q -- docs/backlog.md
+expect_ok "核心文档无未提交修改时输出无" has "uncommitted_core_docs: 无"
 
 # Windows：PowerShell 包装能找到 Git 自带的 sh 并正常输出中文
 if command -v powershell.exe >/dev/null 2>&1; then
