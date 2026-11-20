@@ -69,6 +69,19 @@ expect_ok "核心文档有未提交修改时下一步先提醒提交" sh -c "sh 
 git checkout -q -- docs/backlog.md
 expect_ok "核心文档无未提交修改时输出无" has "uncommitted_core_docs: 无"
 
+# 返工的中间状态：backlog 已在 main 上重开（备注“返工第 N 次”），功能文件还没登记“返工：”
+sed 's/| F003 | 丙 | 开发中 | |/| F003 | 丙 | 开发中 | 返工第 1 次：漏做 |/' docs/backlog.md > docs/backlog.tmp && mv docs/backlog.tmp docs/backlog.md
+git commit -q -am "docs: F003 返工第 1 次" || abort "main 提交失败"
+expect_ok "已重开返工、功能文件未登记时下一步为 P17（不能提示合并）" next swf-6-change P17
+git branch -q -m feat/F003 feat/F003-old
+expect_ok "已重开返工、功能分支尚未重建时下一步为 P17" next swf-6-change P17
+git branch -q -m feat/F003-old feat/F003
+git checkout -q feat/F003
+printf '# F003 丙\n\n## 任务\n- [x] T1 实现\n- [ ] T2 补做\n\n## 进度\n- 任务：T1 完成\n- 代码审查：第 1 次，没有问题\n- 返工：第 1 次，漏做\n\n## 审查记录\n### 第 1 次\n' > "$FF"
+git commit -q -am "docs: F003 登记返工第 1 次" || abort "feat 提交失败"
+expect_ok "返工登记完成后下一步为 P7" next swf-3-feature P7
+git checkout -q main
+
 # Windows：PowerShell 包装能找到 Git 自带的 sh 并正常输出中文
 if command -v powershell.exe >/dev/null 2>&1; then
   if powershell.exe -NoProfile -File swf/sh.ps1 swf/status.sh 2>/dev/null | tr -d '\r' | grep -qx "stage: E 功能开发"; then
@@ -77,6 +90,15 @@ if command -v powershell.exe >/dev/null 2>&1; then
     ng "PowerShell 包装可运行 status.sh 且中文不乱码"
   fi
 fi
+
+mkdir -p src/a
+expect_ok "在子目录运行也以仓库根目录为准" sh -c "cd src/a && sh ../../swf/status.sh | grep -qx 'stage: E 功能开发'"
+
+git branch -q -m main trunk
+expect_ok "没有 main 分支时下一步先提醒" sh -c "sh swf/status.sh | grep -q '^next_hint: 仓库没有 main 分支'"
+expect_ok "没有 main 分支时体检提醒" sh -c "sh swf/doctor.sh | grep -q '^doctor: warn  仓库没有 main 分支'"
+git branch -q -m trunk main
+expect_fail "有 main 分支时不提醒" sh -c "sh swf/status.sh | grep -q '仓库没有 main 分支'"
 
 git config --unset core.hooksPath
 expect_ok "未启用钩子时输出 disabled" has "hooks: disabled"

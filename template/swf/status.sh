@@ -4,6 +4,8 @@
 # 末尾三行 next_skill / next_prompt / next_hint 为按 swf/guide/routing.md §10 路由算出的下一步（没有对应项时为 -）
 
 set -eu
+# 以项目根目录（swf/ 的上一级）为准，在子目录中运行也不会误判
+cd "$(dirname "$0")/.." || exit 1
 
 if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   printf 'git_repo: no\nstage: A 准备材料\ndetail: 当前目录还不是 git 仓库\n'
@@ -55,6 +57,8 @@ SUMMARY=""
 next_step() {
   if [ "$HOOKS_STATE" = "disabled" ] && [ -f swf/init.sh ]; then
     set -- swf-1-session P0 "先运行 sh swf/init.sh 启用钩子，再按阶段继续"
+  elif [ "$HAS_MAIN" -eq 0 ] && [ "$BRANCH" != "main" ]; then
+    set -- "$1" "$2" "仓库没有 main 分支（SWF 的核心文档、功能分支与合并都以 main 为准），先请开发者决定是否改名（如 git branch -m $BRANCH main），再$3"
   elif [ -n "$UNCOMMITTED_DOCS" ]; then
     set -- "$1" "$2" "先请开发者确认并提交核心文档的未提交修改（$UNCOMMITTED_DOCS），再$3"
   fi
@@ -254,6 +258,15 @@ for st in "设计中" "待确认" "开发中" "阻塞" "未开始"; do
 
     if [ "$st" = "开发中" ]; then
       FBRANCH="feat/$FID"
+      # 返工（swf/guide/feature.md §4.7）：backlog 备注中“返工第 N 次”的最大 N
+      REWORK_N=$(printf '%s\n' "$FNOTE" | LC_ALL=C awk '{
+        s = $0
+        while (match(s, /返工第[ \t]*[0-9]+/)) {
+          t = substr(s, RSTART, RLENGTH); gsub(/[^0-9]/, "", t)
+          if (t + 0 > m) m = t + 0
+          s = substr(s, RSTART + RLENGTH)
+        }
+      } END { print m + 0 }')
       FFILE=$(git -c core.quotepath=false ls-tree -r --name-only "$FBRANCH" -- docs/features/ 2>/dev/null | grep -E "^docs/features/${FID}-.*\.md$" | head -n 1 || true)
       if [ -n "$FFILE" ]; then
         if [ "$BRANCH" = "$FBRANCH" ] && [ -f "$FFILE" ]; then
@@ -267,13 +280,17 @@ for st in "设计中" "待确认" "开发中" "阻塞" "未开始"; do
         CHECKED=$(printf '%s\n' "$FCONTENT" | awk '/^## 任务/{f=1;next} /^## /{f=0} f && /^- \[x\]/{c++} END{print c+0}')
         SUMMARY="$SUMMARY，任务 $CHECKED/$((CHECKED + UNCHECKED))"
         HAS_REVIEW=$(printf '%s\n' "$FCONTENT" | awk '/^## 审查记录/{f=1;next} /^## /{f=0} f && /^### /{c++} END{print c+0}')
+        REWORK_DONE=$(printf '%s\n' "$FCONTENT" | awk '/^## 进度/{f=1;next} /^## /{f=0} f && /^- 返工：/{c++} END{print c+0}')
         printf 'feature_file: %s\n' "$FFILE"
         printf 'pending_change: %s\n' "$PENDING_CHANGE"
         printf 'unchecked_tasks: %s\n' "$UNCHECKED"
         printf 'last_progress: %s\n' "${LAST_PROG:-无}"
         printf 'review_count: %s\n' "$HAS_REVIEW"
         # “开发中”细分路由（swf/guide/routing.md §10，顺序命中）
-        if [ "$PENDING_CHANGE" -gt 0 ]; then
+        if [ "$REWORK_N" -gt "$REWORK_DONE" ]; then
+          # backlog 已重开返工，功能文件还停在上一轮（最后一行可能是“验收报告”），不能按旧进度提示合并
+          next_step swf-6-change P17 "$FID 已在 backlog 重开返工第 $REWORK_N 次，功能文件还没登记：在 $FBRANCH 上登记返工（swf/guide/feature.md §4.7 第 4 步）"
+        elif [ "$PENDING_CHANGE" -gt 0 ]; then
           next_step swf-3-feature - "请开发者确认 $FID 变更记录中“待人确认”的项，确认前不继续开发"
         elif [ "$UNCHECKED" -gt 0 ]; then
           next_step swf-3-feature P7 "执行 $FID 的下一个任务（新会话先核对接续）"
@@ -296,7 +313,11 @@ for st in "设计中" "待确认" "开发中" "阻塞" "未开始"; do
         fi
       else
         printf 'feature_file: 未在分支 %s 找到 docs/features/%s-*.md\n' "$FBRANCH" "$FID"
-        next_step swf-1-session P8 "核对 $FID：功能分支上找不到功能文件"
+        if [ "$REWORK_N" -gt 0 ] && ! git rev-parse --verify -q "refs/heads/$FBRANCH" >/dev/null; then
+          next_step swf-6-change P17 "$FID 已在 backlog 重开返工第 $REWORK_N 次：从 main 拉出 $FBRANCH 并登记返工（swf/guide/feature.md §4.7 第 3–4 步）"
+        else
+          next_step swf-1-session P8 "核对 $FID：功能分支上找不到功能文件"
+        fi
       fi
     fi
     exit 0

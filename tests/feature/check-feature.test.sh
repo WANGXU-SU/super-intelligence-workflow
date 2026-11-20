@@ -40,6 +40,13 @@ good; sed -i 's/| 待确认 |/| 开发中 |/' docs/backlog.md
 chk F001
 expect_ok "backlog 状态不是待确认时提醒" says "warn docs/backlog.md 中 F001 的状态"
 
+printf '# 功能清单\n\n状态：已确认\n\n| 编号 | 功能 | 状态 | 备注 |\n|---|---|---|---|\n| F001 | 导出 | 已完成 | 原待确认事项已答复 |\n' > docs/backlog.md
+chk F001
+expect_ok "备注含“待确认”字样但状态为已完成时仍提醒" says "warn docs/backlog.md 中 F001 的状态"
+printf '# 功能清单\n\n状态：已确认\n\n| 编号 | 功能 | 状态 | 备注 |\n|---|---|---|---|\n| F001 | 导出 | 待确认 | |\n' > docs/backlog.md
+mkdir -p src
+expect_ok "在子目录运行也以仓库根目录为准" sh -c "cd src && sh ../swf/check-feature.sh F001"
+
 # 导出待答复清单：只导出“待答复”，优先项在前
 printf '# 待确认事项
 
@@ -50,13 +57,17 @@ printf '# 待确认事项
 | 1 | 上报协议 | 影响接口 | 按 SL651 | 否 | 待答复 | |
 | 2 | 告警阈值 | 影响预警 | 暂用 50mm | 是 | 待答复 | |
 | 3 | 部署位置 | 影响网络 | 内网 | 是 | 已答复 | 内网 |
+| 4 | 并发量 |  | 按 100 并发设计 | 否 | 待答复 | |
 ' > docs/open-questions.md
 sh swf/export-questions.sh > "$R/.exp" 2>&1
 EXP=$(ls docs/exports/open-questions-*.md 2>/dev/null | head -n 1)
 expect_ok "导出待答复清单到 docs/exports/" test -n "$EXP"
-expect_ok "导出共 2 项、优先 1 项" grep -q '共 2 项，其中优先 1 项' "$EXP"
+expect_ok "导出共 3 项、优先 1 项" grep -q '共 3 项，其中优先 1 项' "$EXP"
 expect_ok "优先项排在第一" grep -q '^## 1\. 告警阈值（优先）' "$EXP"
 expect_fail "已答复事项不导出" grep -q '部署位置' "$EXP"
+expect_ok "某列为空时后面的列不错位" grep -qx -- '- 我方临时方案：按 100 并发设计' "$EXP"
+expect_fail "临时方案不会被当成确认必要性" grep -q '为什么需要确认：按 100 并发设计' "$EXP"
+expect_ok "在子目录运行也以仓库根目录为准" sh -c "cd src && sh ../swf/export-questions.sh - | grep -q '告警阈值'"
 
 # 会话启动脚本：已接入 SWF 时输出状态，未接入时不输出
 SS="$ROOT/skills/swf-1-session/scripts/session-start.sh"
