@@ -45,6 +45,14 @@ for f in CLAUDE.md GEMINI.md; do
   fi
 done
 
+# 1.1 main 分支：核心文档、功能分支的起点与合并都以 main 为准
+CUR=$(git symbolic-ref --short HEAD 2>/dev/null || echo "")
+if git rev-parse --verify -q refs/heads/main >/dev/null || [ "$CUR" = "main" ]; then
+  ok "main 分支存在"
+else
+  warn "仓库没有 main 分支（当前为 ${CUR:-分离的 HEAD}），SWF 的核心文档、功能分支与合并都以 main 为准 → 经团队同意后改名，如 git branch -m ${CUR:-<分支>} main（远程仓库与分支保护同步调整）"
+fi
+
 # 2. 提交钩子
 HP=$(git config core.hooksPath 2>/dev/null || echo "")
 if [ "$HP" = "swf/hooks" ]; then

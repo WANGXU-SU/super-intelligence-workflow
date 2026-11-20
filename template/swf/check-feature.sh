@@ -5,6 +5,8 @@
 # 只做能机械判断的部分；验收标准是否可验证、范围是否与需求一致等语义检查由 AI 按 §4.6 完成。
 
 set -eu
+# 以项目根目录（swf/ 的上一级）为准，在子目录中运行也能找到功能文件
+cd "$(dirname "$0")/.." || exit 1
 
 FID=${1:-}
 case "$FID" in
@@ -68,13 +70,28 @@ fi
 
 # 6. backlog 中的状态应为“设计中”或“待确认”
 if [ -f docs/backlog.md ]; then
-  ROW=$(LC_ALL=C tr -d '\r' < docs/backlog.md | grep -E "^\|[ \t]*$FID[ \t]*\|" | head -n 1 || true)
-  if [ -z "$ROW" ]; then
+  # 按表头找到“编号”“状态”两列（与 status.sh 一致），只看状态列，不被备注里的字样误导
+  ST=$(LC_ALL=C tr -d '\r' < docs/backlog.md | awk -F'|' -v t="$FID" '
+    function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
+    {
+      if (in_table) {
+        if ($0 !~ /^\|/) exit
+        if ($0 ~ /^\|[ \t:-]+\|/) next
+        if (trim($idcol) == t) { v = trim($scol); print (v == "" ? "（空）" : v); exit }
+        next
+      }
+      if ($0 ~ /^\|/) {
+        idcol = 0; scol = 0
+        for (i = 2; i < NF; i++) { h = trim($i); if (h == "编号") idcol = i; if (h == "状态") scol = i }
+        if (idcol > 0 && scol > 0) in_table = 1
+      }
+    }')
+  if [ -z "$ST" ]; then
     err "docs/backlog.md 中没有 $FID"
   else
-    case "$ROW" in
-      *设计中*|*待确认*) ;;
-      *) warn "docs/backlog.md 中 $FID 的状态不是“设计中”或“待确认”：$ROW" ;;
+    case "$ST" in
+      设计中|待确认) ;;
+      *) warn "docs/backlog.md 中 $FID 的状态不是“设计中”或“待确认”：$ST" ;;
     esac
   fi
 fi

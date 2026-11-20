@@ -22,6 +22,17 @@ doc
 expect_ok "脚本含 CRLF 时报错" says "error 以下脚本含 Windows 换行符"
 git checkout -q -- scripts/project-checks.sh
 
+# init.sh：补 “* text=auto” 时不能盖掉项目原有的规则；在子目录运行也以仓库根目录为准
+printf '*.dat -text\n' > .gitattributes
+sh swf/init.sh >/dev/null 2>&1
+expect_ok "init.sh 不覆盖项目已有的 -text 规则" sh -c "git check-attr text -- a.dat | grep -q 'text: unset'"
+expect_ok "init.sh 仍让 .sh 使用 LF" sh -c "git check-attr eol -- a.sh | grep -q 'eol: lf'"
+git checkout -q -- .gitattributes
+mkdir -p sub
+(cd sub && sh ../swf/init.sh >/dev/null 2>&1)
+expect_ok "在子目录运行 init.sh 不会在子目录生成 docs/" test ! -e sub/docs
+expect_ok "在子目录运行 init.sh 不会在子目录生成 scripts/" test ! -e sub/scripts
+
 printf '# 我的说明\n' > GEMINI.md
 doc
 expect_ok "转发文件缺 @AGENTS.md 时提醒" says "warn  GEMINI.md 未转发 AGENTS.md"

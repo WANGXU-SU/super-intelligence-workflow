@@ -4,6 +4,8 @@
 # 用法：sh swf/init.sh [--with-standards] [--with-ui]
 
 set -eu
+# 以项目根目录（swf/ 的上一级）为准，在子目录中运行也不会把文件生成到子目录
+cd "$(dirname "$0")/.." || exit 1
 
 WITH_STANDARDS=0
 WITH_UI=0
@@ -125,8 +127,13 @@ for ign in 'spike/' '.swf.local.md'; do
 done
 
 # 8. 确保 .gitattributes 配置 LF 换行
+#    .gitattributes 中后面的规则优先：通配的 “* text=auto” 插到最前面，不盖掉项目已有的规则（如 *.dat -text）；
+#    两条 LF 规则追加到末尾，保证脚本与钩子始终为 LF
 touch .gitattributes
-for rule in '* text=auto' 'swf/hooks/* text eol=lf' '*.sh text eol=lf'; do
+if ! LC_ALL=C tr -d '\r' < .gitattributes | grep -Fqx '* text=auto'; then
+  { printf '* text=auto\n'; cat .gitattributes; } > .gitattributes.swf-tmp && mv .gitattributes.swf-tmp .gitattributes
+fi
+for rule in 'swf/hooks/* text eol=lf' '*.sh text eol=lf'; do
   if ! grep -Fqx "$rule" .gitattributes 2>/dev/null; then
     printf '%s\n' "$rule" >> .gitattributes
   fi

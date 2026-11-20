@@ -110,7 +110,7 @@
 
 ### 7.5 `.gitattributes`
 
-由 `swf/init.sh` 自动补齐以下规则，保证脚本与钩子使用 LF 换行：
+由 `swf/init.sh` 自动补齐以下规则，保证脚本与钩子使用 LF 换行。`.gitattributes` 中后面的规则优先，所以 `* text=auto` 插到文件最前面（不盖掉项目已有的规则，如 `*.dat -text`），两条 LF 规则追加到末尾：
 
 ```
 * text=auto

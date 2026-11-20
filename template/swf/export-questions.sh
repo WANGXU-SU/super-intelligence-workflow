@@ -5,14 +5,24 @@
 
 set -eu
 
+# 指定的输出文件按运行时所在目录解析；其余路径以项目根目录（swf/ 的上一级）为准
+OUT=${1:-}
+case "$OUT" in
+  ""|-|/*|[A-Za-z]:*) ;;
+  *) OUT="$(pwd)/$OUT" ;;
+esac
+cd "$(dirname "$0")/.." || exit 1
+
 SRC=docs/open-questions.md
 [ -f "$SRC" ] || { printf '[export] 未找到 %s\n' "$SRC" >&2; exit 1; }
 TODAY=$(date +%Y-%m-%d)
-OUT=${1:-docs/exports/open-questions-$TODAY.md}
+[ -n "$OUT" ] || OUT=docs/exports/open-questions-$TODAY.md
 PROJECT=$(basename "$(git rev-parse --show-toplevel 2>/dev/null || pwd)")
+# 字段分隔符用 \037（单元分隔符）：Tab 属于 IFS 空白字符，连续的 Tab 会被 read 合并，某列为空时后面的列会错位
+SEP=$(printf '\037')
 
-# 解析首个同时含“编号 / 事项 / 答复状态”列的表格，输出：优先标记<TAB>编号<TAB>事项<TAB>必要性<TAB>临时方案
-ROWS=$(LC_ALL=C tr -d '\r' < "$SRC" | awk -F'|' '
+# 解析首个同时含“编号 / 事项 / 答复状态”列的表格，输出：优先标记 SEP 编号 SEP 事项 SEP 必要性 SEP 临时方案
+ROWS=$(LC_ALL=C tr -d '\r' < "$SRC" | awk -F'|' -v sep="$SEP" '
   function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
   {
     if (in_table) {
@@ -20,7 +30,7 @@ ROWS=$(LC_ALL=C tr -d '\r' < "$SRC" | awk -F'|' '
       if ($0 ~ /^\|[ \t:-]+\|/) next
       if (trim($scol) != "待答复") next
       pri = (pcol > 0 && trim($pcol) == "是") ? "1" : "0"
-      printf "%s\t%s\t%s\t%s\t%s\n", pri, trim($idcol), trim($icol), (ncol ? trim($ncol) : ""), (tcol ? trim($tcol) : "")
+      printf "%s%s%s%s%s%s%s%s%s\n", pri, sep, trim($idcol), sep, trim($icol), sep, (ncol ? trim($ncol) : ""), sep, (tcol ? trim($tcol) : "")
       next
     }
     if ($0 ~ /^\|/) {
@@ -36,7 +46,7 @@ ROWS=$(LC_ALL=C tr -d '\r' < "$SRC" | awk -F'|' '
       }
       if (idcol && icol && scol) in_table = 1
     }
-  }' | sort -t "$(printf '\t')" -k1,1r -s)
+  }' | sort -t "$SEP" -k1,1r -s)
 
 if [ -z "$ROWS" ]; then
   printf '[export] 没有“待答复”的事项，无需导出\n'
@@ -50,7 +60,7 @@ render() {
   printf '日期：%s　共 %s 项，其中优先 %s 项（排在前面）\n\n' "$TODAY" "$TOTAL" "$PRI"
   printf '以下事项需要贵方确认。每项附我方当前的临时处理方式：同意请直接回复“同意”，否则请在“贵方答复”处写明。\n'
   n=0
-  printf '%s\n' "$ROWS" | while IFS="$(printf '\t')" read -r pri id item need temp; do
+  printf '%s\n' "$ROWS" | while IFS="$SEP" read -r pri id item need temp; do
     n=$((n + 1))
     tag=""
     [ "$pri" = "1" ] && tag="（优先）"
