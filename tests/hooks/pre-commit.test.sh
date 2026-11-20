@@ -26,6 +26,13 @@ backlog 已完成 && git add docs/backlog.md
 expect_fail "功能分支修改 backlog 被拒" git commit -q -m "docs: F001 改 backlog"
 git reset -q --hard
 
+mkdir -p docs/features
+printf '# F001 甲\n\n## 进度\n- 任务：T1 完成\n- 返工：第 1 次，实现偏离方案\n' > docs/features/F001-a.md && git add docs/features/F001-a.md
+expect_ok "进度中的“返工：”前缀放行" git commit -q -m "docs: F001 登记返工第 1 次"
+printf '# F001 甲\n\n## 进度\n- 重做：第 1 次\n' > docs/features/F001-a.md && git add docs/features/F001-a.md
+expect_fail "进度中的非法前缀被拒" git commit -q -m "docs: F001 非法进度"
+git reset -q --hard
+
 mkdir -p spike && echo x > spike/a.txt && git add -f spike/a.txt
 expect_fail "提交 spike/ 被拒" git commit -q -m "chore: F001 spike"
 finish
