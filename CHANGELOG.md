@@ -1,5 +1,12 @@
 # 更新记录
 
+## 0.4.5（未发布）
+
+- 技术方案新增“编码规范”表（`docs/project.md` 第 2.4 节）：项目里每种要手写代码的语言或文件类型（Java、SQL、TypeScript / Vue / CSS 等）各一行，写明采用的规范、检查工具和本项目的补充或例外。
+  - 规范必须是官方或业内广泛认可的（如《阿里巴巴 Java 开发手册》、Google Java Style Guide、Vue 官方风格指南、typescript-eslint 推荐规则、stylelint-config-standard），写明版本和链接，不得自创或只写“遵循良好实践”。
+  - 能自动检查的必须配检查工具（Checkstyle / Spotless、ESLint、Prettier、Stylelint、SQLFluff 等），接入快速验证与 `scripts/project-checks.sh`；已有代码沿用现状，不一致处列为例外交开发者决定。
+- 同步修改：`guide/stages.md` §3.3、`guide/templates.md` §7.3（新增 2.4 节）、`prompts.md` P2 与 P10（审查时核对编码规范）、`guide/confirm.md` §9.3、`AGENTS.md` §2 第 3 条（写代码遵守第 2.4 节、提交前运行检查工具）、`status.sh` 下一步提示与 `swf-2-plan`；“三张方案表”统一改为“全部方案表（含编码规范）”。
+
 ## 0.4.4
 
 - 修复“开发者的疑问被当成修改意见”：审阅技术方案时，开发者在一条回复里写了“去掉 Docker，作为单体应用”和“Kingbase 有没有 MySQL 模式”，AI 执行了前者，却把后者改写成“按 Kingbase（MySQL 模式）调整后再确认”的选项，没有回答。现在 `AGENTS.md` §3、`guide/confirm.md` §9.1 第 6 条、`guide/stages.md` §3.3 第 7 条统一要求：祈使句是修改，照做；问句是疑问，先在正文中回答（事实类写出来源或标“未核实”），再给“据此调整 / 保持原方案”的选项。
