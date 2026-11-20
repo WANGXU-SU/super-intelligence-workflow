@@ -55,6 +55,8 @@ SUMMARY=""
 next_step() {
   if [ "$HOOKS_STATE" = "disabled" ] && [ -f swf/init.sh ]; then
     set -- swf-1-session P0 "先运行 sh swf/init.sh 启用钩子，再按阶段继续"
+  elif [ -n "$UNCOMMITTED_DOCS" ]; then
+    set -- "$1" "$2" "先请开发者确认并提交核心文档的未提交修改（$UNCOMMITTED_DOCS），再$3"
   fi
   printf 'next_skill: %s\nnext_prompt: %s\nnext_hint: %s\n' "$1" "$2" "$3"
   printf 'summary: %s｜下一步：%s\n' "${SUMMARY:-进度未知}" "$3"
@@ -74,8 +76,12 @@ doc_next() {
   esac
 }
 
+# 已跟踪的核心文档有未提交的修改（如合并后改了 backlog 状态却没提交）时，下一步先提醒提交
+UNCOMMITTED_DOCS=$(git -c core.quotepath=false status --porcelain -- docs/open-questions.md docs/project.md docs/backlog.md 2>/dev/null | awk '$1 != "??" {print $NF}' | tr '\n' ' ' | sed 's/ *$//')
+
 printf 'branch: %s\n' "$BRANCH"
 printf 'dirty_files: %s\n' "$DIRTY_COUNT"
+printf 'uncommitted_core_docs: %s\n' "${UNCOMMITTED_DOCS:-无}"
 printf 'hooks: %s\n' "$HOOKS_STATE"
 # 工作流版本（与发布仓库 VERSION 对比，落后时由 AI 提醒升级）
 SWF_VERSION=$(LC_ALL=C tr -d '\r' < swf/VERSION 2>/dev/null || echo "unknown")
@@ -281,7 +287,7 @@ for st in "设计中" "待确认" "开发中" "阻塞" "未开始"; do
               fi
               ;;
             "- 代码审查："*没有问题*|"- 已处理审查："*) next_step swf-5-deliver P12 "对 $FID 做实际验证" ;;
-            "- 代码审查："*) next_step swf-4-review P11 "处理 $FID 的审查结论" ;;
+            "- 代码审查："*) next_step swf-4-review P11 "逐条核实并处理 $FID 的审查结论" ;;
             "- 实际验证："*) next_step swf-5-deliver P13 "$FID 验证全部通过时出验收报告；还有未决项时先等开发者答复" ;;
             "- 验收报告："*) next_step swf-5-deliver P13 "等开发者试用 $FID，确认后合并" ;;
             *) next_step swf-1-session P8 "从 $FID 的进度判断不出下一步，先核对接续" ;;
