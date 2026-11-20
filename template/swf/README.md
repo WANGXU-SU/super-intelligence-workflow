@@ -15,6 +15,7 @@ SWF 是一套给“单人或小团队 + AI”用的阶段化开发流程：先�
 | [init.sh](init.sh) | 初始化脚本 | 阶段 A 或新克隆仓库后运行，生成项目文件并启用钩子（可重复运行） |
 | [status.sh](status.sh) | 进度检查（只读） | 每个会话开始时运行，输出阶段、下一步和一行进度 |
 | [doctor.sh](doctor.sh) | 一键体检（只读） | 出现异常、换电脑或换工具后运行，逐项给出修复办法 |
+| [version.sh](version.sh) | 查看版本（只读） | 想知道项目和各工具 Skill 的版本、是否需要升级时运行；项目落后时列出升级后的变化 |
 | [check-feature.sh](check-feature.sh) | 动工前一致性检查（只读） | 功能文件写完、开发者确认（P6）之前运行：`sh swf/check-feature.sh Fxxx` |
 | [export-questions.sh](export-questions.sh) | 导出待需求方答复的清单（只读） | 要把待确认事项发给需求方时运行 |
 | [sh.ps1](sh.ps1) | Windows PowerShell 下运行 `.sh` 脚本的包装 | PowerShell 找不到 `sh` 时，如 `powershell -NoProfile -File swf/sh.ps1 swf/status.sh` |
