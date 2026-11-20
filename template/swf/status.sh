@@ -290,6 +290,7 @@ for st in "设计中" "待确认" "开发中" "阻塞" "未开始"; do
             "- 代码审查："*) next_step swf-4-review P11 "逐条核实并处理 $FID 的审查结论" ;;
             "- 实际验证："*) next_step swf-5-deliver P13 "$FID 验证全部通过时出验收报告；还有未决项时先等开发者答复" ;;
             "- 验收报告："*) next_step swf-5-deliver P13 "等开发者试用 $FID，确认后合并" ;;
+            "- 返工："*) next_step swf-6-change P17 "为 $FID 登记返工任务并请开发者确认（swf/guide/feature.md §4.7）" ;;
             *) next_step swf-1-session P8 "从 $FID 的进度判断不出下一步，先核对接续" ;;
           esac
         fi

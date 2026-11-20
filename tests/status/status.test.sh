@@ -53,6 +53,14 @@ expect_ok "审查有问题时下一步为 swf-4-review P11" next swf-4-review P1
 printf '# F003 丙\n\n## 任务\n- [x] T1 实现\n\n## 进度\n- 任务：T1 完成\n- 代码审查：第 1 次，没有问题\n\n## 审查记录\n### 第 1 次\n' > "$FF"
 git commit -q -am "docs: F003 审查通过" || abort "feat 提交失败"
 expect_ok "审查没有问题时下一步为 swf-5-deliver P12" next swf-5-deliver P12
+printf '# F003 丙\n\n## 任务\n- [x] T1 实现\n\n## 进度\n- 任务：T1 完成\n- 代码审查：第 1 次，没有问题\n- 返工：第 1 次，实现偏离方案\n\n## 审查记录\n### 第 1 次\n' > "$FF"
+git commit -q -am "docs: F003 返工" || abort "feat 提交失败"
+expect_ok "进度最后一行为返工时下一步为 swf-6-change P17" next swf-6-change P17
+printf '# F003 丙\n\n## 任务\n- [x] T1 实现\n- [ ] T2 返工修复\n\n## 进度\n- 任务：T1 完成\n- 代码审查：第 1 次，没有问题\n- 返工：第 1 次，实现偏离方案\n\n## 审查记录\n### 第 1 次\n' > "$FF"
+git commit -q -am "docs: F003 登记返工任务" || abort "feat 提交失败"
+expect_ok "返工任务未完成时下一步为 swf-3-feature P7" next swf-3-feature P7
+printf '# F003 丙\n\n## 任务\n- [x] T1 实现\n\n## 进度\n- 任务：T1 完成\n- 代码审查：第 1 次，没有问题\n\n## 审查记录\n### 第 1 次\n' > "$FF"
+git commit -q -am "docs: F003 恢复测试状态" || abort "feat 提交失败"
 git checkout -q main
 expect_ok "在 main 上也能读取功能分支的进度" next swf-5-deliver P12
 sed 's/| 开发中 |/| 已完成 |/' docs/backlog.md > docs/backlog.tmp && mv docs/backlog.tmp docs/backlog.md

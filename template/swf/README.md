@@ -11,7 +11,7 @@ SWF 是一套给“单人或小团队 + AI”用的阶段化开发流程：先�
 | [AGENTS.md](../AGENTS.md) | 常驻规则（AI 每次会话自动加载） | 每个会话都会读 |
 | [guide.md](guide.md) | 配套手册的索引：章节号 → 文件 | 先看索引，再只读需要的那一份 |
 | [guide/](guide/) | `stages.md`（§3 阶段 A–D）、`feature.md`（§4 阶段 E 细则、§6 功能文件模板）、`templates.md`（§7 核心文档模板）、`hooks.md`（§8 钩子规范）、`confirm.md`（§9 确认引导）、`routing.md`（§10 路由规则） | 按需读对应文件 |
-| [prompts.md](prompts.md) | 提示词手册（P0–P16） | 不支持 Skill 的工具复制使用；平时由 AI 自动选用 |
+| [prompts.md](prompts.md) | 提示词手册（P0–P17） | 不支持 Skill 的工具复制使用；平时由 AI 自动选用 |
 | [init.sh](init.sh) | 初始化脚本 | 阶段 A 或新克隆仓库后运行，生成项目文件并启用钩子（可重复运行） |
 | [status.sh](status.sh) | 进度检查（只读） | 每个会话开始时运行，输出阶段、下一步和一行进度 |
 | [doctor.sh](doctor.sh) | 一键体检（只读） | 出现异常、换电脑或换工具后运行，逐项给出修复办法 |
@@ -29,7 +29,7 @@ SWF 是一套给“单人或小团队 + AI”用的阶段化开发流程：先�
 |---|---|
 | **AC** | 验收标准（Acceptance Criteria），功能文件 `## 验收标准` 下的编号条目（AC1、AC2……） |
 | **Fxxx / T1…Tn** | 功能编号（如 `F001`），以及功能拆出的开发任务编号（如 `T1`、`T2`） |
-| **P0–P16** | 提示词编号，对应 [prompts.md](prompts.md) 中的指令；用自然语言说出同样的意思也可以 |
+| **P0–P17** | 提示词编号，对应 [prompts.md](prompts.md) 中的指令；用自然语言说出同样的意思也可以 |
 | **backlog** | 功能清单 `docs/backlog.md`，功能的排期和状态只记在这里 |
 | **spike/** | 探索代码目录，用来试验陌生的协议或算法；已被 `.gitignore` 忽略，不入 Git |
 | **冒烟测试** | 一键启动系统后按 AC 编号逐条自动检查，只输出“ACx 通过 / 不通过” |
@@ -80,12 +80,13 @@ stateDiagram-v2
     Active --> 阻塞: 卡住 / 等外部答复
     阻塞 --> Active: P15 登记答复，P9 恢复
     Active --> 已完成: P13 验收并合并回 main
+    已完成 --> Active: P17 返工（重开原功能）
     已完成 --> [*]
 ```
 
 - **一次写完**：P5 一次写完功能文件，直接进入“待确认”；只有中途要结束会话时，才先存为“设计中”，下次用 P5 续写。
 - **阻塞时让路**：标为“阻塞”后不占名额，可以马上去做下一个“未开始”的功能；恢复时回到阻塞前的状态，不跳过人工确认。
-- **已完成的不重开**：合并到 `main` 之后发现小问题，走 P16 小修复；需求变更或大的改动，走 P15 在 backlog 中新建功能。
+- **已完成的怎么改**：合并到 `main` 之后发现小问题，走 P16 小修复；实现偏离方案、验证不实这类问题，走 P17 重开原功能返工（改回“开发中”，从执行任务重走，重新审查和验收）；需求本身变了，走 P15 在 backlog 中新建功能。
 
 ---
 
@@ -255,12 +256,13 @@ flowchart TD
 
     Where -->|已完成的功能| Cond{"同时满足<br/>4 项小修复条件？"}
     Cond -->|是| Hotfix["P16 小修复<br/>先红后绿的回归测试"]
-    Cond -->|否，或中途超出| NewFeat["撤回改动<br/>P15 新建功能"]
+    Cond -->|否，方案与 AC 基本不变| Rework["P17 返工<br/>重开原功能，从 P7 重走"]
+    Cond -->|否，需求变了| NewFeat["撤回改动<br/>P15 新建功能"]
 
     classDef stop fill:#FEF2F2,stroke:#EF4444,color:#7F1D1D
     classDef ok fill:#ECFDF3,stroke:#22A06B,color:#14532D
     class Blk,NewFeat stop
-    class ReRev,Skip,Hotfix ok
+    class ReRev,Skip,Hotfix,Rework ok
 ```
 
 | 场景 | 关键约束 |
