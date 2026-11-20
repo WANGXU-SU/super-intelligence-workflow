@@ -66,7 +66,7 @@ doc_next() {
     缺失) next_step swf-2-plan "$3" "$4" ;;
     草稿)
       if [ "$2" = docs/project.md ]; then
-        next_step swf-2-plan P4 "在回复正文中完整列出 docs/project.md 的全部方案表（含编码规范），末尾用编号文字选项（不弹框）请开发者整体采用或指出要调整的项"
+        next_step swf-2-plan P4 "在回复正文中完整列出 docs/project.md 的全部方案表（含编码规范）与本机环境核对表，末尾用编号文字选项（不弹框）请开发者整体采用或指出要调整的项"
       else
         next_step swf-2-plan P4 "带开发者审阅 $2 草稿，或直接确认 / 提出修改意见"
       fi ;;
