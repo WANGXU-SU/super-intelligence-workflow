@@ -64,7 +64,12 @@ next_step() {
 doc_next() {
   case "$1" in
     缺失) next_step swf-2-plan "$3" "$4" ;;
-    草稿) next_step swf-2-plan P4 "带开发者审阅 $2 草稿，或直接确认 / 提出修改意见" ;;
+    草稿)
+      if [ "$2" = docs/project.md ]; then
+        next_step swf-2-plan P4 "先在回复中完整列出 docs/project.md 的三张方案表，再请开发者整体采用或指出要调整的项"
+      else
+        next_step swf-2-plan P4 "带开发者审阅 $2 草稿，或直接确认 / 提出修改意见"
+      fi ;;
     *) next_step swf-2-plan P4 "$2 的前 10 行缺少状态行，补上后再确认或修改" ;;
   esac
 }
