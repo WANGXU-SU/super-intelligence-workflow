@@ -7,6 +7,8 @@ doc() { sh swf/doctor.sh > "$R/.doc" 2>&1; }
 says() { grep -q "^doctor: $1" "$R/.doc"; }
 
 expect_ok "健康项目体检通过" doc
+expect_ok "version.sh 输出项目版本" sh -c "sh swf/version.sh | grep -q '项目（swf/VERSION）：$(cat "$ROOT/VERSION")'"
+expect_ok "version.sh 输出结论" sh -c "sh swf/version.sh | grep -q '^结论：'"
 expect_fail "健康项目没有 error" says "error"
 expect_ok "体检汇报 status 进度" says "ok    status.sh 正常：阶段 A"
 

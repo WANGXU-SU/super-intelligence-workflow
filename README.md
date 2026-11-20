@@ -102,6 +102,7 @@ macOS / Linux 用 `sh install/install.sh <项目目录>`。可选参数：
 |---|---|
 | `sh swf/status.sh` | 查看阶段、下一步和一行进度（只读） |
 | `sh swf/doctor.sh` | 一键体检：接入文件、转发文件、提交钩子、换行符、配套文件、各工具的 Skill 与版本、会话启动钩子，逐项给出修复办法；有必须处理的问题时退出码为 1 |
+| `sh swf/version.sh` | 快速查看版本：项目版本、各工具 Skill 附带的发布包版本、是否需要升级；项目落后时列出升级后的变化 |
 | `sh swf/check-feature.sh Fxxx` | 功能文件写完后的动工前一致性检查（只读） |
 | `sh swf/export-questions.sh` | 把“待答复”的事项导出成可直接发给需求方的清单 |
 | `sh swf/init.sh` | 初始化或补齐项目文件、启用钩子（可重复运行） |
