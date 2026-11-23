@@ -90,7 +90,8 @@ upgrade_kind() {
 }
 
 # 摘出 CHANGELOG 中 (项目版本, 发布包版本] 之间的条目：
-#   mode=change   各条变更的首句，最多 8 条（不含“- 补做：”条目）
+#   mode=change   各条变更的首句，每个版本最多 5 条，多出的合成一行“另有 N 条”（不含“- 补做：”条目）；
+#                 按版本限量而不是总量限量，跨多个版本升级时每个版本都能列出来
 #   mode=backfill “- 补做：”条目的全文：新版本新增、已接入项目在已走过的阶段需要补做的步骤（全部列出）
 changes_between() { log_between change "$1" "$2"; }
 backfill_between() { log_between backfill "$1" "$2"; }
@@ -103,7 +104,12 @@ log_between() {
       for (i = 1; i <= n; i++) { p = x[i] + 0; q = y[i] + 0; if (p < q) return -1; if (p > q) return 1 }
       return 0
     }
+    function flush() {
+      if (mode == "change" && more > 0) print "[" v "] 另有 " more " 条，见 CHANGELOG"
+      count = 0; more = 0
+    }
     /^## / {
+      flush()
       v = $2; sub(/（.*/, "", v); sub(/\(.*/, "", v)
       take = (v ~ /^[0-9]+(\.[0-9]+)*$/ && cmp(v, lo) > 0 && cmp(v, hi) <= 0)
       next
@@ -112,12 +118,14 @@ log_between() {
       if (mode == "backfill") print "[" v "] " substr($0, length("- 补做：") + 1)
       next
     }
-    mode == "change" && take && /^- / && count < 8 {
+    mode == "change" && take && /^- / {
+      if (count >= 5) { more++; next }
       line = substr($0, 3)
       cut = index(line, "。"); if (cut > 0) line = substr(line, 1, cut - 1)
       cut = index(line, "："); if (cut > 0 && cut < 90) line = substr(line, 1, cut - 1)
       print "[" v "] " line; count++
-    }'
+    }
+    END { flush() }'
 }
 
 # 4. 已接入：只比较版本，不自动升级；发布包比项目旧时绝不“升级”，避免降级
