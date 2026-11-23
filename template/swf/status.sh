@@ -52,6 +52,14 @@ doc_status() {
   fi
 }
 
+# 批准记录（swf/approve.sh 由开发者在终端写入，AGENTS.md §1）：取最后一条匹配记录的第 4 列（指纹或提交）
+# appr_from <内容> <类型正则> [对象]
+appr_from() {
+  printf '%s\n' "$1" | awk -F' [|] ' -v k="$2" -v t="${3:-}" '/^- / && $2 ~ ("^(" k ")$") && (t == "" || $3 == t) { h = $4 } END { print h }'
+}
+fp() { printf '%s\n' "$2" | sh swf/approval-hash.sh "$1"; }
+APPROVE_CMD="sh swf/approve.sh"
+
 # 输出下一步与一行给人看的进度（summary）；钩子未启用时优先提示初始化
 SUMMARY=""
 next_step() {
@@ -71,10 +79,14 @@ doc_next() {
   case "$1" in
     缺失) next_step swf-2-plan "$3" "$4" ;;
     草稿)
-      if [ "$2" = docs/project.md ]; then
-        next_step swf-2-plan P4 "在回复正文中完整列出 docs/project.md 的全部方案表（含编码规范）与本机环境核对表，末尾用编号文字选项（不弹框）请开发者整体采用或指出要调整的项"
+      DOC_CONTENT=$(read_doc "$2")
+      if [ -n "$(appr_from "$(read_doc docs/approvals/docs.md)" doc "$2")" ] && [ "$(appr_from "$(read_doc docs/approvals/docs.md)" doc "$2")" = "$(fp doc "$DOC_CONTENT")" ]; then
+        printf 'approval: 已批准\n'
+        next_step swf-2-plan P4 "开发者已在终端批准 $2：把状态改为“已确认”并单独提交"
+      elif [ "$2" = docs/project.md ]; then
+        next_step swf-2-plan P4 "在回复正文中完整列出 docs/project.md 的全部方案表（含编码规范）与本机环境核对表，末尾用编号文字选项（不弹框）请开发者整体采用或指出要调整的项；开发者确认时请他在自己的终端运行 $APPROVE_CMD $2（AI 不得代为运行）"
       else
-        next_step swf-2-plan P4 "带开发者审阅 $2 草稿，或直接确认 / 提出修改意见"
+        next_step swf-2-plan P4 "带开发者审阅 $2 草稿，或直接确认 / 提出修改意见；开发者确认时请他在自己的终端运行 $APPROVE_CMD $2（AI 不得代为运行）"
       fi ;;
     *) next_step swf-2-plan P4 "$2 的前 10 行缺少状态行，补上后再确认或修改" ;;
   esac
@@ -238,7 +250,17 @@ for st in "设计中" "待确认" "开发中" "阻塞" "未开始"; do
 
     case "$st" in
       设计中) next_step swf-3-feature P5 "续写 $FID 功能文件" ;;
-      待确认) next_step swf-3-feature P6 "做完动工前检查后，带开发者审阅 $FID 功能文件，确认后建分支" ;;
+      待确认)
+        PF=$(git -c core.quotepath=false ls-tree -r --name-only "$( [ "$HAS_MAIN" -eq 1 ] && echo main || echo HEAD )" -- docs/features/ 2>/dev/null | grep -E "^docs/features/${FID}-.*\.md$" | head -n 1 || true)
+        PA=$(appr_from "$(read_doc "docs/approvals/$FID.md")" feature)
+        if [ -n "$PF" ] && [ -n "$PA" ] && [ "$PA" = "$(fp feature "$(read_doc "$PF")")" ]; then
+          printf 'approval: 已批准\n'
+          next_step swf-3-feature P6 "开发者已在终端批准 $FID 的功能文件：把 backlog 改为“开发中”并提交，再拉出 feat/$FID"
+        else
+          if [ -n "$PA" ]; then printf 'approval: 批准后又有改动\n'; else printf 'approval: 未批准\n'; fi
+          next_step swf-3-feature P6 "做完动工前检查后，带开发者审阅 $FID 功能文件；审阅完请开发者在自己的终端运行 $APPROVE_CMD $FID 逐条批准 AC（AI 不得代为运行），批准后再改为开发中并建分支"
+        fi
+        ;;
       未开始) next_step swf-3-feature P5 "起草 $FID 功能文件（先核对前置依赖已完成）" ;;
       阻塞)
         printf 'blocked_note: %s\n' "$FNOTE"
@@ -274,6 +296,11 @@ for st in "设计中" "待确认" "开发中" "阻塞" "未开始"; do
         else
           FCONTENT=$(git show "$FBRANCH:$FFILE" 2>/dev/null | LC_ALL=C tr -d '\r' || true)
         fi
+        if [ "$BRANCH" = "$FBRANCH" ] && [ -f "docs/approvals/$FID.md" ]; then
+          AFC=$(LC_ALL=C tr -d '\r' < "docs/approvals/$FID.md")
+        else
+          AFC=$(git show "$FBRANCH:docs/approvals/$FID.md" 2>/dev/null | LC_ALL=C tr -d '\r' || true)
+        fi
         PENDING_CHANGE=$(printf '%s\n' "$FCONTENT" | awk '/^## 变更记录/{f=1;next} /^## /{f=0} f && index($0, "（待人确认）") > 0 {c++} END{print c+0}')
         UNCHECKED=$(printf '%s\n' "$FCONTENT" | awk '/^## 任务/{f=1;next} /^## /{f=0} f && /^- \[ \]/{c++} END{print c+0}')
         LAST_PROG=$(printf '%s\n' "$FCONTENT" | awk '/^## 进度/{f=1;next} /^## /{f=0} f && /^- /{last=$0} END{print last}')
@@ -306,7 +333,13 @@ for st in "设计中" "待确认" "开发中" "阻塞" "未开始"; do
           # backlog 已重开返工，功能文件还停在上一轮（最后一行可能是“验收报告”），不能按旧进度提示合并
           next_step swf-6-change P17 "$FID 已在 backlog 重开返工第 $REWORK_N 次，功能文件还没登记：在 $FBRANCH 上登记返工（swf/guide/feature.md §4.7 第 4 步）"
         elif [ "$PENDING_CHANGE" -gt 0 ]; then
-          next_step swf-3-feature - "请开发者确认 $FID 变更记录中“待人确认”的项，确认前不继续开发"
+          CA=$(appr_from "$AFC" 'feature|change')
+          if [ -n "$CA" ] && [ "$CA" = "$(fp feature "$FCONTENT")" ] && [ "$(git log -1 --format=%ct "$FBRANCH" -- "docs/approvals/$FID.md" 2>/dev/null || echo 0)" -ge "$(git log -1 --format=%ct "$FBRANCH" -- "$FFILE" 2>/dev/null || echo 0)" ]; then
+            printf 'approval: 已批准\n'
+            next_step swf-3-feature - "开发者已在终端批准 $FID 的变更：把变更记录中的“（待人确认）”改为“（人确认）”并提交，再继续开发"
+          else
+            next_step swf-3-feature - "请开发者确认 $FID 变更记录中“待人确认”的项：审阅后请他在自己的终端运行 $APPROVE_CMD $FID --change（AI 不得代为运行），确认前不继续开发"
+          fi
         elif [ "$UNCHECKED" -gt 0 ]; then
           next_step swf-3-feature P7 "执行 $FID 的下一个任务（新会话先核对接续）"
         elif [ -n "$CODE_AFTER_REVIEW" ] && case "$LAST_PROG" in "- 代码审查："*没有问题*|"- 已处理审查："*|"- 实际验证："*|"- 验收报告："*) true ;; *) false ;; esac; then
@@ -323,7 +356,16 @@ for st in "设计中" "待确认" "开发中" "阻塞" "未开始"; do
             "- 代码审查："*没有问题*|"- 已处理审查："*) next_step swf-5-deliver P12 "对 $FID 做实际验证" ;;
             "- 代码审查："*) next_step swf-4-review P11 "逐条核实并处理 $FID 的审查结论" ;;
             "- 实际验证："*) next_step swf-5-deliver P13 "$FID 验证全部通过时出验收报告；还有未决项时先等开发者答复" ;;
-            "- 验收报告："*) next_step swf-5-deliver P13 "等开发者试用 $FID，确认后合并；试用发现问题时登记试用反馈（swf/guide/feature.md §4.8）" ;;
+            "- 验收报告："*)
+              MC=$(appr_from "$AFC" merge)
+              TIP=$(git rev-parse -q --verify "$FBRANCH" 2>/dev/null || true)
+              if [ -n "$MC" ] && [ -n "$TIP" ] && git merge-base --is-ancestor "$MC" "$TIP" 2>/dev/null && [ -z "$(git diff --name-only "$MC" "$TIP" | grep -v '^docs/approvals/' || true)" ]; then
+                printf 'approval: 已批准合并\n'
+                next_step swf-5-deliver P13 "开发者已在终端批准合并 $FID：用 merge --no-ff 合回 main，标为“已完成”，删除功能分支"
+              else
+                next_step swf-5-deliver P13 "等开发者试用 $FID：试用通过后请他在 $FBRANCH 上、在自己的终端运行 $APPROVE_CMD $FID --merge（AI 不得代为运行），再合并；试用发现问题时登记试用反馈（swf/guide/feature.md §4.8）"
+              fi
+              ;;
             "- 试用反馈："*) next_step swf-5-deliver P13 "为 $FID 的试用反馈逐条核实并拟定修复任务，请开发者确认（swf/guide/feature.md §4.8）" ;;
             "- 返工："*) next_step swf-6-change P17 "为 $FID 登记返工任务并请开发者确认（swf/guide/feature.md §4.7）" ;;
             *) next_step swf-1-session P8 "从 $FID 的进度判断不出下一步，先核对接续" ;;

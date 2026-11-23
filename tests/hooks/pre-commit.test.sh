@@ -79,7 +79,8 @@ git reset -q app.txt && rm -f app.txt
 expect_ok "只登记实际验证放行" git commit -q -m "docs: F001 第 1 次实际验证"
 git checkout -q main
 
-# 一次只做一个功能：设计中 / 待确认 / 开发中 合计不超过 1 个
+# 一次只做一个功能：设计中 / 待确认 / 开发中 合计不超过 1 个（先以 F001 已在开发中为起点，状态流转的批准见 approval.test.sh）
+printf '# 功能清单\n\n状态：已确认\n\n| 编号 | 功能 | 状态 | 备注 |\n|---|---|---|---|\n| F001 | 甲 | 开发中 | |\n' > docs/backlog.md && git add docs/backlog.md && git commit --no-verify -q -m "docs: 起点" || abort "提交失败"
 printf '# 功能清单\n\n状态：已确认\n\n| 编号 | 功能 | 状态 | 备注 |\n|---|---|---|---|\n| F001 | 甲 | 开发中 | |\n| F002 | 乙 | 待确认 | |\n| F003 | 丙 | 阻塞 | |\n' > docs/backlog.md && git add docs/backlog.md
 expect_fail "两个功能同时在进行中被拒" git commit -q -m "docs: 两个进行中"
 printf '# 功能清单\n\n状态：已确认\n\n| 编号 | 功能 | 状态 | 备注 |\n|---|---|---|---|\n| F001 | 甲 | 开发中 | |\n| F002 | 乙 | 阻塞 | |\n| F003 | 丙 | 阻塞 | |\n' > docs/backlog.md && git add docs/backlog.md

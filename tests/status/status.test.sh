@@ -35,7 +35,7 @@ expect_ok "提示可先起草的功能编号" has "next_hint: F001 阻塞中，�
 
 # “开发中”细分路由：在 feat/F003 上放功能文件
 printf '# 功能清单\n\n状态：已确认\n\n| 编号 | 功能 | 状态 | 备注 |\n|---|---|---|---|\n| F003 | 丙 | 开发中 | |\n' > docs/backlog.md
-git add -A && git commit -q -m "docs: F003 开发中" || abort "main 提交失败"
+git add -A && git commit --no-verify -q -m "docs: F003 开发中" || abort "main 提交失败"
 git checkout -q -b feat/F003
 FF=docs/features/F003-c.md
 printf '# F003 丙\n\n## 任务\n- [ ] T1 实现\n\n## 进度\n' > "$FF"
