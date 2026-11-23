@@ -52,7 +52,7 @@ doc_status() {
   fi
 }
 
-# 批准记录（swf/approve.sh 根据开发者在批准窗口里的作答写入，AGENTS.md §1）：取最后一条匹配记录的第 4 列（指纹或提交）
+# 批准记录（swf/approve.sh 在开发者确认后写入，AGENTS.md §1）：取最后一条匹配记录的第 4 列（指纹或提交）
 # appr_from <内容> <类型正则> [对象]
 appr_from() {
   printf '%s\n' "$1" | awk -F' [|] ' -v k="$2" -v t="${3:-}" '/^- / && $2 ~ ("^(" k ")$") && (t == "" || $3 == t) { h = $4 } END { print h }'
@@ -86,9 +86,9 @@ doc_next() {
         printf 'approval: 已批准\n'
         next_step swf-2-plan P4 "开发者已批准 $2：把状态改为“已确认”并单独提交"
       elif [ "$2" = docs/project.md ]; then
-        next_step swf-2-plan P4 "在回复正文中完整列出 docs/project.md 的全部方案表（含编码规范）与本机环境核对表，末尾用编号文字选项（不弹框）请开发者整体采用或指出要调整的项；开发者确认后运行 $APPROVE_CMD $2 弹出批准窗口，由开发者在窗口里批准"
+        next_step swf-2-plan P4 "在回复正文中完整列出 docs/project.md 的全部方案表（含编码规范）与本机环境核对表，末尾用编号文字选项（不弹框）请开发者整体采用或指出要调整的项；最后运行 $APPROVE_CMD $2 把待确认内容的摘要给开发者看，开发者确认后记录批准（swf/guide/confirm.md §9.5）"
       else
-        next_step swf-2-plan P4 "带开发者审阅 $2 草稿，或直接确认 / 提出修改意见；开发者确认后运行 $APPROVE_CMD $2 弹出批准窗口，由开发者在窗口里批准"
+        next_step swf-2-plan P4 "带开发者审阅 $2 草稿，或直接确认 / 提出修改意见；最后运行 $APPROVE_CMD $2 把待确认内容的摘要给开发者看，开发者确认后记录批准（swf/guide/confirm.md §9.5）"
       fi ;;
     *) next_step swf-2-plan P4 "$2 的前 10 行缺少状态行，补上后再确认或修改" ;;
   esac
@@ -276,7 +276,7 @@ for st in "设计中" "待确认" "开发中" "阻塞" "未开始"; do
           next_step swf-3-feature P6 "开发者已批准 $FID 的功能文件：把 backlog 改为“开发中”并提交，拉出 feat/$FID，然后连续执行任务"
         else
           if [ -n "$PA" ]; then printf 'approval: 批准后又有改动\n'; else printf 'approval: 未批准\n'; fi
-          next_step swf-3-feature P6 "完成开发前文档检查后，带开发者审阅 $FID 功能文件；开发者确认后运行 $APPROVE_CMD $FID 弹出批准窗口，开发者在窗口里批准后改为开发中、建分支并连续执行任务"
+          next_step swf-3-feature P6 "完成开发前文档检查后，带开发者审阅 $FID 功能文件；最后运行 $APPROVE_CMD $FID 把待确认内容的摘要给开发者看，开发者确认后记录批准，再改为开发中、建分支并连续执行任务"
         fi
         ;;
       未开始)
@@ -373,7 +373,7 @@ for st in "设计中" "待确认" "开发中" "阻塞" "未开始"; do
             printf 'approval: 已批准\n'
             next_step swf-3-feature - "开发者已批准 $FID 的变更：把变更记录中的“（待确认）”改为“（已确认）”并提交，再继续开发"
           else
-            next_step swf-3-feature - "请开发者确认 $FID 变更记录中“待确认”的项：逐条讨论、开发者同意后运行 $APPROVE_CMD $FID --change 弹出批准窗口，批准前不继续开发"
+            next_step swf-3-feature - "请开发者确认 $FID 变更记录中“待确认”的项：逐条讨论、运行 $APPROVE_CMD $FID --change 把待确认的变更给开发者看，开发者确认后记录批准，批准前不继续开发"
           fi
         elif [ "$UNCHECKED" -gt 0 ]; then
           next_step swf-3-feature P7 "连续执行 $FID 未完成的任务（新会话先核对接续）"
@@ -407,7 +407,7 @@ for st in "设计中" "待确认" "开发中" "阻塞" "未开始"; do
                 printf 'approval: 已批准合并\n'
                 next_step swf-5-deliver P13 "开发者已批准合并 $FID：用 merge --no-ff 合回 main，标为“已完成”，删除功能分支"
               else
-                next_step swf-5-deliver P13 "等开发者试用 $FID：开发者说试用通过后，在 $FBRANCH 上运行 $APPROVE_CMD $FID --merge 弹出批准窗口，批准后再合并；试用发现问题时登记试用反馈（swf/guide/feature.md §4.8）"
+                next_step swf-5-deliver P13 "等开发者试用 $FID：开发者说试用通过后，在 $FBRANCH 上运行 $APPROVE_CMD $FID --merge 把待确认内容给开发者看，开发者确认后记录批准，再合并；试用发现问题时登记试用反馈（swf/guide/feature.md §4.8）"
               fi
               ;;
             "- 试用反馈："*) next_step swf-5-deliver P13 "为 $FID 的试用反馈逐条核实并拟定修复任务，请开发者确认（swf/guide/feature.md §4.8）" ;;

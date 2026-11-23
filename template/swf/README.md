@@ -57,7 +57,7 @@ flowchart LR
 ```
 
 > [!NOTE]
-> 阶段 B、C、D 的每份文档，都要由 AI 带开发者审阅，开发者确认后，AI 运行 `sh swf/approve.sh docs/xxx.md` 弹出批准窗口，开发者在窗口里批准后，状态才从“草稿”改为“已确认”，进入下一阶段（四类关键确认都在批准窗口里完成，见 `swf/guide/confirm.md` §9.5）。
+> 阶段 B、C、D 的每份文档，都要由 AI 带开发者审阅；最后 AI 运行 `sh swf/approve.sh docs/xxx.md`，把待确认内容的摘要原样给开发者看，开发者在对话里确认后记录批准，状态才从“草稿”改为“已确认”，进入下一阶段（四类关键确认都这样做；也可以设成更严格的窗口批准，见 `swf/guide/confirm.md` §9.5）。
 
 ---
 
@@ -109,7 +109,7 @@ sequenceDiagram
         Human->>Dev: 逐题选择
         Dev->>Dev: 开发前文档检查（check-feature.sh）
         Dev->>Git: 提交功能文件，backlog 改为“待确认”
-        Human->>Dev: P6 确认（在批准窗口里批准一次）
+        Human->>Dev: P6 看过待确认内容的摘要后确认
         Dev->>Git: backlog 改为“开发中”，拉出 feat/Fxxx
     end
 
@@ -146,7 +146,7 @@ sequenceDiagram
             alt 试用发现问题
                 Dev->>Git: 进度追加“试用反馈”，加任务，回到 ② → 按需复审 → 重新验证
             else 试用通过
-                Human->>Dev: 试用通过（在批准窗口里批准合并）
+                Human->>Dev: 试用通过，看过摘要后确认合并
                 Dev->>Git: merge --no-ff 回 main，标“已完成”，删除分支
             end
         end
@@ -232,7 +232,7 @@ flowchart LR
 ```
 
 - **任务粒度（P5 / P7）**：每个任务都能单独验证，每个任务一次提交；能自动化验证的 AC 要有对应的测试或冒烟检查，推荐先写测试再写实现；修复缺陷时，先写能复现问题的测试并确认它失败。
-- **方案随开发调整**：开发中需要改方案或需求变了，就停下来，在 `feat/Fxxx` 上修订功能文件，在“变更记录”中标注“（待确认）”，你同意后 AI 运行 `sh swf/approve.sh Fxxx --change`，你在弹出的窗口里批准后改为“（已确认）”再继续；不把 backlog 退回“待确认”。
+- **方案随开发调整**：开发中需要改方案或需求变了，就停下来，在 `feat/Fxxx` 上修订功能文件，在“变更记录”中标注“（待确认）”，你同意后 AI 运行 `sh swf/approve.sh Fxxx --change` 把待确认的变更给你看，你确认后改为“（已确认）”再继续；不把 backlog 退回“待确认”。
 - **约定与答复分开**：开发中形成的新工程约定，随功能分支在 P13 写进 `docs/project.md`；外部答复一律走 P15，在 `main` 上更新 `docs/open-questions.md`，避免合并冲突。
 
 ### 3. 发现问题怎么办（按场景分流）
