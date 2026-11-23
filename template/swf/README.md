@@ -16,7 +16,7 @@ SWF 是一套给“单人或小团队 + AI”用的阶段化开发流程：先�
 | [status.sh](status.sh) | 进度检查（只读） | 每个会话开始时运行，输出阶段、下一步和一行进度 |
 | [doctor.sh](doctor.sh) | 一键体检（只读） | 出现异常、换电脑或换工具后运行，逐项给出修复办法 |
 | [version.sh](version.sh) | 查看版本（只读） | 想知道项目和各工具 Skill 的版本、是否需要升级时运行；项目落后时列出升级后的变化 |
-| [check-feature.sh](check-feature.sh) | 动工前一致性检查（只读） | 功能文件写完、开发者确认（P6）之前运行：`sh swf/check-feature.sh Fxxx` |
+| [check-feature.sh](check-feature.sh) | 开发前文档检查（只读） | 功能文件写完、开发者确认（P6）之前运行：`sh swf/check-feature.sh Fxxx` |
 | [export-questions.sh](export-questions.sh) | 导出待需求方答复的清单（只读） | 要把待确认事项发给需求方时运行 |
 | [sh.ps1](sh.ps1) | Windows PowerShell 下运行 `.sh` 脚本的包装 | PowerShell 找不到 `sh` 时，如 `powershell -NoProfile -File swf/sh.ps1 swf/status.sh` |
 | [local.example.md](local.example.md) | 个人配置的模板 | `init.sh` 据此生成 `.swf.local.md`（不入 Git） |
@@ -85,7 +85,7 @@ stateDiagram-v2
 ```
 
 - **一次写完**：P5 一次写完功能文件，直接进入“待确认”；只有中途要结束会话时，才先存为“设计中”，下次用 P5 续写。
-- **阻塞时让路**：标为“阻塞”后不占名额，可以马上去做下一个“未开始”的功能；恢复时回到阻塞前的状态，不跳过人工确认。
+- **阻塞功能不阻塞全局**：标为“阻塞”后不计入进行中的功能，可以马上去做下一个“未开始”的功能；恢复时回到阻塞前的状态，不跳过人工确认。
 - **已完成的怎么改**：合并到 `main` 之后发现小问题，走 P16 小修复；实现偏离方案、验证不实这类问题，走 P17 重开原功能返工（改回“开发中”，从执行任务重走，重新审查和验收）；需求本身变了，走 P15 在 backlog 中新建功能。
 
 ---
@@ -105,51 +105,48 @@ sequenceDiagram
     rect rgba(76, 123, 244, 0.10)
         Note over Human,Git: ① 起草与确认（main）
         Human->>Dev: P5 起草功能文件
-        Dev-->>Human: 一题一弹提问，每题附推荐答案
+        Dev-->>Human: 逐题提问，每题附推荐答案
         Human->>Dev: 逐题选择
-        Dev->>Dev: 动工前一致性检查（check-feature.sh）
+        Dev->>Dev: 开发前文档检查（check-feature.sh）
         Dev->>Git: 提交功能文件，backlog 改为“待确认”
-        Human->>Dev: P6 确认并建分支
+        Human->>Dev: P6 确认（在批准窗口里批准一次）
         Dev->>Git: backlog 改为“开发中”，拉出 feat/Fxxx
     end
 
     rect rgba(34, 160, 107, 0.10)
-        Note over Human,Git: ② 逐个完成任务（feat/Fxxx）
+        Note over Human,Git: ② 完成任务（feat/Fxxx，批准后自动连续执行）
         loop 每个未勾选的任务
-            Human->>Dev: P7 单个 / 连续
-            Dev->>Dev: 编码，跑快速验证
+            Dev->>Dev: P7 编码，跑快速验证
             Dev->>Git: 勾选任务并提交（触发 pre-commit）
         end
     end
 
     rect rgba(245, 158, 11, 0.10)
-        Note over Human,Git: ③ 独立审查与修复
-        Human->>Rev: 新会话 P10 初审
+        Note over Human,Git: ③ 独立审查与修复（自动推进，需要确认时才停）
+        Dev->>Rev: P10 初审（只读子代理，或另开会话）
         Rev->>Git: 只读 diff，追加审查记录并提交
         opt 审查发现问题
-            Human->>Dev: P11 处理审查，加修复任务
+            Dev->>Dev: P11 逐条核实（有不成立或要改方案的，请开发者决定）
             Dev->>Git: P7 修复并提交
-            alt 改动了业务逻辑（哪怕 1 行）
-                Dev->>Dev: 补或更新单元测试
-                Human->>Rev: P10 复审（只审新改动）
-            else 只改格式、命名或文案
-                Dev-->>Human: 展示 diff 摘要，询问是否仍需复审
-                Human->>Dev: 确认不需要时，P11 免复审
+            alt 涉及多个文件、接口或设计
+                Dev->>Rev: P10 复审（只审新改动）
+            else 只改一处逻辑（补复现测试并验证通过），或只改格式、文案
+                Dev->>Git: 自查后登记免复审，写明理由
             end
         end
     end
 
     rect rgba(139, 92, 246, 0.10)
         Note over Human,Git: ④ 实际验证与验收合并
-        Human->>Dev: P12 实际验证（全量 + 冒烟 + 手工）
+        Dev->>Dev: P12 实际验证（全量 + 冒烟 + 手工）
         alt 有 AC 不通过
             Dev->>Git: 新增修复任务，回到 ② → 复审 → 重新验证
         else 全部通过（含开发者接受的遗留）
-            Human->>Dev: P13 验收报告
+            Dev->>Git: P13 验收报告，停下等开发者试用
             alt 试用发现问题
                 Dev->>Git: 进度追加“试用反馈”，加任务，回到 ② → 复审 → 重新验证
             else 试用通过
-                Human->>Dev: P13 确认合并
+                Human->>Dev: 试用通过（在批准窗口里批准合并）
                 Dev->>Git: merge --no-ff 回 main，标“已完成”，删除分支
             end
         end
@@ -219,7 +216,7 @@ flowchart LR
 
     subgraph Feat["feat/Fxxx：单个功能"]
         F1["P7 逐个完成任务<br/>每个任务一次提交"]
-        F2["中途改方案<br/>标“待人确认”，确认后继续"]
+        F2["中途改方案<br/>标“待确认”，确认后继续"]
         F3["P13 沉淀新约定<br/>project.md"]
         F1 --> F2 --> F3
     end
@@ -234,8 +231,8 @@ flowchart LR
     class F1,F2,F3 feat
 ```
 
-- **任务粒度（P5 / P7）**：每个任务都能单独验证，每个任务一次提交；能自动化验证的 AC，先写冒烟检查并确认它在实现前不通过，再写业务代码。
-- **方案随开发调整**：开发中需要改方案或需求变了，就停下来，在 `feat/Fxxx` 上修订功能文件，在“变更记录”中标注“（待人确认）”，你同意后 AI 运行 `sh swf/approve.sh Fxxx --change`，你在弹出的窗口里批准后改为“（人确认）”再继续；不把 backlog 退回“待确认”。
+- **任务粒度（P5 / P7）**：每个任务都能单独验证，每个任务一次提交；能自动化验证的 AC 要有对应的测试或冒烟检查，推荐先写测试再写实现；修复缺陷时，先写能复现问题的测试并确认它失败。
+- **方案随开发调整**：开发中需要改方案或需求变了，就停下来，在 `feat/Fxxx` 上修订功能文件，在“变更记录”中标注“（待确认）”，你同意后 AI 运行 `sh swf/approve.sh Fxxx --change`，你在弹出的窗口里批准后改为“（已确认）”再继续；不把 backlog 退回“待确认”。
 - **约定与答复分开**：开发中形成的新工程约定，随功能分支在 P13 写进 `docs/project.md`；外部答复一律走 P15，在 `main` 上更新 `docs/open-questions.md`，避免合并冲突。
 
 ### 3. 发现问题怎么办（按场景分流）
@@ -250,30 +247,29 @@ flowchart TD
     Fix1 -->|连续 3 次没解决| Blk["标为阻塞，停下汇报"]
 
     Where -->|代码审查（P10）| Fix2["P11 决策，加任务，P7 修复"]
-    Fix2 --> Biz{"改动了业务逻辑？"}
-    Biz -->|是，哪怕 1 行| ReRev["补单测 → P10 复审 → P12"]
-    Biz -->|否，只改格式或文案| Ask{"开发者认为<br/>仍需复审？"}
-    Ask -->|需要| ReRev
-    Ask -->|不需要| Skip["P11 免复审 → P12"]
+    Fix2 --> Biz{"修复的范围？"}
+    Biz -->|多个文件、接口或设计| ReRev["补测试 → P10 复审 → P12"]
+    Biz -->|只改一处逻辑| Self["补复现测试并验证 → 自查<br/>→ 免复审 → P12"]
+    Biz -->|只改格式或文案| Skip["免复审（写明理由）→ P12"]
 
     Where -->|实际验证（P12）| Fix3["不勾选 AC，加任务修复<br/>先复审，再重新验证"]
     Where -->|试用中、还没合并（P13）| Fix4["进度追加“试用反馈”<br/>加任务 → 复审 → 重新验证"]
 
     Where -->|已完成的功能| Cond{"同时满足<br/>4 项小修复条件？"}
-    Cond -->|是| Hotfix["P16 小修复<br/>先红后绿的回归测试"]
+    Cond -->|是| Hotfix["P16 小修复<br/>先写复现测试再修复"]
     Cond -->|否，方案与 AC 基本不变| Rework["P17 返工<br/>重开原功能，从 P7 重走"]
     Cond -->|否，需求变了| NewFeat["撤回改动<br/>P15 新建功能"]
 
     classDef stop fill:#FEF2F2,stroke:#EF4444,color:#7F1D1D
     classDef ok fill:#ECFDF3,stroke:#22A06B,color:#14532D
     class Blk,NewFeat stop
-    class ReRev,Skip,Hotfix,Rework,Fix4 ok
+    class ReRev,Self,Skip,Hotfix,Rework,Fix4 ok
 ```
 
 | 场景 | 关键约束 |
 |---|---|
-| **编码中报错** | 同一问题连续 **3 次**没解决就转为“阻塞”，不硬耗上下文 |
-| **审查发现问题** | 改动了业务逻辑（不论几行）就必须补单测并走 P10 复审；只改格式、命名或文案时，AI 展示 diff 并询问开发者，确认不需要后才可 P11 免复审；期间合并过 `main` 时，复审用 `git log --no-merges` 排除无关改动 |
+| **编码中报错** | 同一问题连续 **3 次**没解决就转为“阻塞”，避免无效重试消耗上下文 |
+| **审查发现问题** | 改动了业务逻辑就要补测试；涉及多个文件、接口、数据结构或设计的走 P10 复审；只改一处逻辑（补充了复现测试并验证通过）或只改格式、命名、文案的，AI 自查后登记免复审并写明理由，你有异议可以要求复审；期间合并过 `main` 时，复审用 `git log --no-merges` 排除无关改动 |
 | **验证不通过** | 不得删测试、放宽断言或改写 AC；缺少条件无法验证的项，由开发者决定补条件还是接受为遗留；补条件需要改代码时，先建任务、复审，再验证 |
 | **试用发现问题（合并前）** | 进度追加“试用反馈：第 N 次”，之前的审查、验证记录和验收报告都保留；开发者指出的问题不记成“代码审查” |
 | **所有记录** | 功能文件的进度、审查记录、验证记录、验收报告、问题、变更记录只追加，`pre-commit` 逐项比对上一次提交 |
@@ -286,7 +282,7 @@ flowchart TB
     subgraph Human["开发者：决策与把关"]
         direction LR
         H1["确认文档：草稿 → 已确认"]
-        H2["回答提问，裁决建议与遗留"]
+        H2["回答提问，决定建议与遗留"]
         H3["试用验收，确认合并"]
     end
 
@@ -299,11 +295,11 @@ flowchart TB
 
     subgraph Gate["脚本：强制检查"]
         direction LR
-        G1["pre-commit / commit-msg<br/>格式、backlog、名额、分支、spike、记录只追加、Fxxx"]
+        G1["pre-commit / commit-msg<br/>格式、backlog、单功能并发、分支、spike、记录只追加、Fxxx"]
         G2["scripts/project-checks.sh<br/>项目红线与快速检查"]
     end
 
-    Human <-->|一题一弹的提问与确认| AI
+    Human <-->|逐题提问与确认| AI
     AI -->|每次提交自动触发| Gate
 
     classDef human fill:#F5F3FF,stroke:#8B5CF6,color:#3B1D7A
@@ -316,9 +312,9 @@ flowchart TB
 
 - **适配不同的工具**：开发者用的 IDE 和模型能力各不相同。AI 先读个人配置 `.swf.local.md`（由 `init.sh` 按 [local.example.md](local.example.md) 生成，不入 Git），未配置的项按 `auto` 处理：**先看当前工具有没有对应能力，再决定怎么做**，不去试调用不存在的工具。
   - **调研、测试、独立审查**：有子代理时交给子代理，避免长日志挤占上下文；没有时在主会话精准检索、用安静参数运行；需要审查时，在同一次回复中给出两个选择：回复“是”在当前会话审查，或另开会话复制附好的 P10 提示词。
-  - **提问与确认**：一次一题；短问题能弹框就弹框，需要先看内容的（逐条审阅、方案表）在正文中列清楚、用编号的文字选项作答；每题都附推荐答案，没拿到答案不算同意。
+  - **提问与确认**：一次一题；短问题能弹框就弹框，需要先看内容的（审阅的条目、方案表）在正文中列清楚、用编号的文字选项作答；每题都附推荐答案，没拿到答案不算同意。
   - **并行修复与审查**：在个人配置中开启 `worktree: on` 时用 `git worktree` 另开目录，默认在同一目录操作。
-- **避免越改越乱**：同一问题连续纠正 2 次仍未达到预期，就用 P14 收尾、开新会话（并记进“已排除尝试”）；每个功能验收时写“复盘”：反复踩的坑考虑做成 `docs/project.md` 中的红线或钩子检查；没起作用或碍事的规则也提出来，项目自己的删改，SWF 的反馈给 SWF 维护者。
+- **避免越改越乱**：同一问题反复纠正仍未达到预期时，建议用 P14 收尾、开新会话（并记进“已排除尝试”）；每个功能验收时写“复盘”：反复踩的坑考虑做成 `docs/project.md` 中的红线或钩子检查；没起作用或碍事的规则也提出来，项目自己的删改，SWF 的反馈给 SWF 维护者。
 
 > [!TIP]
 > **`main` 启用了分支保护时**：默认面向单人或小团队与 AI 串行开发。如果仓库要求通过 PR / MR（以及 CI）合并，只需把 **P13 合并** 改为提 PR、合并后再更新 backlog，把 **P16 小修复** 改为从 `main` 拉短分支 `fix/Fxxx` 提 PR，其余流程不变。

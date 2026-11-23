@@ -1,5 +1,5 @@
 #!/bin/sh
-# 动工前一致性检查（只读，swf/guide/feature.md §4.6）：功能文件起草完成后、开发者确认（P6）前运行。
+# 开发前文档检查（只读，swf/guide/feature.md §4.6）：功能文件起草完成后、开发者确认（P6）前运行。
 # 用法：sh swf/check-feature.sh Fxxx
 # 输出每行以 "check: " 开头：error（必须先修）/ warn（建议修）/ ok；存在 error 时退出码为 1。
 # 只做能机械判断的部分；验收标准是否可验证、范围是否与需求一致等语义检查由 AI 按 §4.6 完成。

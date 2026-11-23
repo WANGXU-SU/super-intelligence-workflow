@@ -35,7 +35,7 @@ git reset -q --hard
 
 # 功能文件中的记录只能追加（AGENTS.md §1）
 FF=docs/features/F001-b.md
-printf '# F001 甲\n\n## 验收标准\n- [ ] AC1 导出 xlsx\n\n## 任务\n- [x] T1 实现（覆盖 AC1；验证：单测）\n\n## 进度\n只追加，不修改\n- 任务：T1 完成\n- 代码审查：第 1 次，没有问题\n\n## 验证记录\n（实际验证时填写）\n\n## 审查记录\n### 第 1 次审查（2026-01-01，审查到提交 abc1234）\n没有问题。\n\n## 问题\n- 本地用 H2 代替金仓\n\n## 变更记录\n- 2026-01-01 方案变更：改用驱动 A（待人确认）\n' > "$FF" && git add "$FF"
+printf '# F001 甲\n\n## 验收标准\n- [ ] AC1 导出 xlsx\n\n## 任务\n- [x] T1 实现（覆盖 AC1；验证：单测）\n\n## 进度\n只追加，不修改\n- 任务：T1 完成\n- 代码审查：第 1 次，没有问题\n\n## 验证记录\n（实际验证时填写）\n\n## 审查记录\n### 第 1 次审查（2026-01-01，审查到提交 abc1234）\n没有问题。\n\n## 问题\n- 本地用内存数据库代替 PostgreSQL\n\n## 变更记录\n- 2026-01-01 方案变更：改用驱动 A（待确认）\n' > "$FF" && git add "$FF"
 expect_ok "规范的功能文件放行" git commit -q -m "docs: F001 功能文件"
 edit() { sed "$1" "$FF" > "$FF.tmp" && mv "$FF.tmp" "$FF" && git add "$FF"; }
 
@@ -48,19 +48,19 @@ git reset -q --hard
 edit 's/^没有问题。$/有 3 条必须改。/'
 expect_fail "改写审查记录被拒" git commit -q -m "docs: F001 改审查记录"
 git reset -q --hard
-edit '/^- 本地用 H2/d'
+edit '/^- 本地用内存数据库/d'
 expect_fail "删除“问题”中的条目被拒" git commit -q -m "docs: F001 删问题"
 git reset -q --hard
 
-edit 's/^- 本地用 H2 代替金仓$/- 本地用 H2 代替金仓（已解决：改连真实金仓）/; s/（待人确认）$/（人确认）/; s/^（实际验证时填写）$/AC1：单测通过/'
-expect_ok "问题标已解决、待人确认改为人确认、替换占位说明都放行" git commit -q -m "docs: F001 更新记录"
+edit 's/^- 本地用内存数据库代替 PostgreSQL$/- 本地用内存数据库代替 PostgreSQL（已解决：改连真实 PostgreSQL）/; s/（待确认）$/（已确认）/; s/^（实际验证时填写）$/AC1：单测通过/'
+expect_ok "问题标已解决、待确认改为已确认、替换占位说明都放行" git commit -q -m "docs: F001 更新记录"
 edit '/^- 代码审查：第 1 次/a - 任务：T2 完成'
 expect_ok "追加进度行放行" git commit -q -m "docs: F001 追加进度"
 
 # 旧版模板留下的示例行与说明句可以替换为真实内容
 FC=docs/features/F001-c.md
-printf '# F001 丙\n\n## 问题\n开发过程中暴露的问题、阻塞原因与待决的疑问。\n\n## 变更记录\n- 2026-01-01 需求变更 / 方案变更 / 缺陷修复 / 返工：……（待人确认 / 人确认）\n' > "$FC" && git add "$FC" && git commit -q -m "docs: F001 旧模板功能文件" || abort "提交失败"
-printf '# F001 丙\n\n## 问题\n- 驱动缺失\n\n## 变更记录\n- 2026-01-02 方案变更：改用驱动 A（待人确认）\n' > "$FC" && git add "$FC"
+printf '# F001 丙\n\n## 问题\n开发过程中暴露的问题、阻塞原因与待决的疑问。\n\n## 变更记录\n- 2026-01-01 需求变更 / 方案变更 / 缺陷修复 / 返工：……（待确认 / 已确认）\n' > "$FC" && git add "$FC" && git commit -q -m "docs: F001 旧模板功能文件" || abort "提交失败"
+printf '# F001 丙\n\n## 问题\n- 驱动缺失\n\n## 变更记录\n- 2026-01-02 方案变更：改用驱动 A（待确认）\n' > "$FC" && git add "$FC"
 expect_ok "替换旧模板的示例行与说明句放行" git commit -q -m "docs: F001 填写真实内容"
 
 # AC 原文只能经变更记录修改（功能分支上）
@@ -68,7 +68,7 @@ edit 's/^- \[ \] AC1 导出 xlsx$/- [x] AC1 导出 xlsx/'
 expect_ok "只勾选 AC 放行" git commit -q -m "docs: F001 勾选 AC1"
 edit 's/^- \[x\] AC1 导出 xlsx$/- [x] AC1 导出 xlsx（已在真实环境通过）/'
 expect_fail "改写 AC 原文且没有新增变更记录被拒" git commit -q -m "docs: F001 改 AC"
-printf -- '- 2026-01-02 方案变更：AC1 补充真实环境（待人确认）\n' >> "$FF" && git add "$FF"
+printf -- '- 2026-01-02 方案变更：AC1 补充真实环境（待确认）\n' >> "$FF" && git add "$FF"
 expect_ok "改写 AC 原文并新增变更记录放行" git commit -q -m "docs: F001 改 AC 并记录"
 
 # 登记实际验证或验收报告的提交里不能夹带代码
@@ -78,21 +78,10 @@ expect_fail "登记实际验证时夹带代码被拒" git commit -q -m "feat: F0
 git reset -q app.txt && rm -f app.txt
 expect_ok "只登记实际验证放行" git commit -q -m "docs: F001 第 1 次实际验证"
 
-# 已提交的记录不得用 reset / amend 撤回（AGENTS.md §1）：被撤回又改过功能文件的提交，要先在功能文件中登记
-DROP=$(git rev-parse HEAD | cut -c1-7)
+# 撤回已提交的记录仍被 AGENTS.md §1 禁止，但 0.6.0 起钩子不再查 reflog，改由 status.sh 的 dropped_records 提醒（见 tests/status）
 git reset -q --hard HEAD~1
 edit '/^- 任务：T2 完成/a - 实际验证：第 1 次，中断（后端中途退出）'
-expect_fail "撤回改过功能文件的提交后再提交被拒" git commit -q -m "docs: F001 第 1 次实际验证中断"
-edit "/^- 本地用 H2/a - 撤回了提交 $DROP（第 1 次实际验证记录），原因：后端中途退出"
-expect_ok "在“问题”中登记被撤回的提交号后放行" git commit -q -m "docs: F001 第 1 次实际验证中断"
-echo code > app.txt && git add app.txt && git commit -q -m "feat: F001 临时代码" || abort "提交失败"
-git reset -q --hard HEAD~1
-edit '/^- 实际验证：第 1 次，中断/a - 实际验证：第 2 次，全部通过'
-expect_ok "撤回没改过功能文件的提交不影响登记" git commit -q -m "docs: F001 第 2 次实际验证"
-edit 's/^- 实际验证：第 2 次，全部通过$/- 实际验证：第 2 次，全部通过（含 AC1）/'
-git commit -q --amend --no-edit >/dev/null 2>&1 || abort "amend 失败"
-edit '/^- 实际验证：第 2 次/a - 验收报告：已提交，等人确认'
-expect_fail "commit --amend 改写过的记录提交也被查出" git commit -q -m "docs: F001 验收报告"
+expect_ok "撤回过提交后再提交功能文件，钩子不再拦截" git commit -q -m "docs: F001 第 1 次实际验证中断"
 git reset -q --hard
 git checkout -q main
 

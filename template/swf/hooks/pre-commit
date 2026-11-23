@@ -104,11 +104,11 @@ TMP_NEW="$GIT_DIR/swf-precommit-new"
 
 # 取某一节（## 标题）的内容，去掉行尾空白
 fsec() { awk -v h="## $1" '{ sub(/[ \t]+$/, "") } $0 == h { f = 1; next } /^## / { f = 0 } f'; }
-# 记录类小节的规范化：去掉确认标记（“待人确认”改为“人确认”是允许的），只保留需要保留的行
+# 记录类小节的规范化：去掉确认标记（“待确认”改为“已确认”是允许的），只保留需要保留的行
 # （跳过空行、以“（”开头的占位说明、以“无”开头的占位、进度里的“只追加”说明行、
 #   含“……”的模板示例行，以及旧版模板“问题”一节的说明句）
 rec_norm() {
-  sed 's/（待人确认）//g; s/（人确认）//g' | awk '$0 != "" && $0 !~ /^（/ && $0 !~ /^无/ && $0 !~ /^只追加/ && index($0, "……") == 0 && $0 != "开发过程中暴露的问题、阻塞原因与待决的疑问。"'
+  sed 's/（待确认）//g; s/（已确认）//g' | awk '$0 != "" && $0 !~ /^（/ && $0 !~ /^无/ && $0 !~ /^只追加/ && index($0, "……") == 0 && $0 != "开发过程中暴露的问题、阻塞原因与待决的疑问。"'
 }
 # 旧内容的每一行都要按顺序出现在新内容中（允许在行尾追加文字，如“（已解决：……）”）；输出第一条丢失的行
 lost_line() {
@@ -171,7 +171,7 @@ $BAD_PROG"
           OLD_CHG=$(printf '%s\n' "$OLD_CONTENT" | fsec 变更记录 | grep -c . || true)
           NEW_CHG=$(printf '%s\n' "$NEW_CONTENT" | fsec 变更记录 | grep -c . || true)
           if [ "$NEW_CHG" -le "$OLD_CHG" ]; then
-            fail "$ffile 改写了验收标准（AC）原文，但没有在“变更记录”中新增一行（AGENTS.md §2 第 7 条）→ 验证结论写进“验证记录”，不写进 AC；确需改 AC 时在变更记录中登记并标“（待人确认）”"
+            fail "$ffile 改写了验收标准（AC）原文，但没有在“变更记录”中新增一行（AGENTS.md §2 第 7 条）→ 验证结论写进“验证记录”，不写进 AC；确需改 AC 时在变更记录中登记并标“（待确认）”"
           fi
         fi
         ;;
@@ -179,52 +179,31 @@ $BAD_PROG"
     rm -f "$TMP_OLD" "$TMP_NEW"
   fi
 
-  # 5.5 功能分支上，“要做什么 / 验收标准 / 方案”必须是开发者批准过的版本，或者有待人确认的变更记录；
-  #     把“（待人确认）”改为“（人确认）”之前，开发者要先批准（approve.sh --change）
+  # 5.5 功能分支上，“要做什么 / 验收标准 / 方案”必须是开发者批准过的版本，或者有待确认的变更记录；
+  #     把“（待确认）”改为“（已确认）”之前，开发者要先批准（approve.sh --change）
   case "$BRANCH" in
     feat/*)
       FID_OF=$(basename "$ffile" | sed 's/^\(F[0-9][0-9]*\).*/\1/')
       APPROVED=$(appr_last "docs/approvals/$FID_OF.md" 'feature|change')
       if [ "$IN_MERGE" -eq 0 ] && [ -n "$APPROVED" ]; then
         CUR=$(printf '%s\n' "$NEW_CONTENT" | sh swf/approval-hash.sh feature)
-        NEW_PEND=$(printf '%s\n' "$NEW_CONTENT" | mark_count '（待人确认）')
-        NEW_OK=$(printf '%s\n' "$NEW_CONTENT" | mark_count '（人确认）')
+        NEW_PEND=$(printf '%s\n' "$NEW_CONTENT" | mark_count '（待确认）')
+        NEW_OK=$(printf '%s\n' "$NEW_CONTENT" | mark_count '（已确认）')
         OLD_OK=0
         if [ "$HAS_HEAD" -eq 1 ] && git cat-file -e "HEAD:$ffile" 2>/dev/null; then
-          OLD_OK=$(git show "HEAD:$ffile" | LC_ALL=C tr -d '\r' | mark_count '（人确认）')
+          OLD_OK=$(git show "HEAD:$ffile" | LC_ALL=C tr -d '\r' | mark_count '（已确认）')
         fi
         if [ "$NEW_OK" -gt "$OLD_OK" ] && [ "$CUR" != "$APPROVED" ]; then
-          fail "$ffile 把变更标为“（人确认）”，但开发者还没有批准当前版本（AGENTS.md §1）→ 开发者同意后运行 sh swf/approve.sh $FID_OF --change，开发者在弹出的窗口里批准后再改标记；AI 不得代答"
+          fail "$ffile 把变更标为“（已确认）”，但开发者还没有批准当前版本（AGENTS.md §1）→ 开发者同意后运行 sh swf/approve.sh $FID_OF --change，开发者在弹出的窗口里批准后再改标记；AI 不得代答"
         elif [ "$CUR" != "$APPROVED" ] && [ "$NEW_PEND" -eq 0 ]; then
-          fail "$ffile 的“要做什么 / 验收标准 / 方案”与开发者批准的版本不一致，变更记录里却没有“（待人确认）”的项（AGENTS.md §1）→ 在变更记录中登记这次改动并标“（待人确认）”，再请开发者运行 sh swf/approve.sh $FID_OF --change"
+          fail "$ffile 的“要做什么 / 验收标准 / 方案”与开发者批准的版本不一致，变更记录里却没有“（待确认）”的项（AGENTS.md §1）→ 在变更记录中登记这次改动并标“（待确认）”，再请开发者运行 sh swf/approve.sh $FID_OF --change"
         fi
       fi
       ;;
   esac
 
-  # 5.6 已提交的记录不能用 reset / amend / rebase 撤回（AGENTS.md §1）：5.2 只和 HEAD 比较，撤回提交后再提交就查不出来，
-  #     所以查功能分支的 reflog——曾在分支上、现在已不可达、且改过本功能文件的提交，要在功能文件中写明提交号（前 7 位）
-  case "$BRANCH" in
-    feat/*)
-      if [ "$HAS_HEAD" -eq 1 ] && [ "$IN_MERGE" -eq 0 ]; then
-        REACH="$GIT_DIR/swf-precommit-reach"
-        git rev-list HEAD > "$REACH" 2>/dev/null || : > "$REACH"
-        DROPPED=""
-        for c in $(git reflog show --format=%H "refs/heads/$BRANCH" 2>/dev/null | awk '!s[$0]++' | grep -vxFf "$REACH" || true); do
-          if [ -n "$(git diff-tree --root --no-commit-id --name-only -r "$c" -- "$ffile" 2>/dev/null)" ]; then
-            short=$(printf '%.7s' "$c")
-            printf '%s\n' "$NEW_CONTENT" | grep -qF "$short" || DROPPED="$DROPPED $short"
-          fi
-        done
-        rm -f "$REACH"
-        if [ -n "$DROPPED" ]; then
-          FIRST_DROP=${DROPPED# }; FIRST_DROP=${FIRST_DROP%% *}
-          fail "$ffile：功能分支上有改过本功能文件、后来被 git reset / commit --amend / rebase 撤回的提交：${DROPPED# }（AGENTS.md §1，已提交的记录不得撤回）
-  → 先如实告诉开发者；再在“问题”中逐个追加一行，写明提交号、撤回的内容与原因（如“- 撤回了提交 $FIRST_DROP 中的第 1 次实际验证记录，原因：后端中途退出”），被撤回的验证应补记为“中断”；登记后才能继续提交"
-        fi
-      fi
-      ;;
-  esac
+  # （0.6.0 起不再在钩子里查 reflog：撤回已提交记录仍被 AGENTS.md §1 禁止，由 status.sh 的 dropped_records 提醒；
+  #   钩子拦截会误伤开发者正常的 rebase，而 0.5.1 的根因——验证中断没有出路——已由“中断”记录解决）
 
   # 5.4 登记“实际验证”或“验收报告”的提交里不能夹带代码：验证之前改了代码，要先建任务、走复审
   if [ -n "$NON_DOCS" ] && git diff --cached -- "$ffile" | LC_ALL=C tr -d '\r' | grep -Eq '^\+- (实际验证|验收报告)：'; then
@@ -320,7 +299,7 @@ if printf '%s\n' "$STAGED_FILES" | grep -qx 'docs/backlog.md' && [ "$(git show :
         if [ -z "$bf" ]; then
           fail "docs/backlog.md 把 $bid 改为“开发中”，但找不到已暂存或已提交的 docs/features/$bid-*.md"
         elif [ "$(appr_last "docs/approvals/$bid.md" feature)" != "$(staged_hash feature "$bf")" ]; then
-          fail "docs/backlog.md 把 $bid 改为“开发中”，但开发者还没有批准当前的功能文件（AGENTS.md §1）→ 开发者确认后运行 sh swf/approve.sh $bid，开发者在弹出的窗口里逐条批准 AC 后再改状态；批准后功能文件又改过的，要重新批准；AI 不得代答"
+          fail "docs/backlog.md 把 $bid 改为“开发中”，但开发者还没有批准当前的功能文件（AGENTS.md §1）→ 开发者确认后运行 sh swf/approve.sh $bid，开发者在弹出的窗口里批准后再改状态；批准后功能文件又改过的，要重新批准；AI 不得代答"
         fi
         ;;
       已完成)
@@ -337,7 +316,7 @@ if printf '%s\n' "$STAGED_FILES" | grep -qx 'docs/backlog.md' && [ "$(git show :
 fi
 
 # 6. 调用项目专属检查（位于 swf/ 外部，避免升级 swf/ 时覆盖项目脚本）
-#    只提交批准记录（approve.sh 写出的提交）时不跑：它不改代码，快速检查失败不应让开发者的批准落空
+#    只提交批准记录（approve.sh 写出的提交）时不跑：它不改代码，快速检查失败不应阻断开发者的批准提交
 ONLY_APPROVALS=0
 if [ -n "$STAGED_ALL" ] && ! printf '%s\n' "$STAGED_ALL" | grep -qv '^docs/approvals/'; then
   ONLY_APPROVALS=1

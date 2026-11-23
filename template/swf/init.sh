@@ -139,6 +139,25 @@ for rule in 'swf/hooks/* text eol=lf' '*.sh text eol=lf'; do
   fi
 done
 
+# 8.5 Claude Code 的项目权限：禁止用编辑工具改批准记录（AGENTS.md §1；approve.sh 由脚本写入，不受影响）
+#     没有 .claude/settings.json 时生成；已有的不改，只在缺少这条规则时提示开发者自己加
+if [ ! -f .claude/settings.json ]; then
+  mkdir -p .claude
+  cat <<'EOF' > .claude/settings.json
+{
+  "permissions": {
+    "deny": [
+      "Edit(/docs/approvals/**)",
+      "Edit(docs/approvals/**)"
+    ]
+  }
+}
+EOF
+  printf '[init] 已生成 .claude/settings.json（Claude Code 中禁止用编辑工具修改 docs/approvals/）\n'
+elif ! grep -q 'docs/approvals' .claude/settings.json; then
+  printf '[init] 提示：.claude/settings.json 已存在，未自动修改；建议在 permissions.deny 中加入 "Edit(/docs/approvals/**)" 与 "Edit(docs/approvals/**)"\n'
+fi
+
 # 9. 启用通用提交钩子
 git config core.hooksPath swf/hooks
 chmod +x swf/hooks/pre-commit swf/hooks/commit-msg swf/init.sh swf/status.sh swf/check-feature.sh swf/export-questions.sh swf/doctor.sh swf/version.sh swf/approve.sh swf/approval-hash.sh scripts/project-checks.sh 2>/dev/null || true
