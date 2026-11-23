@@ -104,11 +104,20 @@ TMP_NEW="$GIT_DIR/swf-precommit-new"
 
 # 取某一节（## 标题）的内容，去掉行尾空白
 fsec() { awk -v h="## $1" '{ sub(/[ \t]+$/, "") } $0 == h { f = 1; next } /^## / { f = 0 } f'; }
-# 记录类小节的规范化：去掉确认标记（“待确认”改为“已确认”是允许的），只保留需要保留的行
-# （跳过空行、以“（”开头的占位说明、以“无”开头的占位、进度里的“只追加”说明行、
-#   含“……”的模板示例行，以及旧版模板“问题”一节的说明句）
+# 记录类小节的规范化：去掉确认标记（“待确认”改为“已确认”是允许的），只保留需要保留的行。
+# 只跳过模板（含旧版模板）原有的占位行，按原文精确匹配：正文里的“……”“（子代理执行）”“无法复现”等仍受保护。
+# 跳过：空行；各节的占位说明（“（实际验证时……”“（P13 时……”“（代码审查……”“（开发过程中暴露的问题……”）；
+#   旧版“问题”一节的说明句；进度里的“只追加 / 仅追加”说明行；变更记录的模板示例行；“无”“（暂无）”这类空占位。
+# 正则里不在中文字符后直接用 ? 等量词（C 区域设置下量词只作用于最后一个字节），可选部分都写成分组。
 rec_norm() {
-  sed 's/（待确认）//g; s/（已确认）//g' | awk '$0 != "" && $0 !~ /^（/ && $0 !~ /^无/ && $0 !~ /^只追加/ && index($0, "……") == 0 && $0 != "开发过程中暴露的问题、阻塞原因与待决的疑问。"'
+  sed 's/（待确认）//g; s/（已确认）//g' | awk '
+    $0 == "" { next }
+    /^（(实际验证时|P13 时|代码审查|开发过程中暴露的问题)/ { next }
+    /^开发过程中暴露的问题、阻塞原因与待决(的)?疑问。$/ { next }
+    /^(只追加|仅追加)/ { next }
+    /^- 2026-01-01 需求变更 \/ 方案变更 \/ 缺陷修复/ { next }
+    /^(- )?(无|暂无|（无）|（暂无）)(。)?$/ { next }
+    { print }'
 }
 # 旧内容的每一行都要按顺序出现在新内容中（允许在行尾追加文字，如“（已解决：……）”）；输出第一条丢失的行
 lost_line() {
@@ -193,8 +202,16 @@ $BAD_PROG"
         if [ "$HAS_HEAD" -eq 1 ] && git cat-file -e "HEAD:$ffile" 2>/dev/null; then
           OLD_OK=$(git show "HEAD:$ffile" | LC_ALL=C tr -d '\r' | mark_count '（已确认）')
         fi
-        if [ "$NEW_OK" -gt "$OLD_OK" ] && [ "$CUR" != "$APPROVED" ]; then
-          fail "$ffile 把变更标为“（已确认）”，但开发者还没有批准当前版本（AGENTS.md §1）→ 运行 sh swf/approve.sh $FID_OF --change 把待确认的变更给开发者看，开发者确认后记录批准，再改标记；AI 不得替开发者确认"
+        # 批准是否在功能文件最后一次提交之后：变更只涉及任务等不计入指纹的内容时，
+        # 指纹和旧批准一样，只能靠先后判断这次变更有没有被批准过
+        APPR_C=$(git log -1 --format=%H HEAD -- "docs/approvals/$FID_OF.md" 2>/dev/null || true)
+        FILE_C=$(git log -1 --format=%H HEAD -- "$ffile" 2>/dev/null || true)
+        APPR_NEWER=0
+        if [ -n "$APPR_C" ] && { [ -z "$FILE_C" ] || git merge-base --is-ancestor "$FILE_C" "$APPR_C" 2>/dev/null; }; then
+          APPR_NEWER=1
+        fi
+        if [ "$NEW_OK" -gt "$OLD_OK" ] && { [ "$CUR" != "$APPROVED" ] || [ "$APPR_NEWER" -eq 0 ]; }; then
+          fail "$ffile 把变更标为“（已确认）”，但开发者还没有批准当前版本（AGENTS.md §1）→ 运行 sh swf/approve.sh $FID_OF --change 把待确认的变更给开发者看，开发者确认后记录批准，再改标记（批准之后不要再单独提交功能文件）；AI 不得替开发者确认"
         elif [ "$CUR" != "$APPROVED" ] && [ "$NEW_PEND" -eq 0 ]; then
           fail "$ffile 的“要做什么 / 验收标准 / 方案”与开发者批准的版本不一致，变更记录里却没有“（待确认）”的项（AGENTS.md §1）→ 在变更记录中登记这次改动并标“（待确认）”，再请开发者运行 sh swf/approve.sh $FID_OF --change"
         fi
@@ -293,13 +310,20 @@ if printf '%s\n' "$STAGED_FILES" | grep -qx 'docs/backlog.md' && [ "$(git show :
     [ "$ost" != "$bst" ] || continue
     case "$bst" in
       开发中)
-        # 阻塞恢复（P9）与已完成功能重开返工（P17）不在这里拦：前者批准过，后者由开发者在 P17 确认
-        case "$ost" in 阻塞|已完成) continue ;; esac
+        # 已完成功能重开返工（P17）不在这里拦：由开发者在 P17 确认，合并时仍要合并批准。
+        # 阻塞恢复（P9）照常核对：阻塞前已在开发中的，main 上的功能文件就是批准过的版本，能通过；
+        # 阻塞前还是设计中 / 待确认、从没批准过的，不能借阻塞直接改为开发中。
+        # 类型含 change：返工过的功能合并回 main 后，main 上最后一条批准可能是变更批准。
+        case "$ost" in 已完成) continue ;; esac
         bf=$(git -c core.quotepath=false ls-files "docs/features/$bid-*.md" | head -n 1)
         if [ -z "$bf" ]; then
           fail "docs/backlog.md 把 $bid 改为“开发中”，但找不到已暂存或已提交的 docs/features/$bid-*.md"
-        elif [ "$(appr_last "docs/approvals/$bid.md" feature)" != "$(staged_hash feature "$bf")" ]; then
-          fail "docs/backlog.md 把 $bid 改为“开发中”，但开发者还没有批准当前的功能文件（AGENTS.md §1）→ 运行 sh swf/approve.sh $bid 把待确认内容给开发者看，开发者确认后记录批准，再改状态；批准后功能文件又改过的，要重新批准；AI 不得替开发者确认"
+        elif [ "$(appr_last "docs/approvals/$bid.md" 'feature|change')" != "$(staged_hash feature "$bf")" ]; then
+          if [ "$ost" = "阻塞" ]; then
+            fail "docs/backlog.md 把 $bid 从“阻塞”改为“开发中”，但开发者没有批准过当前的功能文件（AGENTS.md §1）→ 阻塞前还是设计中 / 待确认的，先恢复为阻塞前的状态（swf/guide/feature.md §4.3），审阅并运行 sh swf/approve.sh $bid 记录批准后，再改为开发中；AI 不得替开发者确认"
+          else
+            fail "docs/backlog.md 把 $bid 改为“开发中”，但开发者还没有批准当前的功能文件（AGENTS.md §1）→ 运行 sh swf/approve.sh $bid 把待确认内容给开发者看，开发者确认后记录批准，再改状态；批准后功能文件又改过的，要重新批准；AI 不得替开发者确认"
+          fi
         fi
         ;;
       已完成)

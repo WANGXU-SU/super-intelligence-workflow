@@ -64,7 +64,7 @@ APPROVE_CMD="sh swf/approve.sh"
 SUMMARY=""
 next_step() {
   if [ "$HOOKS_STATE" = "disabled" ] && [ -f swf/init.sh ]; then
-    set -- swf-1-session P0 "先运行 sh swf/init.sh 启用钩子，再按阶段继续"
+    set -- swf-1-session P0 "先运行 sh swf/init.sh 启用钩子，再$3"
   elif [ "$HAS_MAIN" -eq 0 ] && [ "$BRANCH" != "main" ]; then
     set -- "$1" "$2" "仓库没有 main 分支（SWF 的核心文档、功能分支与合并都以 main 为准），先请开发者决定是否改名（如 git branch -m $BRANCH main），再$3"
   elif [ -n "$UNCOMMITTED_DOCS" ]; then
@@ -352,11 +352,23 @@ for st in "设计中" "待确认" "开发中" "阻塞" "未开始"; do
           fi
         fi
         printf 'code_after_review: %s\n' "${CODE_AFTER_REVIEW:-无}"
-        # 已提交又被撤回的记录（AGENTS.md §1）：功能分支 reflog 中已不可达、改过功能文件、且功能文件里没写明提交号的提交
+        # 已提交又被撤回的记录（AGENTS.md §1）：功能分支 reflog 中已不可达、改过功能文件、且功能文件里没写明提交号的提交。
+        # 内容原样保留在分支上的不算（rebase 到新的 main、只改提交说明的 amend）：按 git patch-id 比对，分支上有同样改动的跳过
         REACH_LIST=$(git rev-list "$FBRANCH" 2>/dev/null || true)
+        KEPT_IDS=""
         for c in $(git reflog show --format=%H "refs/heads/$FBRANCH" 2>/dev/null | awk '!s[$0]++' || true); do
           case "$REACH_LIST" in *"$c"*) continue ;; esac
           if [ -n "$(git diff-tree --root --no-commit-id --name-only -r "$c" -- "$FFILE" 2>/dev/null)" ]; then
+            if [ -z "$KEPT_IDS" ]; then
+              # 只算一次：功能分支自己的提交（main 存在时为 main..分支，否则最近 200 个）的补丁指纹
+              if [ "$HAS_MAIN" -eq 1 ]; then KEPT_RANGE="main..$FBRANCH"; else KEPT_RANGE="-n 200 $FBRANCH"; fi
+              # shellcheck disable=SC2086
+              KEPT_IDS=" $(git log --no-merges -p $KEPT_RANGE 2>/dev/null | git patch-id --stable 2>/dev/null | cut -d' ' -f1 | tr '\n' ' ')"
+            fi
+            pid=$(git show "$c" 2>/dev/null | git patch-id --stable 2>/dev/null | cut -d' ' -f1)
+            if [ -n "$pid" ]; then
+              case "$KEPT_IDS" in *" $pid "*) continue ;; esac
+            fi
             short=$(printf '%.7s' "$c")
             printf '%s\n' "$FCONTENT" | grep -qF "$short" || DROPPED_RECORDS="$DROPPED_RECORDS $short"
           fi
@@ -369,7 +381,10 @@ for st in "设计中" "待确认" "开发中" "阻塞" "未开始"; do
           next_step swf-6-change P17 "$FID 已在 backlog 重开返工第 $REWORK_N 次，功能文件还没登记：在 $FBRANCH 上登记返工（swf/guide/feature.md §4.7 第 4 步）"
         elif [ "$PENDING_CHANGE" -gt 0 ]; then
           CA=$(appr_from "$AFC" 'feature|change')
-          if [ -n "$CA" ] && [ "$CA" = "$(fp feature "$FCONTENT")" ] && [ "$(git log -1 --format=%ct "$FBRANCH" -- "docs/approvals/$FID.md" 2>/dev/null || echo 0)" -ge "$(git log -1 --format=%ct "$FBRANCH" -- "$FFILE" 2>/dev/null || echo 0)" ]; then
+          # 批准要在功能文件最后一次提交之后（按提交的先后判断，不比提交时间）
+          CA_C=$(git log -1 --format=%H "$FBRANCH" -- "docs/approvals/$FID.md" 2>/dev/null || true)
+          CF_C=$(git log -1 --format=%H "$FBRANCH" -- "$FFILE" 2>/dev/null || true)
+          if [ -n "$CA" ] && [ "$CA" = "$(fp feature "$FCONTENT")" ] && [ -n "$CA_C" ] && { [ -z "$CF_C" ] || git merge-base --is-ancestor "$CF_C" "$CA_C" 2>/dev/null; }; then
             printf 'approval: 已批准\n'
             next_step swf-3-feature - "开发者已批准 $FID 的变更：把变更记录中的“（待确认）”改为“（已确认）”并提交，再继续开发"
           else
@@ -399,7 +414,8 @@ for st in "设计中" "待确认" "开发中" "阻塞" "未开始"; do
               fi
               ;;
             "- 代码审查："*) next_step swf-4-review P11 "逐条核实并处理 $FID 的审查结论" ;;
-            "- 实际验证："*) next_step swf-5-deliver P13 "$FID 验证全部通过时出验收报告；还有未决项时先等开发者答复" ;;
+            "- 实际验证："*"，全部通过"|"- 实际验证："*"，全部通过（"*) next_step swf-5-deliver P13 "$FID 实际验证全部通过：出验收报告" ;;
+            "- 实际验证："*) next_step swf-5-deliver P12 "$FID 的实际验证还有未决项：无法验证或只在替代环境验证的项，先请开发者决定补齐条件还是接受为遗留；不通过的项先新增修复任务；都处理完之前不出验收报告" ;;
             "- 验收报告："*)
               MC=$(appr_from "$AFC" merge)
               TIP=$(git rev-parse -q --verify "$FBRANCH" 2>/dev/null || true)

@@ -63,6 +63,19 @@ printf '# F001 丙\n\n## 问题\n开发过程中暴露的问题、阻塞原因�
 printf '# F001 丙\n\n## 问题\n- 驱动缺失\n\n## 变更记录\n- 2026-01-02 方案变更：改用驱动 A（待确认）\n' > "$FC" && git add "$FC"
 expect_ok "替换旧模板的示例行与说明句放行" git commit -q -m "docs: F001 填写真实内容"
 
+# 只豁免模板原有的占位行：正文里含“……”、以“（”开头的记录仍然只能追加
+printf '\n## 验证记录\n### 第 1 次\n- AC1：页面显示“正在导出……”，下载成功\n（子代理执行）原始输出：exit 0\n' >> "$FC" && git add "$FC" && git commit -q -m "docs: F001 第 1 次验证记录" || abort "提交失败"
+sed '/正在导出/d' "$FC" > "$FC.tmp" && mv "$FC.tmp" "$FC" && git add "$FC"
+expect_fail "删除含“……”的验证记录被拒" git commit -q -m "docs: F001 删验证记录"
+git reset -q --hard
+sed '/^（子代理执行）/d' "$FC" > "$FC.tmp" && mv "$FC.tmp" "$FC" && git add "$FC"
+expect_fail "删除以“（”开头的验证记录被拒" git commit -q -m "docs: F001 删验证记录"
+git reset -q --hard
+FD=docs/features/F001-d.md
+printf '# F001 丁\n\n## 问题\n无\n\n## 审查记录\n（代码审查时追加，格式见 swf/guide/feature.md §4.1）\n' > "$FD" && git add "$FD" && git commit -q -m "docs: F001 丁" || abort "提交失败"
+printf '# F001 丁\n\n## 问题\n- 驱动缺失\n\n## 审查记录\n### 第 1 次审查（2026-01-02，审查到提交 abc1234）\n没有问题。\n' > "$FD" && git add "$FD"
+expect_ok "替换“无”与模板占位说明放行" git commit -q -m "docs: F001 丁 填写"
+
 # AC 原文只能经变更记录修改（功能分支上）
 edit 's/^- \[ \] AC1 导出 xlsx$/- [x] AC1 导出 xlsx/'
 expect_ok "只勾选 AC 放行" git commit -q -m "docs: F001 勾选 AC1"
