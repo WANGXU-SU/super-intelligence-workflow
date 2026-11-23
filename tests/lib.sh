@@ -5,6 +5,8 @@ ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 PASS=0
 FAIL=0
 R=""
+# 测试里不弹批准窗口（approve.sh 的窗口用例会单独打开这个开关）
+SWF_APPROVE_WINDOW=off; export SWF_APPROVE_WINDOW
 
 abort() { printf '  中止：%s\n' "$1" >&2; exit 1; }
 

@@ -129,4 +129,37 @@ git checkout -q main && git merge -q --no-ff -m "merge: F002 again" feat/F002 >/
 sed -i 's/| F002 | 乙 | 开发中 |/| F002 | 乙 | 已完成 |/' docs/backlog.md && git add docs/backlog.md
 expect_fail "批准合并之后又改了代码，标为已完成被拒" git commit -q -m "docs: F002 已完成"
 git reset -q --hard
+
+# 8. 批准窗口：AI 运行 approve.sh 时先做前置检查，再弹出独立窗口由开发者作答，结果交回给 AI
+if ! (: < /dev/tty) 2>/dev/null; then
+  printf '#!/bin/sh\ntouch "%s/.launched"\n' "$R" > "$R/.fake-term"
+  W() { SWF_APPROVE_WINDOW= SWF_APPROVE_OPEN_WAIT=3 SWF_APPROVE_WAIT=30 "$@"; }
+  W env SWF_APPROVE_TERMINAL="sh $R/.fake-term" sh swf/approve.sh F001 --bogus > "$R/.ap" 2>&1; RC=$?
+  expect_ok "未知参数直接拒绝（退出码 2）" test "$RC" -eq 2
+  echo dirty >> "$FF"
+  W env SWF_APPROVE_TERMINAL="sh $R/.fake-term" sh swf/approve.sh F001 > "$R/.ap" 2>&1; RC=$?
+  expect_ok "功能文件有未提交的改动时直接拒绝" sh -c "test $RC -eq 1 && grep -q '有未提交的改动' '$R/.ap'"
+  expect_fail "前置检查不通过时不弹窗口" test -f "$R/.launched"
+  git checkout -q -- "$FF"
+  W env SWF_APPROVE_TERMINAL="sh $R/.fake-term" sh swf/approve.sh F001 > "$R/.ap" 2>&1; RC=$?
+  expect_ok "前置检查通过后才打开窗口" test -f "$R/.launched"
+  expect_ok "窗口没能打开、也没有终端时，给出开发者自己运行的命令（退出码 3）" sh -c "test $RC -eq 3 && grep -q 'approve.sh F001 --here' '$R/.ap'"
+  # 用 env 代替图形终端：窗口脚本在后台运行、没有终端，窗口里的结论应原样交回
+  W env SWF_APPROVE_TERMINAL=env sh swf/approve.sh F001 > "$R/.ap" 2>&1; RC=$?
+  expect_ok "窗口里没有完成批准时退出码为 1" test "$RC" -eq 1
+  expect_ok "窗口里的结论交回给运行命令的一方" grep -q '批准窗口里检测不到交互式终端' "$R/.ap"
+  sleep 1
+  expect_fail "窗口结束后不留下临时文件" sh -c "ls .git | grep -q '^swf-approve-'"
+  expect_fail "没有批准时不写批准记录" sh -c "git status --porcelain | grep -q approvals"
+else
+  printf '  跳过：当前有交互式终端，不测批准窗口\n'
+fi
+
+# 9. 只提交批准记录时不跑项目快速检查（快速检查失败不应让开发者的批准落空）
+printf '#!/bin/sh\necho "quick check failed" >&2\nexit 1\n' > scripts/project-checks.sh
+git add scripts/project-checks.sh && git commit -q --no-verify -m "chore: 让快速检查失败" || abort "提交失败"
+expect_ok "只提交批准记录时跳过项目快速检查" appr docs/approvals/F001.md merge F001 "$(git rev-parse HEAD)"
+echo more >> docs/inputs/req.md && git add docs/inputs/req.md
+expect_fail "其他提交仍然运行项目快速检查" git commit -q -m "docs: 补充需求"
+git reset -q --hard
 finish
