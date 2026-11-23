@@ -146,8 +146,12 @@ sequenceDiagram
             Dev->>Git: 新增修复任务，回到 ② → 复审 → 重新验证
         else 全部通过（含开发者接受的遗留）
             Human->>Dev: P13 验收报告
-            Human->>Dev: 试用通过后 P13 确认合并
-            Dev->>Git: merge --no-ff 回 main，标“已完成”，删除分支
+            alt 试用发现问题
+                Dev->>Git: 进度追加“试用反馈”，加任务，回到 ② → 复审 → 重新验证
+            else 试用通过
+                Human->>Dev: P13 确认合并
+                Dev->>Git: merge --no-ff 回 main，标“已完成”，删除分支
+            end
         end
     end
 ```
@@ -253,6 +257,7 @@ flowchart TD
     Ask -->|不需要| Skip["P11 免复审 → P12"]
 
     Where -->|实际验证（P12）| Fix3["不勾选 AC，加任务修复<br/>先复审，再重新验证"]
+    Where -->|试用中、还没合并（P13）| Fix4["进度追加“试用反馈”<br/>加任务 → 复审 → 重新验证"]
 
     Where -->|已完成的功能| Cond{"同时满足<br/>4 项小修复条件？"}
     Cond -->|是| Hotfix["P16 小修复<br/>先红后绿的回归测试"]
@@ -262,14 +267,16 @@ flowchart TD
     classDef stop fill:#FEF2F2,stroke:#EF4444,color:#7F1D1D
     classDef ok fill:#ECFDF3,stroke:#22A06B,color:#14532D
     class Blk,NewFeat stop
-    class ReRev,Skip,Hotfix,Rework ok
+    class ReRev,Skip,Hotfix,Rework,Fix4 ok
 ```
 
 | 场景 | 关键约束 |
 |---|---|
 | **编码中报错** | 同一问题连续 **3 次**没解决就转为“阻塞”，不硬耗上下文 |
 | **审查发现问题** | 改动了业务逻辑（不论几行）就必须补单测并走 P10 复审；只改格式、命名或文案时，AI 展示 diff 并询问开发者，确认不需要后才可 P11 免复审；期间合并过 `main` 时，复审用 `git log --no-merges` 排除无关改动 |
-| **验证不通过** | 不得删测试、放宽断言或改写 AC；缺少条件无法验证的项，由开发者决定补条件还是接受为遗留 |
+| **验证不通过** | 不得删测试、放宽断言或改写 AC；缺少条件无法验证的项，由开发者决定补条件还是接受为遗留；补条件需要改代码时，先建任务、复审，再验证 |
+| **试用发现问题（合并前）** | 进度追加“试用反馈：第 N 次”，之前的审查、验证记录和验收报告都保留；开发者指出的问题不记成“代码审查” |
+| **所有记录** | 功能文件的进度、审查记录、验证记录、验收报告、问题、变更记录只追加，`pre-commit` 逐项比对上一次提交 |
 | **已完成功能的问题** | **4 项条件缺一不可**：不改表结构、接口、协议和配置；不改 AC；只改少数文件；能写出复现问题的回归测试 |
 
 ### 4. 人、AI 与脚本的分工
@@ -292,7 +299,7 @@ flowchart TB
 
     subgraph Gate["脚本：强制检查"]
         direction LR
-        G1["pre-commit / commit-msg<br/>格式、backlog、分支、spike、Fxxx"]
+        G1["pre-commit / commit-msg<br/>格式、backlog、名额、分支、spike、记录只追加、Fxxx"]
         G2["scripts/project-checks.sh<br/>项目红线与快速检查"]
     end
 
