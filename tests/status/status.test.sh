@@ -99,7 +99,7 @@ git checkout -q feat/F003 && git merge -q --no-edit main >/dev/null 2>&1 || abor
 expect_ok "合并 main 带进来的改动不要求复审" next swf-5-deliver P12
 
 # 合并前试用发现问题：登记“试用反馈：”后，下一步为拟定修复任务
-feat_file "$P2"'\n- 实际验证：第 1 次，全部通过\n- 验收报告：已提交，等人确认\n- 试用反馈：第 1 次，导出缺表头'
+feat_file "$P2"'\n- 实际验证：第 1 次，全部通过\n- 验收报告：已提交，等待开发者确认\n- 试用反馈：第 1 次，导出缺表头'
 git commit --no-verify -q -am "docs: F003 第 1 次试用反馈" || abort "feat 提交失败"
 expect_ok "试用反馈后下一步为 swf-5-deliver P13" next swf-5-deliver P13
 expect_ok "试用反馈后提示拟定修复任务" sh -c "sh swf/status.sh | grep -q '^next_hint: .*试用反馈'"

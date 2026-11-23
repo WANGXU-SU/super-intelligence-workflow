@@ -82,27 +82,27 @@ appr docs/approvals/F001.md feature F001 "$(H feature "$FF")" || abort "批准�
 sed -i 's/| 待确认 |/| 开发中 |/' docs/backlog.md && git add docs/backlog.md
 expect_ok "重新批准后改为开发中放行" git commit -q -m "docs: F001 开发中"
 
-# 6. 功能分支：批准过的“要做什么 / 验收标准 / 方案”改动要有待人确认的变更记录；改为人确认之前要先批准变更
+# 6. 功能分支：批准过的“要做什么 / 验收标准 / 方案”改动要有待确认的变更记录；改为已确认之前要先批准变更
 git checkout -q -b feat/F001
 feature ' ' '前端生成，改用模板' '' '' ''
 git add "$FF"
-expect_fail "改了批准过的方案却没有待人确认的变更记录被拒" git commit -q -m "docs: F001 改方案"
-feature ' ' '前端生成，改用模板' '' '' '- 2026-01-02 方案变更：改用模板（待人确认）'
+expect_fail "改了批准过的方案却没有待确认的变更记录被拒" git commit -q -m "docs: F001 改方案"
+feature ' ' '前端生成，改用模板' '' '' '- 2026-01-02 方案变更：改用模板（待确认）'
 git add "$FF"
-expect_ok "改方案并登记待人确认放行" git commit -q -m "docs: F001 改方案并登记"
-expect_ok "有待人确认的变更时 status 提示 approve --change" sh -c "sh swf/status.sh | grep -q 'approve.sh F001 --change'"
-feature ' ' '前端生成，改用模板' '' '' '- 2026-01-02 方案变更：改用模板（人确认）'
+expect_ok "改方案并登记待确认放行" git commit -q -m "docs: F001 改方案并登记"
+expect_ok "有待确认的变更时 status 提示 approve --change" sh -c "sh swf/status.sh | grep -q 'approve.sh F001 --change'"
+feature ' ' '前端生成，改用模板' '' '' '- 2026-01-02 方案变更：改用模板（已确认）'
 git add "$FF"
-expect_fail "没有批准变更就改为人确认被拒" git commit -q -m "docs: F001 人确认"
+expect_fail "没有批准变更就改为已确认被拒" git commit -q -m "docs: F001 已确认"
 git reset -q --hard
 appr docs/approvals/F001.md change F001 "$(H feature "$FF")" || abort "批准记录提交失败"
-expect_ok "批准变更后 status 提示把待人确认改为人确认" st "approval: 已批准"
-feature ' ' '前端生成，改用模板' '' '' '- 2026-01-02 方案变更：改用模板（人确认）'
+expect_ok "批准变更后 status 提示把待确认改为已确认" st "approval: 已批准"
+feature ' ' '前端生成，改用模板' '' '' '- 2026-01-02 方案变更：改用模板（已确认）'
 git add "$FF"
-expect_ok "批准变更后改为人确认放行" git commit -q -m "docs: F001 人确认"
+expect_ok "批准变更后改为已确认放行" git commit -q -m "docs: F001 已确认"
 
 # 7. 已完成：要有合并批准，且合并进来的正是批准的提交
-feature ' ' '前端生成，改用模板' '' '- 验收报告：已提交，等人确认' '- 2026-01-02 方案变更：改用模板（人确认）'
+feature ' ' '前端生成，改用模板' '' '- 验收报告：已提交，等待开发者确认' '- 2026-01-02 方案变更：改用模板（已确认）'
 sed -i 's/^- \[ \] T1/- [x] T1/' "$FF"
 git add "$FF" && git commit -q -m "docs: F001 验收报告" || abort "提交失败"
 expect_ok "验收报告后 status 提示 approve --merge" sh -c "sh swf/status.sh | grep -q 'approve.sh F001 --merge'"

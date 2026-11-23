@@ -22,6 +22,14 @@ doc
 expect_ok "脚本含 CRLF 时报错" says "error 以下脚本含 Windows 换行符"
 git checkout -q -- scripts/project-checks.sh
 
+# init.sh：生成 Claude Code 的禁止规则；已有 .claude/settings.json 时不改，只提示
+expect_ok "init.sh 生成禁止编辑 docs/approvals/ 的 .claude/settings.json" grep -q 'Edit(docs/approvals/\*\*)' .claude/settings.json
+printf '{}\n' > .claude/settings.json
+sh swf/init.sh > "$R/.init" 2>&1
+expect_ok "已有 .claude/settings.json 时不覆盖" sh -c "test \"\$(cat .claude/settings.json)\" = '{}'"
+expect_ok "已有 .claude/settings.json 但缺少规则时给出提示" grep -q 'permissions.deny' "$R/.init"
+git checkout -q -- .claude/settings.json
+
 # init.sh：补 “* text=auto” 时不能盖掉项目原有的规则；在子目录运行也以仓库根目录为准
 printf '*.dat -text\n' > .gitattributes
 sh swf/init.sh >/dev/null 2>&1
@@ -37,7 +45,7 @@ printf '# 我的说明\n' > GEMINI.md
 doc
 expect_ok "转发文件缺 @AGENTS.md 时提醒" says "warn  GEMINI.md 未转发 AGENTS.md"
 
-# project.md §4 引用的脚本必须存在（否则实际验证会悄悄换命令）
+# project.md §4 引用的脚本必须存在（否则实际验证容易私自替换命令）
 [ -f docs/project.md ] && cp docs/project.md "$R/.project.bak"
 printf '# 技术方案\n\n状态：已确认\n\n## 3. 目录结构\n- `scripts/not-in-section4.sh`\n\n## 4. 启动与验证命令\n- 快速验证：`mvn -q test-compile`\n- 冒烟测试：`powershell -NoProfile -File scripts/smoke-test.ps1`\n- 启动：`sh ./scripts/start.sh; echo ok`\n\n## 5. 项目红线\n' > docs/project.md
 doc

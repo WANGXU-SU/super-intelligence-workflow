@@ -10,10 +10,10 @@ description: 【1 会话开始与交接】SWF 工作流：新会话开始时查�
 ## 开始前（含自动接入）
 
 1. 项目根目录（Git 仓库根；不是 Git 仓库时为当前目录）缺少 `AGENTS.md` 或 `swf/` 时，运行本 Skill 目录下的接入脚本 `sh <本 Skill 目录>/scripts/onboard.sh`。Windows PowerShell 找不到 `sh` 时，改用 `powershell -NoProfile -File <本 Skill 目录>/scripts/sh.ps1 <本 Skill 目录>/scripts/onboard.sh`；不要用 `bash`，它可能指向 WSL。脚本会找到 SWF 发布包，复制 `AGENTS.md`、`CLAUDE.md`、`GEMINI.md`、`swf/` 并运行 `swf/init.sh`。按输出中以 `onboard:` 开头的行处理：
-   - `installed <版本>`：告诉开发者“已自动接入 SWF（版本 x）”和生成了哪些文件，再弹一个框：提交（推荐）/ 我先看看。选提交时只提交这次生成的文件（`git add AGENTS.md CLAUDE.md GEMINI.md swf docs scripts .gitignore .gitattributes`，提交说明 `chore: 初始化工作流与项目目录`）；开发者选择之前不提交。
+   - `installed <版本>`：告诉开发者“已自动接入 SWF（版本 x）”和生成了哪些文件，再弹一个框：提交（推荐）/ 我先看看。选提交时只提交这次生成的文件（`git add AGENTS.md CLAUDE.md GEMINI.md swf docs scripts .gitignore .gitattributes`，`init.sh` 新生成了 `.claude/settings.json` 时一并加上，提交说明 `chore: 初始化工作流与项目目录`）；开发者选择之前不提交。
    - `present`：已接入，继续。
    - `version-mismatch <项目版本> <发布包版本>`：发布包比项目新。把随后的 `change` 行整理成 3–5 条“升级后有什么不同”告诉开发者，再弹一个框：
-     - `upgrade-kind patch` 且 `branch main`：**升级并提交（推荐）** / 暂不升级。选升级时加 `--upgrade` 重跑脚本，成功后只提交 SWF 自己的文件（`git add swf AGENTS.md CLAUDE.md GEMINI.md .gitattributes .gitignore`，提交说明 `chore: 升级 SWF 至 <版本>`），不夹带其他改动；
+     - `upgrade-kind patch` 且 `branch main`：**升级并提交（推荐）** / 暂不升级。选升级时加 `--upgrade` 重跑脚本，成功后只提交 SWF 自己的文件（`git add swf AGENTS.md CLAUDE.md GEMINI.md .gitattributes .gitignore`，`init.sh` 新生成了 `.claude/settings.json` 时一并加上，提交说明 `chore: 升级 SWF 至 <版本>`），不夹带其他改动；
      - `upgrade-kind minor` 或 `major`：同样推荐升级，并提醒开发者留意行为上的变化；
      - 当前不在 `main`：推荐“暂不升级，回到 main 后再升”，免得升级提交混进功能分支。
 
@@ -32,18 +32,18 @@ description: 【1 会话开始与交接】SWF 工作流：新会话开始时查�
 | 查看版本 | — | 开发者问版本、是否需要升级：运行 `sh swf/version.sh`，把输出原样转告；结论要求升级或更新 Skill 时，按其中的提示给出下一步 |
 | 继续 | 转交 `next_skill` | 开发者说“继续”“下一步”“接着来”，且没有指定其他任务 |
 | 接续 | P8 | 开发者指定了要接续的功能编号；或 `status.sh` 显示有功能“开发中”，且本会话还没核对过基线 |
-| 收尾 | P14 | 开发者表示要结束、上下文将满，或同一问题连续纠正 2 次仍未达到预期 |
+| 收尾 | P14 | 开发者表示要结束、上下文将满，或同一问题反复纠正仍未达到预期 |
 
-**“继续”的做法**：上一轮以提问结束、开发者还没回答时（如逐条确认 AC、需求提问、新增依赖），“继续”不算回答，也不是“进入下一步”：重问那道题，不按推荐项执行（`AGENTS.md` §3）。其余情况，先把 `summary` 一行告诉开发者，再弹一个框：“开始：<`next_hint`>（推荐）/ 先不做”，选项中写明将调用的 `next_skill` 和对应的 `next_prompt`。开发者选“开始”后，**直接调用该 Skill 执行这一步**，不需要开发者再输入 Skill 名或提示词；工具不支持 Skill 时，按 `swf/prompts.md` 中对应的 P 编号执行。`next_skill` 为 `-`（如全部功能已完成）时只汇报状态；`next_skill` 就是本 Skill 时（初始化、接续核对），在本 Skill 内直接执行。
+**“继续”的做法**：上一轮以提问结束、开发者还没回答时（如审阅中的提问、需求提问、新增依赖），“继续”不算回答，也不是“进入下一步”：重问那道题，不按推荐项执行（`AGENTS.md` §3）。其余情况，“继续”就是要做下一步：用一行说明 `summary` 和将要执行的 `next_skill` / `next_prompt`，**直接调用该 Skill 执行这一步**，不再弹框确认，也不需要开发者再输入 Skill 名或提示词；工具不支持 Skill 时，按 `swf/prompts.md` 中对应的 P 编号执行。`next_skill` 为 `-`（如全部功能已完成）时只汇报状态；`next_skill` 就是本 Skill 时（初始化、接续核对），在本 Skill 内直接执行。
 
 ## 执行方式
 
-按 `AGENTS.md` §0「Skill 的执行方式」：先说明本次执行的 Px 与判断依据，按 `swf/prompts.md` 对应一节执行，一次只做一个子步骤，做完给出下一步、等开发者选择后再继续。
+按 `AGENTS.md` §0「Skill 的执行方式」：先说明本次执行的 Px 与判断依据，按 `swf/prompts.md` 对应一节执行；做完一个子步骤，下一步无需开发者确认就接着做，遇到确认节点才停下给出下一步、等开发者选择。
 
 ## 必须停下
 
 - 查看进度：只汇报阶段、依据和推荐的下一步，不做任何改动（阶段 A 的初始化除外，按 P0 执行）。
-- 接续：汇报上次的进展、已排除的尝试、下一步计划和基线验证结果后，等开发者确认再继续。
+- 接续：汇报上次的进展、已排除的尝试、下一步计划和基线验证结果；基线验证通过、与交接一致时直接按计划继续，不通过或对不上时停下请开发者决定。
 - 收尾：快速验证不通过时，撤回未提交的改动之前必须征得开发者同意。
 
 ## 参数

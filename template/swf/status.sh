@@ -273,10 +273,10 @@ for st in "设计中" "待确认" "开发中" "阻塞" "未开始"; do
         PA=$(appr_from "$(read_doc "docs/approvals/$FID.md")" feature)
         if [ -n "$PF" ] && [ -n "$PA" ] && [ "$PA" = "$(fp feature "$(read_doc "$PF")")" ]; then
           printf 'approval: 已批准\n'
-          next_step swf-3-feature P6 "开发者已批准 $FID 的功能文件：把 backlog 改为“开发中”并提交，再拉出 feat/$FID"
+          next_step swf-3-feature P6 "开发者已批准 $FID 的功能文件：把 backlog 改为“开发中”并提交，拉出 feat/$FID，然后连续执行任务"
         else
           if [ -n "$PA" ]; then printf 'approval: 批准后又有改动\n'; else printf 'approval: 未批准\n'; fi
-          next_step swf-3-feature P6 "做完动工前检查后，带开发者审阅 $FID 功能文件；开发者确认后运行 $APPROVE_CMD $FID 弹出批准窗口，由开发者在窗口里逐条批准 AC，批准后改为开发中并建分支"
+          next_step swf-3-feature P6 "完成开发前文档检查后，带开发者审阅 $FID 功能文件；开发者确认后运行 $APPROVE_CMD $FID 弹出批准窗口，开发者在窗口里批准后改为开发中、建分支并连续执行任务"
         fi
         ;;
       未开始)
@@ -325,7 +325,7 @@ for st in "设计中" "待确认" "开发中" "阻塞" "未开始"; do
         else
           AFC=$(git show "$FBRANCH:docs/approvals/$FID.md" 2>/dev/null | LC_ALL=C tr -d '\r' || true)
         fi
-        PENDING_CHANGE=$(printf '%s\n' "$FCONTENT" | awk '/^## 变更记录/{f=1;next} /^## /{f=0} f && index($0, "（待人确认）") > 0 {c++} END{print c+0}')
+        PENDING_CHANGE=$(printf '%s\n' "$FCONTENT" | awk '/^## 变更记录/{f=1;next} /^## /{f=0} f && index($0, "（待确认）") > 0 {c++} END{print c+0}')
         UNCHECKED=$(printf '%s\n' "$FCONTENT" | awk '/^## 任务/{f=1;next} /^## /{f=0} f && /^- \[ \]/{c++} END{print c+0}')
         LAST_PROG=$(printf '%s\n' "$FCONTENT" | awk '/^## 进度/{f=1;next} /^## /{f=0} f && /^- /{last=$0} END{print last}')
         CHECKED=$(printf '%s\n' "$FCONTENT" | awk '/^## 任务/{f=1;next} /^## /{f=0} f && /^- \[x\]/{c++} END{print c+0}')
@@ -371,12 +371,12 @@ for st in "设计中" "待确认" "开发中" "阻塞" "未开始"; do
           CA=$(appr_from "$AFC" 'feature|change')
           if [ -n "$CA" ] && [ "$CA" = "$(fp feature "$FCONTENT")" ] && [ "$(git log -1 --format=%ct "$FBRANCH" -- "docs/approvals/$FID.md" 2>/dev/null || echo 0)" -ge "$(git log -1 --format=%ct "$FBRANCH" -- "$FFILE" 2>/dev/null || echo 0)" ]; then
             printf 'approval: 已批准\n'
-            next_step swf-3-feature - "开发者已批准 $FID 的变更：把变更记录中的“（待人确认）”改为“（人确认）”并提交，再继续开发"
+            next_step swf-3-feature - "开发者已批准 $FID 的变更：把变更记录中的“（待确认）”改为“（已确认）”并提交，再继续开发"
           else
-            next_step swf-3-feature - "请开发者确认 $FID 变更记录中“待人确认”的项：逐条讨论、开发者同意后运行 $APPROVE_CMD $FID --change 弹出批准窗口，批准前不继续开发"
+            next_step swf-3-feature - "请开发者确认 $FID 变更记录中“待确认”的项：逐条讨论、开发者同意后运行 $APPROVE_CMD $FID --change 弹出批准窗口，批准前不继续开发"
           fi
         elif [ "$UNCHECKED" -gt 0 ]; then
-          next_step swf-3-feature P7 "执行 $FID 的下一个任务（新会话先核对接续）"
+          next_step swf-3-feature P7 "连续执行 $FID 未完成的任务（新会话先核对接续）"
         elif [ -n "$CODE_AFTER_REVIEW" ] && case "$LAST_PROG" in "- 代码审查："*没有问题*|"- 已处理审查："*|"- 实际验证："*|"- 验收报告："*) true ;; *) false ;; esac; then
           next_step swf-4-review P10 "最后一次审查之后 $FID 又改了代码（$CODE_AFTER_REVIEW），先补登记任务并复审，再继续验证或验收"
         else
