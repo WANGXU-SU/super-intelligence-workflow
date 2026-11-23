@@ -203,7 +203,7 @@ if [ -f docs/project.md ]; then
 fi
 printf 's4_missing_scripts: %s\n' "${S4_MISSING:-无}"
 S4_P12_NOTE=""
-[ -z "$S4_MISSING" ] || S4_P12_NOTE="；docs/project.md §4 引用的脚本不存在（$S4_MISSING），先停下请开发者选择：新增任务补齐（推荐，走复审后再验证）/ 经同意后用替代方式验证 / 修改 §4"
+[ -z "$S4_MISSING" ] || S4_P12_NOTE="；docs/project.md §4 引用的脚本不存在（$S4_MISSING），先停下请开发者选择：新增任务补齐（推荐；只新增脚本的免复审，同时改了业务代码或配置的走复审，再验证）/ 经同意后用替代方式验证 / 修改 §4"
 
 pick_feature() {
   target="$1"

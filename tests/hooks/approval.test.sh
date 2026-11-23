@@ -223,11 +223,13 @@ expect_ok "版本码一致时记录批准并单独提交" sh -c "test $RC -eq 0 
 expect_ok "批准记录写明对话确认与原话（| 换成全角）" grep -q '| feature | F003 | .* | 对话确认：确认 F003 ｜ 没问题$' docs/approvals/F003.md
 expect_ok "对话确认的记录与当前内容的指纹一致" sh -c "grep -q \"| \$(git show HEAD:$F3 | sh swf/approval-hash.sh feature) |\" docs/approvals/F003.md"
 
-# 9. 只提交批准记录时不跑项目快速检查（快速检查失败不应让开发者的批准落空）
+# 9. 只改 docs/ 的提交不跑项目快速检查（快速检查失败不应让开发者的批准落空，登记记录也不必等构建工具）
 printf '#!/bin/sh\necho "quick check failed" >&2\nexit 1\n' > scripts/project-checks.sh
 git add scripts/project-checks.sh && git commit -q --no-verify -m "chore: 让快速检查失败" || abort "提交失败"
 expect_ok "只提交批准记录时跳过项目快速检查" appr docs/approvals/F001.md merge F001 "$(git rev-parse HEAD)"
 echo more >> docs/inputs/req.md && git add docs/inputs/req.md
-expect_fail "其他提交仍然运行项目快速检查" git commit -q -m "docs: 补充需求"
+expect_ok "只改 docs/ 的提交跳过项目快速检查" git commit -q -m "docs: 补充需求"
+echo code > app.txt && echo more2 >> docs/inputs/req.md && git add app.txt docs/inputs/req.md
+expect_fail "含 docs/ 以外文件的提交仍然运行项目快速检查" git commit -q -m "feat: 新增代码"
 git reset -q --hard
 finish

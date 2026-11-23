@@ -86,8 +86,22 @@ if [ ! -f scripts/project-checks.sh ]; then
 # 项目专属提交前检查扩展（由 swf/hooks/pre-commit 自动调用）
 # 本文件归属当前业务项目并纳入 Git；升级通用 swf/ 目录时不会被覆盖。
 # 可在工程脚手架阶段（如 F001）按 docs/project.md §5 补充项目红线扫描与轻量快速检查。
+# 只改 docs/ 的提交不会调用本脚本；其余提交里，每项检查只在暂存区改到对应目录时才运行，
+# 不要无条件启动 Maven / Gradle / npm 等构建工具（每次提交都要多等十几秒）。
 
 set -eu
+
+STAGED=$(git diff --cached --name-only 2>/dev/null || true)
+
+# 示例：只在改了后端代码时运行后端的格式与规范检查
+# if printf '%s\n' "$STAGED" | grep -Eq '^backend/.*\.java$'; then
+#   mvn -f backend/pom.xml -q spotless:check checkstyle:check
+# fi
+
+# 示例：只在改了前端代码时运行前端检查
+# if printf '%s\n' "$STAGED" | grep -Eq '^frontend/.*\.(ts|tsx|vue|js)$'; then
+#   npm --prefix frontend run lint:check
+# fi
 
 # 示例：禁止提交某些红线写法（扫描时注意排除本脚本与测试目录）
 # if git diff --cached -- src/ | grep -q 'FORBIDDEN_PATTERN'; then
