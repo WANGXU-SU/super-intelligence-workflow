@@ -9,7 +9,7 @@
 | §6 功能文件模板 | [`guide/feature.md`](guide/feature.md) | 新建功能文件时 |
 | §7 其他核心文档模板 | [`guide/templates.md`](guide/templates.md) | 编写 open-questions、project、backlog 等核心文档时 |
 | §8 钩子编写与跨平台测试规范 | [`guide/hooks.md`](guide/hooks.md) | 编写或修改钩子、脚本及其测试时 |
-| §9 人工确认点引导 | [`guide/confirm.md`](guide/confirm.md) | 需要开发者回答、选择或确认时：提问方式、澄清提问、确认点清单、各工具的弹框差异 |
+| §9 人工确认点引导 | [`guide/confirm.md`](guide/confirm.md) | 需要开发者回答、选择或确认时：提问方式、澄清提问、确认点清单、各工具的弹框差异、终端批准（approve.sh） |
 | §10 阶段路由规则 | [`guide/routing.md`](guide/routing.md) | `status.sh` 无法运行或输出可疑，需要人工判定阶段与下一步时 |
 
 §1、§2、§5 的内容在 `AGENTS.md` 中。
