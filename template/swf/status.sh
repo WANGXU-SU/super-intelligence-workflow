@@ -286,6 +286,21 @@ for st in "设计中" "待确认" "开发中" "阻塞" "未开始"; do
         printf 'unchecked_tasks: %s\n' "$UNCHECKED"
         printf 'last_progress: %s\n' "${LAST_PROG:-无}"
         printf 'review_count: %s\n' "$HAS_REVIEW"
+        # 最后一次代码审查（或登记免复审）之后，功能分支自己在 docs/ 以外的提交：有就说明审查没覆盖到最新代码
+        CODE_AFTER_REVIEW=""
+        if [ "$HAS_REVIEW" -gt 0 ]; then
+          REV_A=$(git log -1 --format=%H -G'^- 代码审查：' "$FBRANCH" -- "$FFILE" 2>/dev/null || true)
+          REV_B=$(git log -1 --format=%H -G'^- 已处理审查：.*免复审' "$FBRANCH" -- "$FFILE" 2>/dev/null || true)
+          REV=$REV_A
+          if [ -n "$REV_B" ] && { [ -z "$REV" ] || git merge-base --is-ancestor "$REV" "$REV_B" 2>/dev/null; }; then
+            REV=$REV_B
+          fi
+          if [ -n "$REV" ]; then
+            # --first-parent：只看功能分支自己的提交，合并 main 带进来的提交（如 P16 小修复）不算
+            CODE_AFTER_REVIEW=$(git log --first-parent --no-merges --format=%h "$REV..$FBRANCH" -- . ':(exclude)docs' 2>/dev/null | tr '\n' ' ' | sed 's/ *$//')
+          fi
+        fi
+        printf 'code_after_review: %s\n' "${CODE_AFTER_REVIEW:-无}"
         # “开发中”细分路由（swf/guide/routing.md §10，顺序命中）
         if [ "$REWORK_N" -gt "$REWORK_DONE" ]; then
           # backlog 已重开返工，功能文件还停在上一轮（最后一行可能是“验收报告”），不能按旧进度提示合并
@@ -294,6 +309,8 @@ for st in "设计中" "待确认" "开发中" "阻塞" "未开始"; do
           next_step swf-3-feature - "请开发者确认 $FID 变更记录中“待人确认”的项，确认前不继续开发"
         elif [ "$UNCHECKED" -gt 0 ]; then
           next_step swf-3-feature P7 "执行 $FID 的下一个任务（新会话先核对接续）"
+        elif [ -n "$CODE_AFTER_REVIEW" ] && case "$LAST_PROG" in "- 代码审查："*没有问题*|"- 已处理审查："*|"- 实际验证："*|"- 验收报告："*) true ;; *) false ;; esac; then
+          next_step swf-4-review P10 "最后一次审查之后 $FID 又改了代码（$CODE_AFTER_REVIEW），先补登记任务并复审，再继续验证或验收"
         else
           case "$LAST_PROG" in
             "- 任务："*)
@@ -306,7 +323,8 @@ for st in "设计中" "待确认" "开发中" "阻塞" "未开始"; do
             "- 代码审查："*没有问题*|"- 已处理审查："*) next_step swf-5-deliver P12 "对 $FID 做实际验证" ;;
             "- 代码审查："*) next_step swf-4-review P11 "逐条核实并处理 $FID 的审查结论" ;;
             "- 实际验证："*) next_step swf-5-deliver P13 "$FID 验证全部通过时出验收报告；还有未决项时先等开发者答复" ;;
-            "- 验收报告："*) next_step swf-5-deliver P13 "等开发者试用 $FID，确认后合并" ;;
+            "- 验收报告："*) next_step swf-5-deliver P13 "等开发者试用 $FID，确认后合并；试用发现问题时登记试用反馈（swf/guide/feature.md §4.8）" ;;
+            "- 试用反馈："*) next_step swf-5-deliver P13 "为 $FID 的试用反馈逐条核实并拟定修复任务，请开发者确认（swf/guide/feature.md §4.8）" ;;
             "- 返工："*) next_step swf-6-change P17 "为 $FID 登记返工任务并请开发者确认（swf/guide/feature.md §4.7）" ;;
             *) next_step swf-1-session P8 "从 $FID 的进度判断不出下一步，先核对接续" ;;
           esac

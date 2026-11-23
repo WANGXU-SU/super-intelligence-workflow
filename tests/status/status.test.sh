@@ -1,5 +1,6 @@
 #!/bin/sh
 . "$(dirname "$0")/../lib.sh"
+# 本文件只测路由：为了快速构造各种进度，功能文件的提交用 --no-verify 跳过“记录只追加”等钩子检查（钩子另见 tests/hooks）
 enter_new_repo
 
 out() { sh swf/status.sh; }
@@ -43,24 +44,24 @@ expect_ok "有未勾选任务时下一步为 swf-3-feature P7" next swf-3-featur
 expect_ok "开发中时输出一行进度（功能完成数与任务进度）" sh -c "sh swf/status.sh | grep -q '^summary: 阶段 E 功能开发｜功能 0/1 已完成｜F003 丙（开发中），任务 0/1｜下一步：'"
 
 printf '# F003 丙\n\n## 任务\n- [x] T1 实现\n\n## 进度\n- 任务：T1 完成\n' > "$FF"
-git commit -q -am "feat: F003 完成 T1" || abort "feat 提交失败"
+git commit --no-verify -q -am "feat: F003 完成 T1" || abort "feat 提交失败"
 expect_ok "任务完成且无审查时下一步为初审 P10" next swf-4-review P10
 
 printf '# F003 丙\n\n## 任务\n- [x] T1 实现\n\n## 进度\n- 任务：T1 完成\n- 代码审查：第 1 次，有 1 条必须改\n\n## 审查记录\n### 第 1 次\n' > "$FF"
-git commit -q -am "docs: F003 审查" || abort "feat 提交失败"
+git commit --no-verify -q -am "docs: F003 审查" || abort "feat 提交失败"
 expect_ok "审查有问题时下一步为 swf-4-review P11" next swf-4-review P11
 
 printf '# F003 丙\n\n## 任务\n- [x] T1 实现\n\n## 进度\n- 任务：T1 完成\n- 代码审查：第 1 次，没有问题\n\n## 审查记录\n### 第 1 次\n' > "$FF"
-git commit -q -am "docs: F003 审查通过" || abort "feat 提交失败"
+git commit --no-verify -q -am "docs: F003 审查通过" || abort "feat 提交失败"
 expect_ok "审查没有问题时下一步为 swf-5-deliver P12" next swf-5-deliver P12
 printf '# F003 丙\n\n## 任务\n- [x] T1 实现\n\n## 进度\n- 任务：T1 完成\n- 代码审查：第 1 次，没有问题\n- 返工：第 1 次，实现偏离方案\n\n## 审查记录\n### 第 1 次\n' > "$FF"
-git commit -q -am "docs: F003 返工" || abort "feat 提交失败"
+git commit --no-verify -q -am "docs: F003 返工" || abort "feat 提交失败"
 expect_ok "进度最后一行为返工时下一步为 swf-6-change P17" next swf-6-change P17
 printf '# F003 丙\n\n## 任务\n- [x] T1 实现\n- [ ] T2 返工修复\n\n## 进度\n- 任务：T1 完成\n- 代码审查：第 1 次，没有问题\n- 返工：第 1 次，实现偏离方案\n\n## 审查记录\n### 第 1 次\n' > "$FF"
-git commit -q -am "docs: F003 登记返工任务" || abort "feat 提交失败"
+git commit --no-verify -q -am "docs: F003 登记返工任务" || abort "feat 提交失败"
 expect_ok "返工任务未完成时下一步为 swf-3-feature P7" next swf-3-feature P7
 printf '# F003 丙\n\n## 任务\n- [x] T1 实现\n\n## 进度\n- 任务：T1 完成\n- 代码审查：第 1 次，没有问题\n\n## 审查记录\n### 第 1 次\n' > "$FF"
-git commit -q -am "docs: F003 恢复测试状态" || abort "feat 提交失败"
+git commit --no-verify -q -am "docs: F003 恢复测试状态" || abort "feat 提交失败"
 git checkout -q main
 expect_ok "在 main 上也能读取功能分支的进度" next swf-5-deliver P12
 sed 's/| 开发中 |/| 已完成 |/' docs/backlog.md > docs/backlog.tmp && mv docs/backlog.tmp docs/backlog.md
@@ -71,15 +72,37 @@ expect_ok "核心文档无未提交修改时输出无" has "uncommitted_core_doc
 
 # 返工的中间状态：backlog 已在 main 上重开（备注“返工第 N 次”），功能文件还没登记“返工：”
 sed 's/| F003 | 丙 | 开发中 | |/| F003 | 丙 | 开发中 | 返工第 1 次：漏做 |/' docs/backlog.md > docs/backlog.tmp && mv docs/backlog.tmp docs/backlog.md
-git commit -q -am "docs: F003 返工第 1 次" || abort "main 提交失败"
+git commit --no-verify -q -am "docs: F003 返工第 1 次" || abort "main 提交失败"
 expect_ok "已重开返工、功能文件未登记时下一步为 P17（不能提示合并）" next swf-6-change P17
 git branch -q -m feat/F003 feat/F003-old
 expect_ok "已重开返工、功能分支尚未重建时下一步为 P17" next swf-6-change P17
 git branch -q -m feat/F003-old feat/F003
 git checkout -q feat/F003
 printf '# F003 丙\n\n## 任务\n- [x] T1 实现\n- [ ] T2 补做\n\n## 进度\n- 任务：T1 完成\n- 代码审查：第 1 次，没有问题\n- 返工：第 1 次，漏做\n\n## 审查记录\n### 第 1 次\n' > "$FF"
-git commit -q -am "docs: F003 登记返工第 1 次" || abort "feat 提交失败"
+git commit --no-verify -q -am "docs: F003 登记返工第 1 次" || abort "feat 提交失败"
 expect_ok "返工登记完成后下一步为 P7" next swf-3-feature P7
+
+# 审查之后又改了代码：要先复审，不能直接进入验证；合并 main 带进来的改动不算
+P1='- 任务：T1 完成\n- 代码审查：第 1 次，没有问题\n- 返工：第 1 次，漏做\n- 任务：T2 完成\n- 代码审查：第 2 次，没有问题'
+feat_file() { printf "# F003 丙\n\n## 任务\n- [x] T1 实现\n- [x] T2 补做\n\n## 进度\n$1\n\n## 审查记录\n### 第 1 次\n### 第 2 次\n" > "$FF"; }
+feat_file "$P1"
+git commit --no-verify -q -am "docs: F003 第 2 次代码审查" || abort "feat 提交失败"
+expect_ok "复审没有问题时下一步为 P12" next swf-5-deliver P12
+echo code > app.txt && git add app.txt && git commit -q -m "feat: F003 审查后又改代码" || abort "feat 提交失败"
+expect_ok "审查之后又改了代码时下一步为复审 P10" next swf-4-review P10
+P2="$P1"'\n- 代码审查：第 3 次，没有问题'
+feat_file "$P2"
+git commit --no-verify -q -am "docs: F003 第 3 次代码审查" || abort "feat 提交失败"
+expect_ok "复审覆盖新改动后下一步为 P12" next swf-5-deliver P12
+git checkout -q main && echo m > fix.txt && git add fix.txt && git commit -q -m "fix(x): F001 小修复" || abort "main 提交失败"
+git checkout -q feat/F003 && git merge -q --no-edit main >/dev/null 2>&1 || abort "合并 main 失败"
+expect_ok "合并 main 带进来的改动不要求复审" next swf-5-deliver P12
+
+# 合并前试用发现问题：登记“试用反馈：”后，下一步为拟定修复任务
+feat_file "$P2"'\n- 实际验证：第 1 次，全部通过\n- 验收报告：已提交，等人确认\n- 试用反馈：第 1 次，导出缺表头'
+git commit --no-verify -q -am "docs: F003 第 1 次试用反馈" || abort "feat 提交失败"
+expect_ok "试用反馈后下一步为 swf-5-deliver P13" next swf-5-deliver P13
+expect_ok "试用反馈后提示拟定修复任务" sh -c "sh swf/status.sh | grep -q '^next_hint: .*试用反馈'"
 git checkout -q main
 
 # Windows：PowerShell 包装能找到 Git 自带的 sh 并正常输出中文

@@ -61,6 +61,7 @@ if printf '%s\n' "$STAGED_FILES" | grep -qx 'docs/backlog.md'; then
         if (val != "未开始" && val != "设计中" && val != "待确认" && val != "开发中" && val != "已完成" && val != "阻塞") {
           printf "第 %d 行状态非法：%s\n", NR, val
         }
+        if (val == "设计中" || val == "待确认" || val == "开发中") { active++; ids = ids " " trim($idcol) "（" val "）" }
         next
       }
       if ($0 ~ /^\|/) {
@@ -80,6 +81,9 @@ if printf '%s\n' "$STAGED_FILES" | grep -qx 'docs/backlog.md'; then
       if (!found) {
         print "backlog.md 未找到含 编号/状态 列的表格"
       }
+      if (active > 1) {
+        printf "一次只能有 1 个功能处于设计中 / 待确认 / 开发中（AGENTS.md §2 第 4 条），现在有 %d 个：%s；其余的先标为阻塞或排队\n", active, ids
+      }
     }
   ')
   if [ -n "$BAD_STATUS" ]; then
@@ -88,26 +92,94 @@ $BAD_STATUS"
   fi
 fi
 
-# 5. 检查功能文件 docs/features/F*.md 中“## 进度”列表项的固定前缀
+# 5. 功能文件 docs/features/F*.md：进度前缀、记录只追加、AC 原文、登记验证时不夹带代码
 FEATURE_FILES=$(printf '%s\n' "$STAGED_FILES" | grep -E '^docs/features/F[0-9]+.*\.md$' || true)
-if [ -n "$FEATURE_FILES" ]; then
-  printf '%s\n' "$FEATURE_FILES" | while IFS= read -r ffile; do
-    [ -n "$ffile" ] || continue
-    BAD_PROG=$(git show ":$ffile" | LC_ALL=C tr -d '\r' | awk '
-      /^## 进度[ \t]*$/ { in_sec = 1; next }
-      /^## / { in_sec = 0 }
-      in_sec && /^- / {
-        if ($0 !~ /^- (任务：|代码审查：|已处理审查：|实际验证：|验收报告：|返工：)/) {
-          printf "第 %d 行：%s\n", NR, $0
-        }
+IN_MERGE=0
+[ ! -f "$GIT_DIR/MERGE_HEAD" ] || IN_MERGE=1
+HAS_HEAD=0
+git rev-parse --verify -q HEAD >/dev/null && HAS_HEAD=1
+NON_DOCS=$(printf '%s\n' "$STAGED_ALL" | grep -v '^docs/' | grep -v '^$' || true)
+TMP_OLD="$GIT_DIR/swf-precommit-old"
+TMP_NEW="$GIT_DIR/swf-precommit-new"
+
+# 取某一节（## 标题）的内容，去掉行尾空白
+fsec() { awk -v h="## $1" '{ sub(/[ \t]+$/, "") } $0 == h { f = 1; next } /^## / { f = 0 } f'; }
+# 记录类小节的规范化：去掉确认标记（“待人确认”改为“人确认”是允许的），只保留需要保留的行
+# （跳过空行、以“（”开头的占位说明、以“无”开头的占位、进度里的“只追加”说明行、
+#   含“……”的模板示例行，以及旧版模板“问题”一节的说明句）
+rec_norm() {
+  sed 's/（待人确认）//g; s/（人确认）//g' | awk '$0 != "" && $0 !~ /^（/ && $0 !~ /^无/ && $0 !~ /^只追加/ && index($0, "……") == 0 && $0 != "开发过程中暴露的问题、阻塞原因与待决的疑问。"'
+}
+# 旧内容的每一行都要按顺序出现在新内容中（允许在行尾追加文字，如“（已解决：……）”）；输出第一条丢失的行
+lost_line() {
+  # 用 FILENAME 区分两个文件：旧内容为空时 NR == FNR 也会对第二个文件成立
+  awk 'FILENAME == ARGV[1] { old[++n] = $0; next } { new[++m] = $0 }
+    END { j = 1; for (i = 1; i <= n; i++) { while (j <= m && index(new[j], old[i]) != 1) j++; if (j > m) { print old[i]; exit } j++ } }' "$1" "$2"
+}
+
+OLDIFS=$IFS
+IFS='
+'
+for ffile in $FEATURE_FILES; do
+  IFS=$OLDIFS
+  NEW_CONTENT=$(git show ":$ffile" | LC_ALL=C tr -d '\r')
+
+  # 5.1 “## 进度”列表项的固定前缀
+  BAD_PROG=$(printf '%s\n' "$NEW_CONTENT" | awk '
+    /^## 进度[ \t]*$/ { in_sec = 1; next }
+    /^## / { in_sec = 0 }
+    in_sec && /^- / {
+      if ($0 !~ /^- (任务：|代码审查：|已处理审查：|实际验证：|验收报告：|试用反馈：|返工：)/) {
+        printf "第 %d 行：%s\n", NR, $0
       }
-    ')
-    if [ -n "$BAD_PROG" ]; then
-      printf '[pre-commit] 失败：%s 的“进度”存在不规范前缀：\n%s\n' "$ffile" "$BAD_PROG" >&2
-      exit 1
-    fi
-  done || FAILED=1
-fi
+    }
+  ')
+  if [ -n "$BAD_PROG" ]; then
+    fail "$ffile 的“进度”存在不规范前缀：
+$BAD_PROG"
+  fi
+
+  # 5.2 记录只追加（AGENTS.md §1）：与上一次提交相比，原有的记录不能删除或改写
+  if [ "$HAS_HEAD" -eq 1 ] && [ "$IN_MERGE" -eq 0 ] && git cat-file -e "HEAD:$ffile" 2>/dev/null; then
+    OLD_CONTENT=$(git show "HEAD:$ffile" | LC_ALL=C tr -d '\r')
+    for sec in 进度 审查记录 验证记录 实际验证 验收报告 问题 变更记录; do
+      printf '%s\n' "$OLD_CONTENT" | fsec "$sec" | rec_norm > "$TMP_OLD"
+      printf '%s\n' "$NEW_CONTENT" | fsec "$sec" | rec_norm > "$TMP_NEW"
+      LOST=$(lost_line "$TMP_OLD" "$TMP_NEW")
+      if [ -n "$LOST" ]; then
+        fail "$ffile 的“$sec”只能追加，不能删除或改写已有内容（AGENTS.md §1）。被删除或改写的行：
+  $LOST
+  → 恢复这一行，需要更正时在后面追加新的一行说明；问题解决了在原行末尾补“（已解决：……）”"
+      fi
+    done
+
+    # 5.3 AC 原文只能经变更记录修改（功能分支上；勾选 / 取消勾选不算修改）
+    case "$BRANCH" in
+      feat/*)
+        OLD_AC=$(printf '%s\n' "$OLD_CONTENT" | fsec 验收标准 | sed 's/^- \[[xX]\] /- [ ] /')
+        NEW_AC=$(printf '%s\n' "$NEW_CONTENT" | fsec 验收标准 | sed 's/^- \[[xX]\] /- [ ] /')
+        if [ "$OLD_AC" != "$NEW_AC" ]; then
+          OLD_CHG=$(printf '%s\n' "$OLD_CONTENT" | fsec 变更记录 | grep -c . || true)
+          NEW_CHG=$(printf '%s\n' "$NEW_CONTENT" | fsec 变更记录 | grep -c . || true)
+          if [ "$NEW_CHG" -le "$OLD_CHG" ]; then
+            fail "$ffile 改写了验收标准（AC）原文，但没有在“变更记录”中新增一行（AGENTS.md §2 第 7 条）→ 验证结论写进“验证记录”，不写进 AC；确需改 AC 时在变更记录中登记并标“（待人确认）”"
+          fi
+        fi
+        ;;
+    esac
+    rm -f "$TMP_OLD" "$TMP_NEW"
+  fi
+
+  # 5.4 登记“实际验证”或“验收报告”的提交里不能夹带代码：验证之前改了代码，要先建任务、走复审
+  if [ -n "$NON_DOCS" ] && git diff --cached -- "$ffile" | LC_ALL=C tr -d '\r' | grep -Eq '^\+- (实际验证|验收报告)：'; then
+    fail "$ffile 登记了实际验证或验收报告，同一次提交里却还有 docs/ 以外的改动：
+$NON_DOCS
+  → 验证中需要改代码或配置时，先新增修复任务并提交，再走复审（P10），然后重新验证"
+  fi
+  IFS='
+'
+done
+IFS=$OLDIFS
 
 # 6. 调用项目专属检查（位于 swf/ 外部，避免升级 swf/ 时覆盖项目脚本）
 if [ "$FAILED" -eq 0 ] && [ -f "scripts/project-checks.sh" ]; then

@@ -35,13 +35,16 @@ expect_ok "版本不同时提示 version-mismatch" says "version-mismatch 0.0.0 
 FAKE="$R/fake-src"
 mkdir -p "$FAKE" && cp -R "$ROOT/install" "$ROOT/template" "$FAKE/"
 printf '9.9.5\n' > "$FAKE/template/swf/VERSION"
-printf '# 更新记录\n\n## 9.9.5（未发布）\n\n- 新功能甲。细节\n\n## 9.9.2\n\n- 修复乙：细节\n\n## 9.9.1\n\n- 旧内容\n' > "$FAKE/CHANGELOG.md"
+printf '# 更新记录\n\n## 9.9.5（未发布）\n\n- 新功能甲。细节\n\n## 9.9.2\n\n- 修复乙：细节\n- 补做：已过阶段 C 的项目，在 .swf.local.md 补写本机环境核对\n\n## 9.9.1\n\n- 旧内容\n- 补做：旧版本的补做项\n' > "$FAKE/CHANGELOG.md"
 printf '9.9.1\n' > "$R/p1/swf/VERSION"
 (cd "$R/p1" && SWF_HOME="$FAKE" sh "$BS") > "$R/out" 2>/dev/null
 expect_ok "同一次版本内升级标为 patch" says "upgrade-kind patch"
 expect_ok "升级提示附带新版本的变更摘要" says "change \[9.9.5\] 新功能甲$"
 expect_ok "升级提示附带中间版本的变更摘要" says "change \[9.9.2\] 修复乙$"
 expect_fail "不列出项目已有版本的变更" says "change \[9.9.1\]"
+expect_ok "升级提示列出需要补做的步骤" says "backfill \[9.9.2\] 已过阶段 C 的项目，在 .swf.local.md 补写本机环境核对$"
+expect_fail "补做项不混进变更摘要" says "change \[9.9.2\] 补做"
+expect_fail "不列出项目已有版本的补做项" says "backfill \[9.9.1\]"
 expect_ok "升级提示附带当前分支" says "branch main"
 printf '9.8.0\n' > "$R/p1/swf/VERSION"
 (cd "$R/p1" && SWF_HOME="$FAKE" sh "$BS") > "$R/out" 2>/dev/null
