@@ -46,6 +46,15 @@ if [ -z "$ACS" ]; then
 else
   DUP=$(printf '%s\n' "$ACS" | sort | uniq -d | tr '\n' ' ')
   [ -z "$DUP" ] || err "验收标准编号重复：$DUP"
+  # AC 写可观察的行为：版本号、源码文件路径属于“方案”（§4.6），写进 AC 后升级依赖就成了改 AC
+  AC_LINES=$(section 验收标准 | grep -E '^- \[[ x]\] AC[0-9]+' || true)
+  ac_ids() { sed -n 's/^- \[[ x]\] \(AC[0-9][0-9]*\).*/\1/p' | tr '\n' ' '; }
+  VER=$(printf '%s\n' "$AC_LINES" | LC_ALL=C grep -E '[0-9]+\.[0-9]+\.[0-9]+' | ac_ids || true)
+  [ -z "$VER" ] || warn "以下验收标准写了版本号（版本写在“方案”里，AC 写可观察的行为）：$VER"
+  PATHS=$(printf '%s\n' "$AC_LINES" | LC_ALL=C grep -E '[A-Za-z0-9_-]+\.(java|kt|ts|tsx|js|vue|py|go|cs|xml|ya?ml|properties|sql)([^A-Za-z0-9]|$)' | ac_ids || true)
+  [ -z "$PATHS" ] || warn "以下验收标准写了源码或配置文件名（实现细节写在“方案”里）：$PATHS"
+  SELFTEST=$(printf '%s\n' "$AC_LINES" | grep -E '编写.*测试|测试(用例)?全部通过' | ac_ids || true)
+  [ -z "$SELFTEST" ] || warn "以下验收标准以“编写测试 / 测试通过”为内容（测试是验证方式，不单独算一条 AC）：$SELFTEST"
 fi
 
 # 3. 任务：至少一条，每条写明验证方式

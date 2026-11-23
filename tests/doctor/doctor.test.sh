@@ -37,6 +37,18 @@ printf '# 我的说明\n' > GEMINI.md
 doc
 expect_ok "转发文件缺 @AGENTS.md 时提醒" says "warn  GEMINI.md 未转发 AGENTS.md"
 
+# project.md §4 引用的脚本必须存在（否则实际验证会悄悄换命令）
+[ -f docs/project.md ] && cp docs/project.md "$R/.project.bak"
+printf '# 技术方案\n\n状态：已确认\n\n## 3. 目录结构\n- `scripts/not-in-section4.sh`\n\n## 4. 启动与验证命令\n- 快速验证：`mvn -q test-compile`\n- 冒烟测试：`powershell -NoProfile -File scripts/smoke-test.ps1`\n- 启动：`sh ./scripts/start.sh; echo ok`\n\n## 5. 项目红线\n' > docs/project.md
+doc
+expect_ok "§4 引用的脚本不存在时提醒" says "warn  docs/project.md §4 引用的脚本不存在：scripts/smoke-test.ps1 scripts/start.sh"
+expect_fail "不检查 §4 以外章节引用的脚本" grep -q "not-in-section4" "$R/.doc"
+printf 'echo\n' > scripts/smoke-test.ps1; printf 'echo\n' > scripts/start.sh
+doc
+expect_ok "§4 引用的脚本都存在时通过" says "ok    docs/project.md §4 引用的脚本都存在"
+rm -f scripts/smoke-test.ps1 scripts/start.sh
+if [ -f "$R/.project.bak" ]; then mv "$R/.project.bak" docs/project.md; else rm -f docs/project.md; fi
+
 # guide 拆分：索引列出的文件都存在，仓库内不再有指向旧 guide.md 章节的引用
 for f in stages feature templates hooks confirm routing; do
   expect_ok "guide/$f.md 存在且被索引引用" sh -c "test -f swf/guide/$f.md && grep -q 'guide/$f.md' swf/guide.md"

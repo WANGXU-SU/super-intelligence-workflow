@@ -29,6 +29,21 @@ good; sed -i 's/覆盖 AC1、AC2/覆盖 AC10、AC2/; s/（覆盖 AC1；/（覆�
 chk F001
 expect_ok "AC10 / AC12 不算覆盖 AC1" says "error AC1 没有对应的任务"
 
+# AC 写可观察的行为：版本号、源码文件名、“编写测试”给出 warn（不阻断）
+good; chk F001
+expect_fail "规范的 AC 不给出 warn" says "warn"
+good; sed -i 's/选中日期后点导出，得到 xlsx/基于 Axios 1.6.8 在 src\/utils\/request.ts 中封装请求/' "$FF"
+chk F001
+expect_ok "AC 写了版本号时提醒" says "warn 以下验收标准写了版本号.*AC1"
+expect_ok "AC 写了源码文件名时提醒" says "warn 以下验收标准写了源码或配置文件名.*AC1"
+expect_ok "AC 里的实现细节只提醒、不阻断" chk F001
+good; sed -i 's/无数据时提示“暂无数据”/编写先红后绿的自动化测试并全部通过/' "$FF"
+chk F001
+expect_ok "AC 以“编写测试”为内容时提醒" says "warn 以下验收标准以“编写测试 / 测试通过”为内容.*AC2"
+good; sed -i 's/选中日期后点导出，得到 xlsx/HTTP 1.1 下点导出得到 report.xlsx/' "$FF"
+chk F001
+expect_fail "两段的协议版本号与 xlsx 文件名不算实现细节" says "warn"
+
 good; sed -i '/^- \[ \] AC2/a - [ ] AC3' "$FF"
 chk F001
 expect_ok "只写编号的占位条目给出提醒" says "warn 仍有模板占位内容"
