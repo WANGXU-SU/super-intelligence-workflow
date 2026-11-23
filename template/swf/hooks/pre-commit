@@ -117,7 +117,7 @@ lost_line() {
     END { j = 1; for (i = 1; i <= n; i++) { while (j <= m && index(new[j], old[i]) != 1) j++; if (j > m) { print old[i]; exit } j++ } }' "$1" "$2"
 }
 
-# 批准记录（swf/approve.sh 根据开发者在批准窗口里的作答写入，AGENTS.md §1）：取暂存区中最后一条匹配记录的第 4 列（指纹或提交）
+# 批准记录（swf/approve.sh 在开发者确认后写入，AGENTS.md §1）：取暂存区中最后一条匹配记录的第 4 列（指纹或提交）
 # appr_last <记录文件> <类型正则> [对象]
 appr_last() {
   git show ":$1" 2>/dev/null | LC_ALL=C tr -d '\r' | awk -F' [|] ' -v k="$2" -v t="${3:-}" '
@@ -194,7 +194,7 @@ $BAD_PROG"
           OLD_OK=$(git show "HEAD:$ffile" | LC_ALL=C tr -d '\r' | mark_count '（已确认）')
         fi
         if [ "$NEW_OK" -gt "$OLD_OK" ] && [ "$CUR" != "$APPROVED" ]; then
-          fail "$ffile 把变更标为“（已确认）”，但开发者还没有批准当前版本（AGENTS.md §1）→ 开发者同意后运行 sh swf/approve.sh $FID_OF --change，开发者在弹出的窗口里批准后再改标记；AI 不得代答"
+          fail "$ffile 把变更标为“（已确认）”，但开发者还没有批准当前版本（AGENTS.md §1）→ 运行 sh swf/approve.sh $FID_OF --change 把待确认的变更给开发者看，开发者确认后记录批准，再改标记；AI 不得替开发者确认"
         elif [ "$CUR" != "$APPROVED" ] && [ "$NEW_PEND" -eq 0 ]; then
           fail "$ffile 的“要做什么 / 验收标准 / 方案”与开发者批准的版本不一致，变更记录里却没有“（待确认）”的项（AGENTS.md §1）→ 在变更记录中登记这次改动并标“（待确认）”，再请开发者运行 sh swf/approve.sh $FID_OF --change"
         fi
@@ -250,7 +250,7 @@ for doc in docs/open-questions.md docs/project.md docs/backlog.md; do
   fi
   [ "$OLD_ST" != "已确认" ] || continue
   if [ "$(appr_last docs/approvals/docs.md doc "$doc")" != "$(staged_hash doc "$doc")" ]; then
-    fail "$doc 改为“已确认”需要开发者先批准当前内容（AGENTS.md §1）→ 开发者确认后运行 sh swf/approve.sh $doc，开发者在弹出的窗口里批准后再改状态；内容在批准后又改过的，要重新批准；AI 不得代答"
+    fail "$doc 改为“已确认”需要开发者先批准当前内容（AGENTS.md §1）→ 运行 sh swf/approve.sh $doc 把待确认内容给开发者看，开发者确认后记录批准，再改状态；内容在批准后又改过的，要重新批准；AI 不得替开发者确认"
   fi
 done
 
@@ -299,13 +299,13 @@ if printf '%s\n' "$STAGED_FILES" | grep -qx 'docs/backlog.md' && [ "$(git show :
         if [ -z "$bf" ]; then
           fail "docs/backlog.md 把 $bid 改为“开发中”，但找不到已暂存或已提交的 docs/features/$bid-*.md"
         elif [ "$(appr_last "docs/approvals/$bid.md" feature)" != "$(staged_hash feature "$bf")" ]; then
-          fail "docs/backlog.md 把 $bid 改为“开发中”，但开发者还没有批准当前的功能文件（AGENTS.md §1）→ 开发者确认后运行 sh swf/approve.sh $bid，开发者在弹出的窗口里批准后再改状态；批准后功能文件又改过的，要重新批准；AI 不得代答"
+          fail "docs/backlog.md 把 $bid 改为“开发中”，但开发者还没有批准当前的功能文件（AGENTS.md §1）→ 运行 sh swf/approve.sh $bid 把待确认内容给开发者看，开发者确认后记录批准，再改状态；批准后功能文件又改过的，要重新批准；AI 不得替开发者确认"
         fi
         ;;
       已完成)
         mc=$(appr_last "docs/approvals/$bid.md" merge)
         if [ -z "$mc" ]; then
-          fail "docs/backlog.md 把 $bid 改为“已完成”，但开发者还没有批准合并（AGENTS.md §1）→ 开发者说试用通过后，在 feat/$bid 上运行 sh swf/approve.sh $bid --merge，开发者在弹出的窗口里批准后，再合并、标为已完成"
+          fail "docs/backlog.md 把 $bid 改为“已完成”，但开发者还没有批准合并（AGENTS.md §1）→ 开发者说试用通过后，在 feat/$bid 上运行 sh swf/approve.sh $bid --merge 给开发者看待确认内容，开发者确认后记录批准，再合并、标为已完成"
         elif ! merged_ok "$mc"; then
           fail "docs/backlog.md 把 $bid 改为“已完成”，但开发者批准合并的提交 $(printf '%.7s' "$mc") 还没有合进来，或者批准之后功能分支又有了新的提交 → 先 merge --no-ff 合并；批准后又改过代码的，请开发者重新试用并批准"
         fi

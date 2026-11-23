@@ -13,9 +13,9 @@ appr() {
 }
 st() { sh swf/status.sh | grep -qx "$1"; }
 
-# 1. approve.sh 必须在交互式终端里运行（测试环境没有终端时才能验证这一点）
+# 1. 窗口批准不弹窗口时，approve.sh 必须在交互式终端里运行（测试环境没有终端时才能验证这一点）
 if ! (: < /dev/tty) 2>/dev/null; then
-  sh swf/approve.sh F001 > "$R/.ap" 2>&1 < /dev/null; RC=$?
+  sh swf/approve.sh F001 --window > "$R/.ap" 2>&1 < /dev/null; RC=$?
   expect_ok "没有交互式终端时 approve.sh 拒绝运行（退出码 3）" test "$RC" -eq 3
   expect_ok "拒绝时说明必须由开发者运行" grep -q '必须由开发者在自己的终端里运行' "$R/.ap"
 else
@@ -130,10 +130,10 @@ sed -i 's/| F002 | 乙 | 开发中 |/| F002 | 乙 | 已完成 |/' docs/backlog.m
 expect_fail "批准合并之后又改了代码，标为已完成被拒" git commit -q -m "docs: F002 已完成"
 git reset -q --hard
 
-# 8. 批准窗口：AI 运行 approve.sh 时先做前置检查，再弹出独立窗口由开发者作答，结果交回给 AI
+# 8. 窗口批准（approval: window）：AI 运行 approve.sh 时先做前置检查，再弹出独立窗口由开发者作答，结果交回给 AI
 if ! (: < /dev/tty) 2>/dev/null; then
   printf '#!/bin/sh\ntouch "%s/.launched"\n' "$R" > "$R/.fake-term"
-  W() { SWF_APPROVE_WINDOW= SWF_APPROVE_OPEN_WAIT=3 SWF_APPROVE_WAIT=30 "$@"; }
+  W() { SWF_APPROVE_WINDOW= SWF_APPROVAL_MODE=window SWF_APPROVE_OPEN_WAIT=3 SWF_APPROVE_WAIT=30 "$@"; }
   W env SWF_APPROVE_TERMINAL="sh $R/.fake-term" sh swf/approve.sh F001 --bogus > "$R/.ap" 2>&1; RC=$?
   expect_ok "未知参数直接拒绝（退出码 2）" test "$RC" -eq 2
   echo dirty >> "$FF"
@@ -154,6 +154,31 @@ if ! (: < /dev/tty) 2>/dev/null; then
 else
   printf '  跳过：当前有交互式终端，不测批准窗口\n'
 fi
+
+# 10. 对话确认（默认）：先预览待确认内容与版本码，开发者确认后用 --chat 记录；版本码对不上就拒绝
+F3=docs/features/F003-c.md
+printf '# F003 丙\n\n## 要做什么\n需求来源：第 5 章。导出报表。\n\n## 验收标准\n- [ ] AC1 点击导出后下载 xlsx 文件\n- [ ] AC2 没有数据时提示“暂无数据”\n\n## 方案\n- **导出接口**（ReportController）：生成 xlsx\n\n## 任务\n- [ ] T1 导出接口：先写测试再实现（覆盖 AC1、AC2；验证：单测）\n\n## 进度\n\n## 变更记录\n' > "$F3"
+git add "$F3" && git commit -q --no-verify -m "docs: F003 待确认" || abort "提交失败"
+HEAD0=$(git rev-parse HEAD)
+sh swf/approve.sh F003 > "$R/.ap" 2>&1; RC=$?
+expect_ok "对话确认：预览成功（退出码 0）" test "$RC" -eq 0
+expect_ok "预览列出全部 AC 原文" sh -c "grep -q 'AC1 点击导出后下载 xlsx 文件' '$R/.ap' && grep -q 'AC2 没有数据时提示' '$R/.ap'"
+expect_ok "预览中的任务只显示到第一个冒号" grep -qx '  T1 导出接口' "$R/.ap"
+expect_ok "预览给出版本码与记录命令" sh -c "grep -q '^版本码：' '$R/.ap' && grep -q -- '--chat' '$R/.ap'"
+expect_ok "预览不写批准记录、不提交" sh -c "test \"\$(git rev-parse HEAD)\" = '$HEAD0' && test ! -f docs/approvals/F003.md"
+CODE=$(sed -n 's/^版本码：//p' "$R/.ap")
+sh swf/approve.sh F003 --chat 00000000 "确认" > "$R/.ap" 2>&1; RC=$?
+expect_ok "版本码不符时拒绝记录" sh -c "test $RC -eq 1 && grep -q '版本码不符' '$R/.ap' && test ! -f docs/approvals/F003.md"
+sh swf/approve.sh F003 --chat "$CODE" > "$R/.ap" 2>&1; RC=$?
+expect_ok "--chat 缺少原话时拒绝（退出码 2）" test "$RC" -eq 2
+cp .swf.local.md "$R/.local.bak" && printf 'approval: window\n' > .swf.local.md
+sh swf/approve.sh F003 --chat "$CODE" "确认" > "$R/.ap" 2>&1; RC=$?
+cp "$R/.local.bak" .swf.local.md
+expect_ok "设为窗口批准时不接受 --chat" sh -c "test $RC -eq 2 && test ! -f docs/approvals/F003.md"
+sh swf/approve.sh F003 --chat "$CODE" "确认 F003 | 没问题" > "$R/.ap" 2>&1; RC=$?
+expect_ok "版本码一致时记录批准并单独提交" sh -c "test $RC -eq 0 && git log -1 --format=%s | grep -q '^approve: F003'"
+expect_ok "批准记录写明对话确认与原话（| 换成全角）" grep -q '| feature | F003 | .* | 对话确认：确认 F003 ｜ 没问题$' docs/approvals/F003.md
+expect_ok "对话确认的记录与当前内容的指纹一致" sh -c "grep -q \"| \$(git show HEAD:$F3 | sh swf/approval-hash.sh feature) |\" docs/approvals/F003.md"
 
 # 9. 只提交批准记录时不跑项目快速检查（快速检查失败不应让开发者的批准落空）
 printf '#!/bin/sh\necho "quick check failed" >&2\nexit 1\n' > scripts/project-checks.sh
