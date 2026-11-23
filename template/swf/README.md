@@ -2,7 +2,7 @@
 
 SWF 是一套给“单人或小团队 + AI”用的阶段化开发流程：先把需求、技术方案、功能清单定下来，再一个功能一个功能地完成“起草 → 开发 → 审查 → 验证 → 验收”。流程的状态全部记在 Git 仓库的文档里，换会话、换人、换 AI 工具都能接着做；关键规则由 Git 钩子强制检查。
 
-本目录 `swf/` 与项目根目录的 [AGENTS.md](../AGENTS.md)、[CLAUDE.md](../CLAUDE.md)、`GEMINI.md` 是通用文件，升级时整体覆盖。项目自己的文件（`docs/`、`scripts/project-checks.sh`、`.swf.local.md`）由 `sh swf/init.sh` 生成在它们之外，升级不会动。
+本目录 `swf/` 与项目根目录的 [AGENTS.md](../AGENTS.md)、[CLAUDE.md](../CLAUDE.md)、`GEMINI.md` 是通用文件，升级时整体覆盖。项目自己的文件（`docs/`、`scripts/project-checks.sh`、`.swf.local.md`、`.claude/settings.json`）由 `sh swf/init.sh` 生成在它们之外，升级不会动。
 
 ## 文件一览
 
@@ -140,11 +140,11 @@ sequenceDiagram
         Note over Human,Git: ④ 实际验证与验收合并
         Dev->>Dev: P12 实际验证（全量 + 冒烟 + 手工）
         alt 有 AC 不通过
-            Dev->>Git: 新增修复任务，回到 ② → 复审 → 重新验证
+            Dev->>Git: 新增修复任务，回到 ② → 按需复审 → 重新验证
         else 全部通过（含开发者接受的遗留）
             Dev->>Git: P13 验收报告，停下等开发者试用
             alt 试用发现问题
-                Dev->>Git: 进度追加“试用反馈”，加任务，回到 ② → 复审 → 重新验证
+                Dev->>Git: 进度追加“试用反馈”，加任务，回到 ② → 按需复审 → 重新验证
             else 试用通过
                 Human->>Dev: 试用通过（在批准窗口里批准合并）
                 Dev->>Git: merge --no-ff 回 main，标“已完成”，删除分支
@@ -160,7 +160,7 @@ sequenceDiagram
 ```mermaid
 flowchart LR
     L1["<b>① 提交前检查</b><br/>pre-commit 钩子<br/>格式、分支、spike、项目红线"] --> L2["<b>② 任务快速验证</b><br/>每个任务都跑<br/>只测改动的部分"]
-    L2 --> L3["<b>③ 独立代码审查</b><br/>P10，另一个会话<br/>AC、红线、逻辑、单测"]
+    L2 --> L3["<b>③ 独立代码审查</b><br/>P10，只读子代理或另一个会话<br/>AC、红线、逻辑、单测"]
     L3 --> L4["<b>④ 实际验证</b><br/>P12，全量 + 累计冒烟<br/>已完成的 AC 一起跑"]
 
     classDef gate fill:#FFF7E6,stroke:#F59E0B,color:#5C3B00
@@ -252,8 +252,8 @@ flowchart TD
     Biz -->|只改一处逻辑| Self["补复现测试并验证 → 自查<br/>→ 免复审 → P12"]
     Biz -->|只改格式或文案| Skip["免复审（写明理由）→ P12"]
 
-    Where -->|实际验证（P12）| Fix3["不勾选 AC，加任务修复<br/>先复审，再重新验证"]
-    Where -->|试用中、还没合并（P13）| Fix4["进度追加“试用反馈”<br/>加任务 → 复审 → 重新验证"]
+    Where -->|实际验证（P12）| Fix3["不勾选 AC，加任务修复<br/>按需复审，再重新验证"]
+    Where -->|试用中、还没合并（P13）| Fix4["进度追加“试用反馈”<br/>加任务 → 按需复审 → 重新验证"]
 
     Where -->|已完成的功能| Cond{"同时满足<br/>4 项小修复条件？"}
     Cond -->|是| Hotfix["P16 小修复<br/>先写复现测试再修复"]
@@ -288,7 +288,7 @@ flowchart TB
 
     subgraph AI["AI：按工具能力选择做法"]
         direction LR
-        A1["按已确认的方案推进任务<br/>高风险变更停下确认"]
+        A1["批准后连续推进到验收报告<br/>遇到确认节点停下"]
         A2["有子代理时：隔离调研、测试、审查"]
         A3["没有子代理时：主会话安静运行<br/>审查另开会话"]
     end
