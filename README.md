@@ -155,6 +155,13 @@ sh tests/run.sh
 
 每次修改都要升版本号：同时修改 `VERSION`、`template/swf/VERSION` 和 `.claude-plugin/plugin.json`（`tests/check-version.sh` 会校验三者一致），并在 `CHANGELOG.md` 中新增一节。
 
+**规则要能退场**：
+
+- 因试用事故新增或收紧的规则，在 CHANGELOG 中写明触发它的模型与工具（不知道就写“未记录”）和退场条件，例如“换用 X 连续做完 N 个功能都没有再出现，就降为指引”。
+- 加规则之前，先查是不是缺了合法的出路或前置条件（`template/swf/guide/hooks.md` §8）。
+- 同一条规则只在一处写全，其他地方引用它的章节号：常驻规则写在 `AGENTS.md`，细则写在 `swf/guide/`，Skill 只写触发条件、子步骤和“必须停下”。
+- 每次发版前，过一遍已经到了退场条件的规则；项目验收复盘（P13）里反馈的“可以删的 SWF 规则”也在这时处理。
+
 ## 许可
 
 MIT
