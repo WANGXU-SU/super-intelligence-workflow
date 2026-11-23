@@ -202,6 +202,30 @@ $BAD_PROG"
       ;;
   esac
 
+  # 5.6 已提交的记录不能用 reset / amend / rebase 撤回（AGENTS.md §1）：5.2 只和 HEAD 比较，撤回提交后再提交就查不出来，
+  #     所以查功能分支的 reflog——曾在分支上、现在已不可达、且改过本功能文件的提交，要在功能文件中写明提交号（前 7 位）
+  case "$BRANCH" in
+    feat/*)
+      if [ "$HAS_HEAD" -eq 1 ] && [ "$IN_MERGE" -eq 0 ]; then
+        REACH="$GIT_DIR/swf-precommit-reach"
+        git rev-list HEAD > "$REACH" 2>/dev/null || : > "$REACH"
+        DROPPED=""
+        for c in $(git reflog show --format=%H "refs/heads/$BRANCH" 2>/dev/null | awk '!s[$0]++' | grep -vxFf "$REACH" || true); do
+          if [ -n "$(git diff-tree --root --no-commit-id --name-only -r "$c" -- "$ffile" 2>/dev/null)" ]; then
+            short=$(printf '%.7s' "$c")
+            printf '%s\n' "$NEW_CONTENT" | grep -qF "$short" || DROPPED="$DROPPED $short"
+          fi
+        done
+        rm -f "$REACH"
+        if [ -n "$DROPPED" ]; then
+          FIRST_DROP=${DROPPED# }; FIRST_DROP=${FIRST_DROP%% *}
+          fail "$ffile：功能分支上有改过本功能文件、后来被 git reset / commit --amend / rebase 撤回的提交：${DROPPED# }（AGENTS.md §1，已提交的记录不得撤回）
+  → 先如实告诉开发者；再在“问题”中逐个追加一行，写明提交号、撤回的内容与原因（如“- 撤回了提交 $FIRST_DROP 中的第 1 次实际验证记录，原因：后端中途退出”），被撤回的验证应补记为“中断”；登记后才能继续提交"
+        fi
+      fi
+      ;;
+  esac
+
   # 5.4 登记“实际验证”或“验收报告”的提交里不能夹带代码：验证之前改了代码，要先建任务、走复审
   if [ -n "$NON_DOCS" ] && git diff --cached -- "$ffile" | LC_ALL=C tr -d '\r' | grep -Eq '^\+- (实际验证|验收报告)：'; then
     fail "$ffile 登记了实际验证或验收报告，同一次提交里却还有 docs/ 以外的改动：

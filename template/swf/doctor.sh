@@ -100,6 +100,15 @@ if [ -f docs/project.md ]; then
   elif [ -n "$SCRIPTS" ]; then
     ok "docs/project.md §4 引用的脚本都存在"
   fi
+  # 4.2 §4 要有一键启动整个系统的命令（swf/guide/stages.md §3.3）：没有它，冒烟测试与手工验证只能临时起停服务，验证容易中途中断
+  S4=$(LC_ALL=C tr -d '\r' < docs/project.md | awk '/^## 4[.、． ]/ { f = 1; next } /^## / { f = 0 } f')
+  if [ -n "$S4" ]; then
+    if printf '%s\n' "$S4" | grep -Eq '^[-*] +(\*\*)?(一键)?启动'; then
+      ok "docs/project.md §4 有一键启动命令"
+    else
+      warn "docs/project.md §4 没有“启动”一行（一键启动整个系统的命令）→ 在脚手架功能（或补齐验证命令的功能）中补上并写进 §4，实际验证要按它启动系统"
+    fi
+  fi
 fi
 
 # 5. status.sh 能否正常给出进度

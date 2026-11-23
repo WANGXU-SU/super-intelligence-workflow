@@ -77,6 +77,23 @@ echo 'code' > app.txt && git add app.txt
 expect_fail "登记实际验证时夹带代码被拒" git commit -q -m "feat: F001 验证并改代码"
 git reset -q app.txt && rm -f app.txt
 expect_ok "只登记实际验证放行" git commit -q -m "docs: F001 第 1 次实际验证"
+
+# 已提交的记录不得用 reset / amend 撤回（AGENTS.md §1）：被撤回又改过功能文件的提交，要先在功能文件中登记
+DROP=$(git rev-parse HEAD | cut -c1-7)
+git reset -q --hard HEAD~1
+edit '/^- 任务：T2 完成/a - 实际验证：第 1 次，中断（后端中途退出）'
+expect_fail "撤回改过功能文件的提交后再提交被拒" git commit -q -m "docs: F001 第 1 次实际验证中断"
+edit "/^- 本地用 H2/a - 撤回了提交 $DROP（第 1 次实际验证记录），原因：后端中途退出"
+expect_ok "在“问题”中登记被撤回的提交号后放行" git commit -q -m "docs: F001 第 1 次实际验证中断"
+echo code > app.txt && git add app.txt && git commit -q -m "feat: F001 临时代码" || abort "提交失败"
+git reset -q --hard HEAD~1
+edit '/^- 实际验证：第 1 次，中断/a - 实际验证：第 2 次，全部通过'
+expect_ok "撤回没改过功能文件的提交不影响登记" git commit -q -m "docs: F001 第 2 次实际验证"
+edit 's/^- 实际验证：第 2 次，全部通过$/- 实际验证：第 2 次，全部通过（含 AC1）/'
+git commit -q --amend --no-edit >/dev/null 2>&1 || abort "amend 失败"
+edit '/^- 实际验证：第 2 次/a - 验收报告：已提交，等人确认'
+expect_fail "commit --amend 改写过的记录提交也被查出" git commit -q -m "docs: F001 验收报告"
+git reset -q --hard
 git checkout -q main
 
 # 一次只做一个功能：设计中 / 待确认 / 开发中 合计不超过 1 个（先以 F001 已在开发中为起点，状态流转的批准见 approval.test.sh）

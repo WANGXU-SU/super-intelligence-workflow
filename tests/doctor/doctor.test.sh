@@ -46,6 +46,10 @@ expect_fail "不检查 §4 以外章节引用的脚本" grep -q "not-in-section4
 printf 'echo\n' > scripts/smoke-test.ps1; printf 'echo\n' > scripts/start.sh
 doc
 expect_ok "§4 引用的脚本都存在时通过" says "ok    docs/project.md §4 引用的脚本都存在"
+expect_ok "§4 有启动一行时通过" says "ok    docs/project.md §4 有一键启动命令"
+printf '# 技术方案\n\n状态：已确认\n\n## 4. 启动与验证命令\n- 快速验证：`mvn -q test-compile`\n- **前端开发服务**：启动 Vite `npm run dev`\n\n## 5. 项目红线\n' > docs/project.md
+doc
+expect_ok "§4 没有一键启动命令时提醒" says "warn  docs/project.md §4 没有“启动”一行（一键启动整个系统的命令）→ 在脚手架功能（或补齐验证命令的功能）中补上并写进 §4，实际验证要按它启动系统"
 rm -f scripts/smoke-test.ps1 scripts/start.sh
 if [ -f "$R/.project.bak" ]; then mv "$R/.project.bak" docs/project.md; else rm -f docs/project.md; fi
 
