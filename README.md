@@ -102,7 +102,7 @@ macOS / Linux 用 `sh install/install.sh <项目目录>`。可选参数：
 |---|---|
 | `sh swf/status.sh` | 查看阶段、下一步和一行进度（只读） |
 | `sh swf/doctor.sh` | 一键体检：接入文件、转发文件、`main` 分支、提交钩子、换行符、配套文件、各工具的 Skill 与版本、会话启动钩子，逐项给出修复办法；有必须处理的问题时退出码为 1 |
-| `sh swf/approve.sh …` | **只由开发者在自己的终端运行**：确认核心文档、逐条批准功能文件的 AC、批准待人确认的变更、试用通过后批准合并；提交钩子只认它写下的批准记录（`swf/guide/confirm.md` §9.5） |
+| `sh swf/approve.sh …` | **AI 运行，开发者在弹出的窗口里作答**（AI 无法代答）：确认核心文档、逐条批准功能文件的 AC、批准待人确认的变更、试用通过后批准合并；提交钩子只认它写下的批准记录（`swf/guide/confirm.md` §9.5） |
 | `sh swf/version.sh` | 快速查看版本：项目版本、各工具 Skill 附带的发布包版本、是否需要升级；项目落后时列出升级后的变化 |
 | `sh swf/check-feature.sh Fxxx` | 功能文件写完后的动工前一致性检查（只读） |
 | `sh swf/export-questions.sh` | 把“待答复”的事项导出成可直接发给需求方的清单 |

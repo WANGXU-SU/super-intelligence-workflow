@@ -1,5 +1,16 @@
 # 更新记录
 
+## 0.5.2
+
+依据试用项目的一次批准：开发者说“你直接运行”，AI 先复述规则拒绝，再解释脚本原理，最后让开发者另开 PowerShell 输入 `powershell -NoProfile -File swf/sh.ps1 swf/approve.sh F004`，批准完还要回对话说“已批准”，AI 才去改状态、建分支。
+
+- **AI 运行，开发者在弹出的窗口里作答**：`approve.sh` 由 AI 直接运行。脚本先在 AI 一侧做前置检查（参数、分支、文件已提交、状态等），不满足就直接报错、不弹窗口；满足后弹出一个独立的终端窗口（Windows 用 Git 自带的 mintty，macOS 用“终端”，Linux 用 gnome-terminal / konsole / xfce4-terminal / xterm 等，也可用 `SWF_APPROVE_TERMINAL` 指定），开发者在窗口里逐条作答。AI 的命令行连不到这个窗口，无法代答，约束强度与原来相同。
+- **批准完 AI 接着做**：窗口关闭后，脚本在 AI 一侧输出“开发者已在窗口中批准：……”和下一步（改为已确认、改为开发中并建分支、改为人确认、合并），退出码 0；没批准时输出原因，退出码 1；开发者直接关掉窗口时说明没有完成。开发者不必再回对话说“已批准”。
+- **回复只说一句**：`AGENTS.md` §1 写明 AI 回复里只说“已弹出批准窗口，请在窗口里逐条确认”，不复述规则、不解释脚本原理。
+- **弹不出窗口时的退路**：SSH、无图形界面时，脚本以退出码 3 结束并给出 `… --here` 命令，由开发者在自己的终端直接作答；开发者自己运行时也可以加 `--here` 不弹窗口。脚本最多等 590 秒（`SWF_APPROVE_WAIT`），超时以退出码 4 结束，窗口仍然有效。
+- **批准提交不再被无关检查卡住**：只提交 `docs/approvals/` 的提交，`pre-commit` 不再运行 `scripts/project-checks.sh`；批准记录提交失败时，脚本撤回这次写入，不再留下半截记录。
+- 同步修改 `AGENTS.md` §1 / §3 / §4、`guide/confirm.md` §9.3 / §9.5、`guide/feature.md`、`guide/routing.md`、`guide/stages.md`、`guide/hooks.md`、`prompts.md` P4 确认 / P6 / P13 合并、`status.sh` 与 `pre-commit` 的提示、`swf-2-plan`、`swf-3-feature`、`swf-5-deliver`、`swf-6-change`、`README.md`、`swf/README.md`；补充测试（`tests/hooks/approval.test.sh`：前置检查不通过不弹窗、窗口打不开时的退路、窗口结论交回、不留临时文件、批准提交跳过快速检查；测试中默认 `SWF_APPROVE_WINDOW=off`）。
+
 ## 0.5.1
 
 依据试用项目 F003 实际验证中的一次死循环：9 分钟里提交了 5 次“完成第 1 次实际验证”，又用 `git reset` 撤回了 4 次（其中一次连已提交的验收报告也撤了），最后留下的“第 1 次”记录看不出中断过。起因是 `docs/project.md` §4 的冒烟脚本从没建出来，§4 也没有一键启动命令；经开发者同意改用浏览器子代理手工验证后，服务几次中途退出，子代理回报的结论和实际观察对不上，AI 每次都撤回提交、重启服务、重派子代理。
