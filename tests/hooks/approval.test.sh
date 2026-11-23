@@ -101,9 +101,26 @@ feature ' ' '前端生成，改用模板' '' '' '- 2026-01-02 方案变更：改
 git add "$FF"
 expect_ok "批准变更后改为已确认放行" git commit -q -m "docs: F001 已确认"
 
+# 6.1 只涉及任务的变更（不计入指纹，指纹与旧批准相同）：同样要先批准，靠批准与功能文件提交的先后判断
+T2='- [ ] T2 补导出日志（覆盖 AC1；验证：单测）'
+CHG1='- 2026-01-02 方案变更：改用模板（已确认）'
+feature ' ' '前端生成，改用模板' "$T2" '' "$(printf '%s\n%s' "$CHG1" '- 2026-01-03 方案变更：增加 T2（待确认）')"
+git add "$FF" && git commit -q -m "docs: F001 登记增加 T2" || abort "提交失败"
+expect_fail "只改任务的变更没批准时 status 不显示已批准" st "approval: 已批准"
+feature ' ' '前端生成，改用模板' "$T2" '' "$(printf '%s\n%s' "$CHG1" '- 2026-01-03 方案变更：增加 T2（已确认）')"
+git add "$FF"
+expect_fail "只改任务的变更没批准就改为已确认被拒" git commit -q -m "docs: F001 已确认 T2"
+git reset -q --hard
+appr docs/approvals/F001.md change F001 "$(H feature "$FF")" || abort "批准记录提交失败"
+expect_ok "批准只改任务的变更后 status 显示已批准" st "approval: 已批准"
+feature ' ' '前端生成，改用模板' "$T2" '' "$(printf '%s\n%s' "$CHG1" '- 2026-01-03 方案变更：增加 T2（已确认）')"
+git add "$FF"
+expect_ok "批准只改任务的变更后改为已确认放行" git commit -q -m "docs: F001 已确认 T2"
+CHG="$(printf '%s\n%s' "$CHG1" '- 2026-01-03 方案变更：增加 T2（已确认）')"
+
 # 7. 已完成：要有合并批准，且合并进来的正是批准的提交
-feature ' ' '前端生成，改用模板' '' '- 验收报告：已提交，等待开发者确认' '- 2026-01-02 方案变更：改用模板（已确认）'
-sed -i 's/^- \[ \] T1/- [x] T1/' "$FF"
+feature ' ' '前端生成，改用模板' "$T2" '- 验收报告：已提交，等待开发者确认' "$CHG"
+sed -i 's/^- \[ \] T\([0-9]\)/- [x] T\1/' "$FF"
 git add "$FF" && git commit -q -m "docs: F001 验收报告" || abort "提交失败"
 expect_ok "验收报告后 status 提示 approve --merge" sh -c "sh swf/status.sh | grep -q 'approve.sh F001 --merge'"
 appr docs/approvals/F001.md merge F001 "$(git rev-parse HEAD)" || abort "批准记录提交失败"
@@ -130,22 +147,41 @@ sed -i 's/| F002 | 乙 | 开发中 |/| F002 | 乙 | 已完成 |/' docs/backlog.m
 expect_fail "批准合并之后又改了代码，标为已完成被拒" git commit -q -m "docs: F002 已完成"
 git reset -q --hard
 
+# 7.1 阻塞恢复：阻塞前从没批准过的功能，不能借阻塞直接改为开发中；批准过的照常恢复
+F4=docs/features/F004-d.md
+sed -i 's/| F002 | 乙 | 开发中 |/| F002 | 乙 | 阻塞 |/' docs/backlog.md
+printf '| F004 | 丁 | 阻塞 | |\n' >> docs/backlog.md
+printf '# F004 丁\n\n## 要做什么\n导入\n\n## 验收标准\n- [ ] AC1 导入 xlsx\n\n## 方案\n后端解析\n\n## 任务\n- [ ] T1 实现（覆盖 AC1；验证：单测）\n\n## 进度\n\n## 变更记录\n' > "$F4"
+git add -A && git commit --no-verify -q -m "docs: F002、F004 阻塞" || abort "提交失败"
+sed -i 's/| F004 | 丁 | 阻塞 |/| F004 | 丁 | 开发中 |/' docs/backlog.md && git add docs/backlog.md
+expect_fail "阻塞前没批准过的功能直接改为开发中被拒" git commit -q -m "docs: F004 恢复"
+git reset -q --hard
+appr docs/approvals/F004.md feature F004 "$(H feature "$F4")" || abort "批准记录提交失败"
+sed -i 's/| F004 | 丁 | 阻塞 |/| F004 | 丁 | 开发中 |/' docs/backlog.md && git add docs/backlog.md
+expect_ok "批准过的功能从阻塞恢复为开发中放行" git commit -q -m "docs: F004 恢复"
+
+# 对话确认与窗口批准用的功能 F003：在 main 上、backlog 为“待确认”（与 F004 同时进行中，只为测试，跳过钩子）
+F3=docs/features/F003-c.md
+printf '# F003 丙\n\n## 要做什么\n需求来源：第 5 章。导出报表。\n\n## 验收标准\n- [ ] AC1 点击导出后下载 xlsx 文件\n- [ ] AC2 没有数据时提示“暂无数据”\n\n## 方案\n- **导出接口**（ReportController）：生成 xlsx\n\n## 任务\n- [ ] T1 导出接口：先写测试再实现（覆盖 AC1、AC2；验证：单测）\n\n## 进度\n\n## 变更记录\n' > "$F3"
+printf '| F003 | 丙 | 待确认 | |\n' >> docs/backlog.md
+git add -A && git commit -q --no-verify -m "docs: F003 待确认" || abort "提交失败"
+
 # 8. 窗口批准（approval: window）：AI 运行 approve.sh 时先做前置检查，再弹出独立窗口由开发者作答，结果交回给 AI
 if ! (: < /dev/tty) 2>/dev/null; then
   printf '#!/bin/sh\ntouch "%s/.launched"\n' "$R" > "$R/.fake-term"
   W() { SWF_APPROVE_WINDOW= SWF_APPROVAL_MODE=window SWF_APPROVE_OPEN_WAIT=3 SWF_APPROVE_WAIT=30 "$@"; }
-  W env SWF_APPROVE_TERMINAL="sh $R/.fake-term" sh swf/approve.sh F001 --bogus > "$R/.ap" 2>&1; RC=$?
+  W env SWF_APPROVE_TERMINAL="sh $R/.fake-term" sh swf/approve.sh F003 --bogus > "$R/.ap" 2>&1; RC=$?
   expect_ok "未知参数直接拒绝（退出码 2）" test "$RC" -eq 2
-  echo dirty >> "$FF"
-  W env SWF_APPROVE_TERMINAL="sh $R/.fake-term" sh swf/approve.sh F001 > "$R/.ap" 2>&1; RC=$?
+  echo dirty >> "$F3"
+  W env SWF_APPROVE_TERMINAL="sh $R/.fake-term" sh swf/approve.sh F003 > "$R/.ap" 2>&1; RC=$?
   expect_ok "功能文件有未提交的改动时直接拒绝" sh -c "test $RC -eq 1 && grep -q '有未提交的改动' '$R/.ap'"
   expect_fail "前置检查不通过时不弹窗口" test -f "$R/.launched"
-  git checkout -q -- "$FF"
-  W env SWF_APPROVE_TERMINAL="sh $R/.fake-term" sh swf/approve.sh F001 > "$R/.ap" 2>&1; RC=$?
+  git checkout -q -- "$F3"
+  W env SWF_APPROVE_TERMINAL="sh $R/.fake-term" sh swf/approve.sh F003 > "$R/.ap" 2>&1; RC=$?
   expect_ok "前置检查通过后才打开窗口" test -f "$R/.launched"
-  expect_ok "窗口没能打开、也没有终端时，给出开发者自己运行的命令（退出码 3）" sh -c "test $RC -eq 3 && grep -q 'approve.sh F001 --here' '$R/.ap'"
+  expect_ok "窗口没能打开、也没有终端时，给出开发者自己运行的命令（退出码 3）" sh -c "test $RC -eq 3 && grep -q 'approve.sh F003 --here' '$R/.ap'"
   # 用 env 代替图形终端：窗口脚本在后台运行、没有终端，窗口里的结论应原样交回
-  W env SWF_APPROVE_TERMINAL=env sh swf/approve.sh F001 > "$R/.ap" 2>&1; RC=$?
+  W env SWF_APPROVE_TERMINAL=env sh swf/approve.sh F003 > "$R/.ap" 2>&1; RC=$?
   expect_ok "窗口里没有完成批准时退出码为 1" test "$RC" -eq 1
   expect_ok "窗口里的结论交回给运行命令的一方" grep -q '批准窗口里检测不到交互式终端' "$R/.ap"
   sleep 1
@@ -155,10 +191,17 @@ else
   printf '  跳过：当前有交互式终端，不测批准窗口\n'
 fi
 
+# 9.1 前置检查：功能文件只在 main 上、backlog 为“待确认”时确认；变更只在功能分支上确认
+sh swf/approve.sh F004 > "$R/.ap" 2>&1; RC=$?
+expect_ok "backlog 不是“待确认”时拒绝确认功能文件" sh -c "test $RC -eq 1 && grep -q '不是“待确认”' '$R/.ap'"
+sh swf/approve.sh F003 --change > "$R/.ap" 2>&1; RC=$?
+expect_ok "在 main 上确认变更被拒" sh -c "test $RC -eq 1 && grep -q '功能分支 feat/F003' '$R/.ap'"
+git checkout -q -b feat/F003
+sh swf/approve.sh F003 > "$R/.ap" 2>&1; RC=$?
+expect_ok "在功能分支上确认功能文件被拒（应改用 --change）" sh -c "test $RC -eq 1 && grep -q -- '--change' '$R/.ap'"
+git checkout -q main && git branch -q -D feat/F003
+
 # 10. 对话确认（默认）：先预览待确认内容与版本码，开发者确认后用 --chat 记录；版本码对不上就拒绝
-F3=docs/features/F003-c.md
-printf '# F003 丙\n\n## 要做什么\n需求来源：第 5 章。导出报表。\n\n## 验收标准\n- [ ] AC1 点击导出后下载 xlsx 文件\n- [ ] AC2 没有数据时提示“暂无数据”\n\n## 方案\n- **导出接口**（ReportController）：生成 xlsx\n\n## 任务\n- [ ] T1 导出接口：先写测试再实现（覆盖 AC1、AC2；验证：单测）\n\n## 进度\n\n## 变更记录\n' > "$F3"
-git add "$F3" && git commit -q --no-verify -m "docs: F003 待确认" || abort "提交失败"
 HEAD0=$(git rev-parse HEAD)
 sh swf/approve.sh F003 > "$R/.ap" 2>&1; RC=$?
 expect_ok "对话确认：预览成功（退出码 0）" test "$RC" -eq 0

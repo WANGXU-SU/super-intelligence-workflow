@@ -98,6 +98,18 @@ git checkout -q main && echo m > fix.txt && git add fix.txt && git commit -q -m 
 git checkout -q feat/F003 && git merge -q --no-edit main >/dev/null 2>&1 || abort "合并 main 失败"
 expect_ok "合并 main 带进来的改动不要求复审" next swf-5-deliver P12
 
+# 实际验证：全部通过（含开发者接受的遗留）才出报告；还有未决项时仍停在 P12
+feat_file "$P2"'\n- 实际验证：第 1 次，AC1 无法验证（缺测试数据），等待开发者决定'
+git commit --no-verify -q -am "docs: F003 第 1 次实际验证有未决项" || abort "feat 提交失败"
+expect_ok "实际验证有未决项时下一步仍为 P12（不出报告）" next swf-5-deliver P12
+expect_ok "实际验证有未决项时提示先请开发者决定" sh -c "sh swf/status.sh | grep -q '^next_hint: .*还有未决项'"
+feat_file "$P2"'\n- 实际验证：第 1 次，AC1–AC2 全部通过，AC3 无法验证'
+git commit --no-verify -q -am "docs: F003 实际验证写法不规范" || abort "feat 提交失败"
+expect_ok "“全部通过”不是结论本身时不出报告" next swf-5-deliver P12
+feat_file "$P2"'\n- 实际验证：第 1 次，全部通过（AC1 开发者接受为遗留）'
+git commit --no-verify -q -am "docs: F003 第 1 次实际验证通过" || abort "feat 提交失败"
+expect_ok "全部通过（含接受的遗留）时下一步为 P13" next swf-5-deliver P13
+
 # 合并前试用发现问题：登记“试用反馈：”后，下一步为拟定修复任务
 feat_file "$P2"'\n- 实际验证：第 1 次，全部通过\n- 验收报告：已提交，等待开发者确认\n- 试用反馈：第 1 次，导出缺表头'
 git commit --no-verify -q -am "docs: F003 第 1 次试用反馈" || abort "feat 提交失败"
@@ -128,6 +140,10 @@ expect_ok "有撤回的记录时下一步先提醒登记" sh -c "sh swf/status.s
 printf '\n## 问题\n- 撤回了提交 %s（第 3 次实际验证中断记录），原因：测试\n' "$DROP" >> "$FF"
 git commit --no-verify -q -am "docs: F003 登记撤回的提交" || abort "feat 提交失败"
 expect_ok "登记撤回的提交号后不再提醒" has "dropped_records: 无"
+# 内容不变的 rebase（换到新的 main 上）不算撤回：分支上有同样改动的提交按 patch-id 跳过
+git checkout -q main && echo r > rebase.txt && git add rebase.txt && git commit -q -m "chore: main 上的新提交" || abort "main 提交失败"
+git checkout -q feat/F003 && git rebase -q main >/dev/null 2>&1 || abort "rebase 失败"
+expect_ok "内容不变的 rebase 不算撤回的记录" has "dropped_records: 无"
 git checkout -q main
 
 # Windows：PowerShell 包装能找到 Git 自带的 sh 并正常输出中文
@@ -151,4 +167,5 @@ expect_fail "有 main 分支时不提醒" sh -c "sh swf/status.sh | grep -q '仓
 git config --unset core.hooksPath
 expect_ok "未启用钩子时输出 disabled" has "hooks: disabled"
 expect_ok "未启用钩子时下一步优先为初始化" next swf-1-session P0
+expect_ok "未启用钩子时提示里保留原本的下一步" sh -c "sh swf/status.sh | grep -q '^next_hint: 先运行 sh swf/init.sh 启用钩子，再..*'"
 finish

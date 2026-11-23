@@ -109,6 +109,24 @@ head_cut() {
          print substr($0, 1, p - 1) }'
 }
 indent() { sed 's/^/  /'; }
+# 已提交的 docs/backlog.md 中某个功能的状态（按表头找“编号”“状态”两列，与 status.sh 一致）
+backlog_state() {
+  git show HEAD:docs/backlog.md 2>/dev/null | LC_ALL=C tr -d '\r' | awk -F'|' -v t="$1" '
+    function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
+    {
+      if (in_table) {
+        if ($0 !~ /^\|/) exit
+        if ($0 ~ /^\|[ \t:-]+\|/) next
+        if (trim($idcol) == t) { print trim($scol); exit }
+        next
+      }
+      if ($0 ~ /^\|/) {
+        idcol = 0; scol = 0
+        for (i = 2; i < NF; i++) { h = trim($i); if (h == "编号") idcol = i; if (h == "状态") scol = i }
+        if (idcol > 0 && scol > 0) in_table = 1
+      }
+    }'
+}
 
 # ---- 批准窗口 ----
 sq() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
@@ -297,6 +315,9 @@ case "$TARGET" in
     case "$MODE" in
       "")
         # ---- 确认功能文件：AC 全文，方案与任务只列要点（完整内容开发者已在对话中审阅过）----
+        [ "$BRANCH" = "main" ] || die "功能文件在 main 上确认（P6 之前），当前分支：${BRANCH:-分离的 HEAD}；功能分支上确认变更用 $CMD_TEXT --change"
+        BST=$(backlog_state "$FID")
+        [ "$BST" = "待确认" ] || die "docs/backlog.md 中 $FID 的状态是“${BST:-（没有这个功能）}”，不是“待确认”：先按 P5 写完功能文件、把 backlog 改为“待确认”并提交，再请开发者确认"
         ACS=$(printf '%s\n' "$CONTENT" | sec 验收标准 | grep -E '^- \[[ xX]\] AC[0-9]+' || true)
         [ -n "$ACS" ] || die "功能文件里没有 “- [ ] AC1 …” 格式的验收标准"
         N=$(printf '%s\n' "$ACS" | grep -c .)
@@ -315,6 +336,7 @@ case "$TARGET" in
         ;;
       --change)
         # ---- 确认变更记录中待确认的项 ----
+        [ "$BRANCH" = "feat/$FID" ] || die "变更在功能分支 feat/$FID 上确认，当前分支：${BRANCH:-分离的 HEAD}"
         PEND=$(printf '%s\n' "$CONTENT" | sec 变更记录 | grep '（待确认）' || true)
         [ -n "$PEND" ] || die "$F 的变更记录中没有“（待确认）”的项"
         N=$(printf '%s\n' "$PEND" | grep -c .)
