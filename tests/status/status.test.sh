@@ -103,6 +103,31 @@ feat_file "$P2"'\n- 实际验证：第 1 次，全部通过\n- 验收报告：�
 git commit --no-verify -q -am "docs: F003 第 1 次试用反馈" || abort "feat 提交失败"
 expect_ok "试用反馈后下一步为 swf-5-deliver P13" next swf-5-deliver P13
 expect_ok "试用反馈后提示拟定修复任务" sh -c "sh swf/status.sh | grep -q '^next_hint: .*试用反馈'"
+
+# 实际验证因环境原因中断：下一步仍为 P12，重新验证；连续中断 2 次时停下请开发者决定
+feat_file "$P2"'\n- 实际验证：第 2 次，中断（后端中途退出）'
+git commit --no-verify -q -am "docs: F003 第 2 次实际验证中断" || abort "feat 提交失败"
+expect_ok "实际验证中断后下一步仍为 P12" next swf-5-deliver P12
+expect_ok "实际验证中断后提示排除原因重新验证" sh -c "sh swf/status.sh | grep -q '^next_hint: .*上次实际验证中断：排除原因后重新验证'"
+# §4 引用的脚本不存在时，实际验证前先停下请开发者选择
+[ -f docs/project.md ] && cp docs/project.md "$R/.project.bak"
+printf '# 技术方案\n\n状态：已确认\n\n## 4. 启动与验证命令\n- 冒烟测试：`powershell -NoProfile -File scripts/smoke-test.ps1`\n\n## 5. 项目红线\n' > docs/project.md
+expect_ok "输出 §4 缺失的脚本" has "s4_missing_scripts: scripts/smoke-test.ps1"
+expect_ok "§4 脚本缺失时实际验证的下一步提示先停下" sh -c "sh swf/status.sh | grep -q '^next_hint: .*§4 引用的脚本不存在（scripts/smoke-test.ps1），先停下请开发者选择'"
+if [ -f "$R/.project.bak" ]; then mv "$R/.project.bak" docs/project.md; else rm -f docs/project.md; fi
+feat_file "$P2"'\n- 实际验证：第 2 次，中断（后端中途退出）\n- 实际验证：第 3 次，中断（后端中途退出）'
+git commit --no-verify -q -am "docs: F003 第 3 次实际验证中断" || abort "feat 提交失败"
+expect_ok "连续中断 2 次时提示停下" sh -c "sh swf/status.sh | grep -q '^next_hint: .*已连续中断 2 次：停下'"
+
+# 已提交又被撤回的记录：输出提交号，下一步先如实登记；登记后不再提醒
+expect_ok "没有撤回的记录时输出无" has "dropped_records: 无"
+DROP=$(git rev-parse HEAD | cut -c1-7)
+git reset -q --hard HEAD~1
+expect_ok "撤回改过功能文件的提交时输出提交号" has "dropped_records: $DROP"
+expect_ok "有撤回的记录时下一步先提醒登记" sh -c "sh swf/status.sh | grep -q '^next_hint: 功能分支上有改过功能文件、又被 git reset'"
+printf '\n## 问题\n- 撤回了提交 %s（第 3 次实际验证中断记录），原因：测试\n' "$DROP" >> "$FF"
+git commit --no-verify -q -am "docs: F003 登记撤回的提交" || abort "feat 提交失败"
+expect_ok "登记撤回的提交号后不再提醒" has "dropped_records: 无"
 git checkout -q main
 
 # Windows：PowerShell 包装能找到 Git 自带的 sh 并正常输出中文

@@ -69,6 +69,8 @@ next_step() {
     set -- "$1" "$2" "仓库没有 main 分支（SWF 的核心文档、功能分支与合并都以 main 为准），先请开发者决定是否改名（如 git branch -m $BRANCH main），再$3"
   elif [ -n "$UNCOMMITTED_DOCS" ]; then
     set -- "$1" "$2" "先请开发者确认并提交核心文档的未提交修改（$UNCOMMITTED_DOCS），再$3"
+  elif [ -n "$DROPPED_RECORDS" ]; then
+    set -- "$1" "$2" "功能分支上有改过功能文件、又被 git reset / amend / rebase 撤回的提交（$DROPPED_RECORDS）：先如实告诉开发者，在功能文件“问题”中逐个登记提交号、撤回的内容与原因（被撤回的验证补记为“中断”），再$3"
   fi
   printf 'next_skill: %s\nnext_prompt: %s\nnext_hint: %s\n' "$1" "$2" "$3"
   printf 'summary: %s｜下一步：%s\n' "${SUMMARY:-进度未知}" "$3"
@@ -93,6 +95,7 @@ doc_next() {
 }
 
 # 已跟踪的核心文档有未提交的修改（如合并后改了 backlog 状态却没提交）时，下一步先提醒提交
+DROPPED_RECORDS=""
 UNCOMMITTED_DOCS=$(git -c core.quotepath=false status --porcelain -- docs/open-questions.md docs/project.md docs/backlog.md 2>/dev/null | awk '$1 != "??" {print $NF}' | tr '\n' ' ' | sed 's/ *$//')
 
 printf 'branch: %s\n' "$BRANCH"
@@ -187,6 +190,21 @@ FEAT_COUNTS=$(printf '%s\n' "$B_CONTENT" | awk -F'|' '
 ')
 SUMMARY="阶段 E 功能开发｜功能 $FEAT_COUNTS 已完成"
 
+# docs/project.md §4 引用的脚本是否都存在（与 doctor.sh 4.1 相同的规则；看当前工作区）
+S4_MISSING=""
+if [ -f docs/project.md ]; then
+  for s in $(LC_ALL=C tr -d '\r' < docs/project.md \
+    | awk '/^## 4[.、． ]/ { f = 1; next } /^## / { f = 0 } f' \
+    | grep -o '`[^`]*`' | tr -d '`' | tr ' \t;|&' '\n\n\n\n\n' \
+    | grep -E '^(\./)?[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*\.(sh|ps1|cmd|bat|py)$' | sed 's#^\./##' | sort -u || true); do
+    [ -f "$s" ] || S4_MISSING="$S4_MISSING $s"
+  done
+  S4_MISSING=${S4_MISSING# }
+fi
+printf 's4_missing_scripts: %s\n' "${S4_MISSING:-无}"
+S4_P12_NOTE=""
+[ -z "$S4_MISSING" ] || S4_P12_NOTE="；docs/project.md §4 引用的脚本不存在（$S4_MISSING），先停下请开发者选择：新增任务补齐（推荐，走复审后再验证）/ 经同意后用替代方式验证 / 修改 §4"
+
 pick_feature() {
   target="$1"
   printf '%s\n' "$B_CONTENT" | awk -F'|' -v t="$target" '
@@ -261,7 +279,13 @@ for st in "设计中" "待确认" "开发中" "阻塞" "未开始"; do
           next_step swf-3-feature P6 "做完动工前检查后，带开发者审阅 $FID 功能文件；审阅完请开发者在自己的终端运行 $APPROVE_CMD $FID 逐条批准 AC（AI 不得代为运行），批准后再改为开发中并建分支"
         fi
         ;;
-      未开始) next_step swf-3-feature P5 "起草 $FID 功能文件（先核对前置依赖已完成）" ;;
+      未开始)
+        if [ -n "$S4_MISSING" ]; then
+          next_step swf-3-feature P5 "起草 $FID 功能文件（先核对前置依赖已完成）；注意 docs/project.md §4 引用的脚本不存在（$S4_MISSING）：下一个起草的应是补齐它们的功能（swf/guide/stages.md §3.4），$FID 不是这一项时先请开发者决定调整 backlog 顺序或修改 §4"
+        else
+          next_step swf-3-feature P5 "起草 $FID 功能文件（先核对前置依赖已完成）"
+        fi
+        ;;
       阻塞)
         printf 'blocked_note: %s\n' "$FNOTE"
         case "$FNOTE" in
@@ -328,6 +352,17 @@ for st in "设计中" "待确认" "开发中" "阻塞" "未开始"; do
           fi
         fi
         printf 'code_after_review: %s\n' "${CODE_AFTER_REVIEW:-无}"
+        # 已提交又被撤回的记录（AGENTS.md §1）：功能分支 reflog 中已不可达、改过功能文件、且功能文件里没写明提交号的提交
+        REACH_LIST=$(git rev-list "$FBRANCH" 2>/dev/null || true)
+        for c in $(git reflog show --format=%H "refs/heads/$FBRANCH" 2>/dev/null | awk '!s[$0]++' || true); do
+          case "$REACH_LIST" in *"$c"*) continue ;; esac
+          if [ -n "$(git diff-tree --root --no-commit-id --name-only -r "$c" -- "$FFILE" 2>/dev/null)" ]; then
+            short=$(printf '%.7s' "$c")
+            printf '%s\n' "$FCONTENT" | grep -qF "$short" || DROPPED_RECORDS="$DROPPED_RECORDS $short"
+          fi
+        done
+        DROPPED_RECORDS=${DROPPED_RECORDS# }
+        printf 'dropped_records: %s\n' "${DROPPED_RECORDS:-无}"
         # “开发中”细分路由（swf/guide/routing.md §10，顺序命中）
         if [ "$REWORK_N" -gt "$REWORK_DONE" ]; then
           # backlog 已重开返工，功能文件还停在上一轮（最后一行可能是“验收报告”），不能按旧进度提示合并
@@ -353,7 +388,16 @@ for st in "设计中" "待确认" "开发中" "阻塞" "未开始"; do
                 next_step swf-4-review P10 "对 $FID 做复审（只审新改动）"
               fi
               ;;
-            "- 代码审查："*没有问题*|"- 已处理审查："*) next_step swf-5-deliver P12 "对 $FID 做实际验证" ;;
+            "- 代码审查："*没有问题*|"- 已处理审查："*) next_step swf-5-deliver P12 "对 $FID 做实际验证$S4_P12_NOTE" ;;
+            "- 实际验证："*，中断*)
+              # 进度末尾连续几行“实际验证：…中断”
+              INTR=$(printf '%s\n' "$FCONTENT" | awk '/^## 进度/{f=1;next} /^## /{f=0} f && /^- /{ if ($0 ~ /^- 实际验证：/ && index($0, "，中断") > 0) c++; else c = 0 } END{print c+0}')
+              if [ "$INTR" -ge 2 ]; then
+                next_step swf-5-deliver P12 "$FID 的实际验证已连续中断 $INTR 次：停下把中断原因汇报给开发者，由他决定怎么处理，不要再自己重试"
+              else
+                next_step swf-5-deliver P12 "$FID 上次实际验证中断：排除原因后重新验证，作为下一次（第 N+1 次）记录$S4_P12_NOTE"
+              fi
+              ;;
             "- 代码审查："*) next_step swf-4-review P11 "逐条核实并处理 $FID 的审查结论" ;;
             "- 实际验证："*) next_step swf-5-deliver P13 "$FID 验证全部通过时出验收报告；还有未决项时先等开发者答复" ;;
             "- 验收报告："*)
