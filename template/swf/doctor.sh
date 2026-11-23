@@ -87,6 +87,21 @@ done
 [ -f scripts/project-checks.sh ] && ok "scripts/project-checks.sh 存在" || warn "缺少 scripts/project-checks.sh → 运行 sh swf/init.sh 生成骨架"
 [ -f .swf.local.md ] && ok ".swf.local.md 存在（本机个人配置）" || warn "缺少 .swf.local.md → 运行 sh swf/init.sh 生成（未生成时按 auto 处理）"
 
+# 4.1 docs/project.md §4 引用的脚本必须真的存在：否则实际验证只能悄悄换命令，“冒烟测试”名存实亡
+if [ -f docs/project.md ]; then
+  SCRIPTS=$(LC_ALL=C tr -d '\r' < docs/project.md \
+    | awk '/^## 4[.、． ]/ { f = 1; next } /^## / { f = 0 } f' \
+    | grep -o '`[^`]*`' | tr -d '`' | tr ' \t;|&' '\n\n\n\n\n' \
+    | grep -E '^(\./)?[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*\.(sh|ps1|cmd|bat|py)$' | sed 's#^\./##' | sort -u || true)
+  MISSING=""
+  for s in $SCRIPTS; do [ -f "$s" ] || MISSING="$MISSING $s"; done
+  if [ -n "$MISSING" ]; then
+    warn "docs/project.md §4 引用的脚本不存在：${MISSING# } →在脚手架功能（或补齐验证命令的功能）中建出来，或经开发者确认后修改 §4；实际验证不得悄悄换用别的命令"
+  elif [ -n "$SCRIPTS" ]; then
+    ok "docs/project.md §4 引用的脚本都存在"
+  fi
+fi
+
 # 5. status.sh 能否正常给出进度
 if [ -f swf/status.sh ]; then
   OUT=$(sh swf/status.sh 2>&1); RC=$?
