@@ -146,4 +146,4 @@
 - 批准的是**已提交**的版本：文件有未提交的改动时脚本会拒绝，先让 AI 提交。
 - 批准记录写进 `docs/approvals/Fxxx.md`（核心文档为 `docs/approvals/docs.md`），附内容指纹（`swf/approval-hash.sh`）并自动单独提交（`approve:` 开头）。功能文件的指纹只覆盖“要做什么”“验收标准”“方案”三节，勾选、任务、进度和记录类小节的变化不影响它；批准之后这三节被改动，`pre-commit` 要求登记“（待确认）”并重新批准。
 - AI 不替开发者确认、不在窗口里代答、不编辑 `docs/approvals/`，批准前不改状态。工具层面：`sh swf/init.sh` 在项目里没有 `.claude/settings.json` 时生成一份，用 `permissions.deny` 禁止 Claude Code 用编辑工具修改 `docs/approvals/`（`approve.sh` 由脚本写入，不受影响）；已有这个文件时不改，只提示开发者自己加。其他工具有类似的拒绝规则时，可以照此配置。
-- 批准记录的提交只含 `docs/approvals/`，`pre-commit` 不对它运行 `scripts/project-checks.sh`；提交仍失败时，脚本撤回这次写入，避免残留未完成的记录。
+- 批准记录的提交只含 `docs/approvals/`，`pre-commit` 不对它运行 `scripts/project-checks.sh`（只改 `docs/` 的提交都不运行）；提交仍失败时，脚本撤回这次写入，避免残留未完成的记录。

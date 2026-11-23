@@ -340,12 +340,9 @@ if printf '%s\n' "$STAGED_FILES" | grep -qx 'docs/backlog.md' && [ "$(git show :
 fi
 
 # 6. 调用项目专属检查（位于 swf/ 外部，避免升级 swf/ 时覆盖项目脚本）
-#    只提交批准记录（approve.sh 写出的提交）时不跑：它不改代码，快速检查失败不应阻断开发者的批准提交
-ONLY_APPROVALS=0
-if [ -n "$STAGED_ALL" ] && ! printf '%s\n' "$STAGED_ALL" | grep -qv '^docs/approvals/'; then
-  ONLY_APPROVALS=1
-fi
-if [ "$FAILED" -eq 0 ] && [ "$ONLY_APPROVALS" -eq 0 ] && [ -f "scripts/project-checks.sh" ]; then
+#    只改 docs/ 的提交（批准记录、进度、审查与验证记录、backlog 等）不跑：它们不改代码，
+#    跑构建工具只会让每次登记都要等十几秒；快速检查失败也不应阻断开发者的批准提交
+if [ "$FAILED" -eq 0 ] && [ -n "$NON_DOCS" ] && [ -f "scripts/project-checks.sh" ]; then
   sh scripts/project-checks.sh || FAILED=1
 fi
 
