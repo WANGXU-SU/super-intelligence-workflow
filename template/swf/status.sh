@@ -1,7 +1,7 @@
 #!/bin/sh
 # 自动判断当前项目所处的工作流阶段（判定规则见 swf/guide/routing.md §10，只读，不切换分支）
 # 用法：sh swf/status.sh
-# 末尾三行 next_skill / next_prompt / next_hint 为按 swf/guide/routing.md §10 路由算出的下一步（没有对应项时为 -）
+# 末尾的 next_skill / next_prompt / next_hint / next_prompt_file 为按 swf/guide/routing.md §10 路由算出的下一步（没有对应项时为 -）
 
 set -eu
 # 以项目根目录（swf/ 的上一级）为准，在子目录中运行也不会误判
@@ -9,7 +9,7 @@ cd "$(dirname "$0")/.." || exit 1
 
 if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   printf 'git_repo: no\nstage: A 准备材料\ndetail: 当前目录还不是 git 仓库\n'
-  printf 'next_skill: swf-1-session\nnext_prompt: P0\nnext_hint: 初始化项目（运行 sh swf/init.sh 并提交）\n'
+  printf 'next_skill: swf-1-session\nnext_prompt: P0\nnext_hint: 初始化项目（运行 sh swf/init.sh 并提交）\nnext_prompt_file: swf/prompts/P0.md\n'
   printf 'summary: 阶段 A 准备材料｜尚未初始化 Git 仓库｜下一步：初始化项目（运行 sh swf/init.sh 并提交）\n'
   exit 0
 fi
@@ -73,6 +73,8 @@ next_step() {
     set -- "$1" "$2" "功能分支上有改过功能文件、又被 git reset / amend / rebase 撤回的提交（$DROPPED_RECORDS）：先如实告诉开发者，在功能文件“问题”中逐个登记提交号、撤回的内容与原因（被撤回的验证补记为“中断”），再$3"
   fi
   printf 'next_skill: %s\nnext_prompt: %s\nnext_hint: %s\n' "$1" "$2" "$3"
+  # 下一步要读的提示词文件（swf/prompts/Px.md，只读这一份）
+  case "$2" in P[0-9]*) printf 'next_prompt_file: swf/prompts/%s.md\n' "$2" ;; *) printf 'next_prompt_file: -\n' ;; esac
   printf 'summary: %s｜下一步：%s\n' "${SUMMARY:-进度未知}" "$3"
 }
 
@@ -204,6 +206,25 @@ fi
 printf 's4_missing_scripts: %s\n' "${S4_MISSING:-无}"
 S4_P12_NOTE=""
 [ -z "$S4_MISSING" ] || S4_P12_NOTE="；docs/project.md §4 引用的脚本不存在（$S4_MISSING），先停下请开发者选择：新增任务补齐（推荐；只新增脚本的免复审，同时改了业务代码或配置的走复审，再验证）/ 经同意后用替代方式验证 / 修改 §4"
+
+# 测试与验证脚本的路径（fix_scope 用）：测试目录、*.test.* / *.spec.*、*Test.java 之类，以及 scripts/ 下名字含 test、smoke、check、verify 的脚本
+TEST_PATH_RE='(^|/)(test|tests|__tests__|spec|specs|e2e)/|\.(test|spec)\.[A-Za-z0-9]+$|(Test|Tests|IT|Spec)\.(java|kt|groovy|scala|cs)$|_test\.(go|py|rb)$|(^|/)test_[^/]*\.py$|^scripts/[^/]*(test|smoke|check|verify)[^/]*$'
+
+# 重新验证的范围（P12 第 2 步）：已有过实际验证时，手工验证只重做未勾选的 AC 与上次验证之后新增任务覆盖的 AC
+reverify_ac() {
+  REVERIFY_NOTE=""
+  [ -n "${FCONTENT:-}" ] || return 0
+  LASTV=$(git log -1 --format=%H -G'^- 实际验证：' "$FBRANCH" -- "$FFILE" 2>/dev/null || true)
+  if [ -z "$LASTV" ]; then
+    printf 'reverify_ac: 全部（第 1 次验证）\n'
+    return 0
+  fi
+  UNCHK=$(printf '%s\n' "$FCONTENT" | awk '/^## 验收标准/{f=1;next} /^## /{f=0} f && /^- \[ \] AC[0-9]+/' | grep -oE '^- \[ \] AC[0-9]+' | grep -oE 'AC[0-9]+' || true)
+  NEWT=$(git diff -U100000 "$LASTV" "$FBRANCH" -- "$FFILE" 2>/dev/null | LC_ALL=C tr -d '\r' | awk '/^[+ ]## /{t=(index($0, "## 任务") == 2)} t && /^\+- \[[ xX]\] T[0-9]+/' | grep -oE 'AC[0-9]+' || true)
+  RV=$(printf '%s\n%s\n' "$UNCHK" "$NEWT" | grep -v '^$' | sed 's/^AC//' | sort -n -u | sed 's/^/AC/' | tr '\n' ' ' | sed 's/ *$//')
+  printf 'reverify_ac: %s\n' "${RV:-无（自动化验证整套重跑即可）}"
+  REVERIFY_NOTE="（重新验证：自动化验证整套重跑，手工验证只重做 ${RV:-（无）}，其余沿用上次证据）"
+}
 
 pick_feature() {
   target="$1"
@@ -400,22 +421,33 @@ for st in "设计中" "待确认" "开发中" "阻塞" "未开始"; do
               if [ "$HAS_REVIEW" -eq 0 ]; then
                 next_step swf-4-review P10 "对 $FID 做独立初审（建议另开会话或交给只读子代理）"
               else
-                next_step swf-4-review P10 "对 $FID 做复审（只审新改动）"
+                # 审查之后改了哪些文件：全部是测试与验证脚本时提示可登记免复审（AGENTS.md §4，AI 仍要看一眼 diff 确认）
+                FIX_FILES=""
+                [ -z "${REV:-}" ] || FIX_FILES=$(git log --first-parent --no-merges --name-only --format= "$REV..$FBRANCH" -- . ':(exclude)docs' 2>/dev/null | grep -v '^$' | sort -u || true)
+                NON_TEST=$(printf '%s\n' "$FIX_FILES" | grep -v '^$' | grep -Ev "$TEST_PATH_RE" || true)
+                if [ -n "$FIX_FILES" ] && [ -z "$NON_TEST" ]; then
+                  printf 'fix_scope: 只改测试与验证脚本（%s）\n' "$(printf '%s\n' "$FIX_FILES" | tr '\n' ' ' | sed 's/ *$//')"
+                  next_step swf-4-review P11 "$FID 审查之后只改了测试与验证脚本：看一眼 diff 确认没有业务代码和配置后，登记免复审（AGENTS.md §4），再做实际验证；有疑问就复审"
+                else
+                  [ -z "$FIX_FILES" ] || printf 'fix_scope: 含业务代码或配置（%s）\n' "$(printf '%s\n' "$NON_TEST" | head -n 5 | tr '\n' ' ' | sed 's/ *$//')"
+                  next_step swf-4-review P10 "对 $FID 做复审（只审新改动；只改一处逻辑且补了复现测试、已自查的，可按 AGENTS.md §4 登记免复审）"
+                fi
               fi
               ;;
-            "- 代码审查："*没有问题*|"- 已处理审查："*) next_step swf-5-deliver P12 "对 $FID 做实际验证$S4_P12_NOTE" ;;
+            "- 代码审查："*没有问题*|"- 已处理审查："*) reverify_ac; next_step swf-5-deliver P12 "对 $FID 做实际验证$REVERIFY_NOTE$S4_P12_NOTE" ;;
             "- 实际验证："*，中断*)
               # 进度末尾连续几行“实际验证：…中断”
               INTR=$(printf '%s\n' "$FCONTENT" | awk '/^## 进度/{f=1;next} /^## /{f=0} f && /^- /{ if ($0 ~ /^- 实际验证：/ && index($0, "，中断") > 0) c++; else c = 0 } END{print c+0}')
               if [ "$INTR" -ge 2 ]; then
                 next_step swf-5-deliver P12 "$FID 的实际验证已连续中断 $INTR 次：停下把中断原因汇报给开发者，由他决定怎么处理，不要再自己重试"
               else
-                next_step swf-5-deliver P12 "$FID 上次实际验证中断：排除原因后重新验证，作为下一次（第 N+1 次）记录$S4_P12_NOTE"
+                reverify_ac
+                next_step swf-5-deliver P12 "$FID 上次实际验证中断：排除原因后重新验证，作为下一次（第 N+1 次）记录$REVERIFY_NOTE$S4_P12_NOTE"
               fi
               ;;
             "- 代码审查："*) next_step swf-4-review P11 "逐条核实并处理 $FID 的审查结论" ;;
             "- 实际验证："*"，全部通过"|"- 实际验证："*"，全部通过（"*) next_step swf-5-deliver P13 "$FID 实际验证全部通过：出验收报告" ;;
-            "- 实际验证："*) next_step swf-5-deliver P12 "$FID 的实际验证还有未决项：无法验证或只在替代环境验证的项，先请开发者决定补齐条件还是接受为遗留；不通过的项先新增修复任务；都处理完之前不出验收报告" ;;
+            "- 实际验证："*) reverify_ac; next_step swf-5-deliver P12 "$FID 的实际验证还有未决项：无法验证或只在替代环境验证的项，先请开发者决定补齐条件还是接受为遗留；不通过的项先新增修复任务；都处理完之前不出验收报告" ;;
             "- 验收报告："*)
               MC=$(appr_from "$AFC" merge)
               TIP=$(git rev-parse -q --verify "$FBRANCH" 2>/dev/null || true)

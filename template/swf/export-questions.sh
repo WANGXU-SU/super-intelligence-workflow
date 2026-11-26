@@ -1,7 +1,7 @@
 #!/bin/sh
 # 导出待需求方答复的清单（只读 docs/open-questions.md）：把“答复状态”为“待答复”的事项整理成可直接发给需求方的文档。
 # 用法：sh swf/export-questions.sh [输出文件]     默认 docs/exports/open-questions-YYYY-MM-DD.md；输出文件为 - 时打印到屏幕
-# 需求方回复后，把回复贴给 AI，按 swf/prompts.md 的 P15 逐条登记回 docs/open-questions.md。
+# 需求方回复后，把回复贴给 AI，按 swf/prompts/P15.md 逐条登记回 docs/open-questions.md。
 
 set -eu
 

@@ -88,6 +88,8 @@ feat_file() { printf "# F003 丙\n\n## 任务\n- [x] T1 实现\n- [x] T2 补做\
 feat_file "$P1"
 git commit --no-verify -q -am "docs: F003 第 2 次代码审查" || abort "feat 提交失败"
 expect_ok "复审没有问题时下一步为 P12" next swf-5-deliver P12
+expect_ok "输出下一步要读的提示词文件" has "next_prompt_file: swf/prompts/P12.md"
+expect_ok "第 1 次实际验证时重验范围为全部" has "reverify_ac: 全部（第 1 次验证）"
 echo code > app.txt && git add app.txt && git commit -q -m "feat: F003 审查后又改代码" || abort "feat 提交失败"
 expect_ok "审查之后又改了代码时下一步为复审 P10" next swf-4-review P10
 P2="$P1"'\n- 代码审查：第 3 次，没有问题'
@@ -97,6 +99,19 @@ expect_ok "复审覆盖新改动后下一步为 P12" next swf-5-deliver P12
 git checkout -q main && echo m > fix.txt && git add fix.txt && git commit -q -m "fix(x): F001 小修复" || abort "main 提交失败"
 git checkout -q feat/F003 && git merge -q --no-edit main >/dev/null 2>&1 || abort "合并 main 失败"
 expect_ok "合并 main 带进来的改动不要求复审" next swf-5-deliver P12
+
+# 审查之后的修复只改了测试与验证脚本：提示登记免复审（P11）；改了业务代码时仍复审
+mkdir -p src/test && echo t > src/test/AppTest.java && echo s > scripts/smoke-check.sh && git add src/test scripts/smoke-check.sh && git commit --no-verify -q -m "test: F003 补测试" || abort "feat 提交失败"
+feat_file "$P2"'\n- 任务：T3 完成'
+git commit --no-verify -q -am "docs: F003 T3 完成" || abort "feat 提交失败"
+expect_ok "只改测试与验证脚本时下一步为 P11 免复审" next swf-4-review P11
+expect_ok "只改测试与验证脚本时输出 fix_scope" has "fix_scope: 只改测试与验证脚本（scripts/smoke-check.sh src/test/AppTest.java）"
+echo code2 > app2.txt && git add app2.txt && git commit --no-verify -q -m "fix: F003 改业务代码" || abort "feat 提交失败"
+expect_ok "修复含业务代码时下一步为复审 P10" next swf-4-review P10
+expect_ok "修复含业务代码时 fix_scope 列出业务文件" has "fix_scope: 含业务代码或配置（app2.txt）"
+feat_file "$P2"'\n- 任务：T3 完成\n- 代码审查：第 4 次，没有问题'
+git commit --no-verify -q -am "docs: F003 第 4 次代码审查" || abort "feat 提交失败"
+expect_ok "复审之后下一步为 P12" next swf-5-deliver P12
 
 # 实际验证：全部通过（含开发者接受的遗留）才出报告；还有未决项时仍停在 P12
 feat_file "$P2"'\n- 实际验证：第 1 次，AC1 无法验证（缺测试数据），等待开发者决定'
@@ -130,6 +145,17 @@ if [ -f "$R/.project.bak" ]; then mv "$R/.project.bak" docs/project.md; else rm 
 feat_file "$P2"'\n- 实际验证：第 2 次，中断（后端中途退出）\n- 实际验证：第 3 次，中断（后端中途退出）'
 git commit --no-verify -q -am "docs: F003 第 3 次实际验证中断" || abort "feat 提交失败"
 expect_ok "连续中断 2 次时提示停下" sh -c "sh swf/status.sh | grep -q '^next_hint: .*已连续中断 2 次：停下'"
+
+# 重新验证的范围：未勾选的 AC，加上上次验证之后新增任务覆盖的 AC
+ffv() { printf "# F003 丙\n\n## 验收标准\n- [x] AC1 甲\n- [ ] AC2 乙（同 AC1）\n- [x] AC3 丙\n\n## 任务\n- [x] T1 实现\n- [x] T2 补做\n$2\n\n## 进度\n$1\n\n## 审查记录\n### 第 1 次\n### 第 2 次\n" > "$FF"; }
+ffv "$P2"'\n- 实际验证：第 4 次，AC2 不通过，新增 T4' ""
+git commit --no-verify -q -am "docs: F003 第 4 次实际验证" || abort "feat 提交失败"
+expect_ok "验证不通过后重验范围为未勾选的 AC" has "reverify_ac: AC2"
+ffv "$P2"'\n- 实际验证：第 4 次，AC2 不通过，新增 T4\n- 任务：T4 完成\n- 已处理审查：第 3 次，已修复（免复审：只改了一处判断且补了复现测试）' '- [x] T4 修复（覆盖 AC2、AC3；验证：单测）'
+git commit --no-verify -q -am "docs: F003 T4 完成" || abort "feat 提交失败"
+expect_ok "修复后下一步为 P12" next swf-5-deliver P12
+expect_ok "重验范围加上新增任务覆盖的 AC" has "reverify_ac: AC2 AC3"
+expect_ok "重验提示写明手工验证只重做这些 AC" sh -c "sh swf/status.sh | grep -q '^next_hint: .*手工验证只重做 AC2 AC3'"
 
 # 已提交又被撤回的记录：输出提交号，下一步先如实登记；登记后不再提醒
 expect_ok "没有撤回的记录时输出无" has "dropped_records: 无"

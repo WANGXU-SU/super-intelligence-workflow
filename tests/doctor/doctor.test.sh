@@ -66,4 +66,9 @@ for f in stages feature templates hooks confirm routing; do
   expect_ok "guide/$f.md 存在且被索引引用" sh -c "test -f swf/guide/$f.md && grep -q 'guide/$f.md' swf/guide.md"
 done
 expect_fail "仓库内没有残留的 guide.md §x 引用" sh -c "grep -rnE 'guide\.md\`? ?§|[^/]guide §' '$ROOT/template' '$ROOT/skills' '$ROOT/README.md'"
+# 提示词拆分：P0–P17 各一个文件且都在索引里，仓库内不再有指向旧 prompts.md 某一节的引用
+for n in 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17; do
+  expect_ok "prompts/P$n.md 存在且被索引引用" sh -c "test -f swf/prompts/P$n.md && grep -q 'swf/prompts/P$n.md' swf/prompts.md"
+done
+expect_fail "仓库内没有残留的 prompts.md 某一节的引用" sh -c "grep -rnE 'prompts\.md\`? ?(的 P|中对应|对应一节|P[0-9])' '$ROOT/template' '$ROOT/skills' '$ROOT/README.md'"
 finish
