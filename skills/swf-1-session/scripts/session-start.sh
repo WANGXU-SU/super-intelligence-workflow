@@ -11,6 +11,6 @@ cd "$TOP" 2>/dev/null || exit 0
 
 printf '[SWF] 本项目使用 SWF 工作流，会话开始时已自动运行 sh swf/status.sh，输出如下（本轮无需重复运行）：\n'
 sh swf/status.sh 2>&1 | head -n 40
-printf '[SWF] 请先完整阅读 AGENTS.md，把上面的 summary 一行告诉开发者，再按 stage 与 next_skill / next_prompt / next_hint 说明下一步；开发者已明确指定其他任务时，先做开发者指定的。
+printf '[SWF] 还没读过 AGENTS.md 时先完整阅读（CLAUDE.md 已把它加载进上下文时不必再读），把上面的 summary 一行告诉开发者，再按 stage 与 next_skill / next_prompt / next_hint 说明下一步（要执行时只读 next_prompt_file 这一份提示词）；开发者已明确指定其他任务时，先做开发者指定的。
 '
 exit 0

@@ -5,12 +5,12 @@ description: 【3 功能开发】SWF 工作流阶段 E：起草或续写功能�
 
 # 3 功能开发（swf-3-feature）
 
-对应 `swf/prompts.md` 的 P5（含续写）、P6、P7（单个 / 连续），以及功能文件的 P4 要改。
+对应 `swf/prompts/` 中的 P5（含续写）、P6、P7（单个 / 连续），以及功能文件的 P4 要改。
 
 ## 开始前
 
 1. 项目根目录缺少 `AGENTS.md` 或 `swf/` 时，先运行同级 `swf-1-session` 的接入脚本 `<本 Skill 目录>/../swf-1-session/scripts/onboard.sh`，按 `swf-1-session`“开始前”第 1 条处理它的输出；输出 `blocked` 或 `failed` 时停止。
-2. 本会话还没读过 `AGENTS.md` 时，先完整读一遍。上下文中已有以 `[SWF]` 开头的状态输出时直接使用，否则运行 `sh swf/status.sh`（Windows 的运行方式见 `AGENTS.md` §0 第 1 条）。
+2. 本会话还没读过 `AGENTS.md` 时，先完整读一遍（`CLAUDE.md` / `GEMINI.md` 已把它自动加载进上下文时不要再读）。上下文中已有以 `[SWF]` 开头的状态输出时直接使用，否则运行 `sh swf/status.sh`（Windows 的运行方式见 `AGENTS.md` §0 第 1 条）。
 
 ## 选择子步骤
 
@@ -27,7 +27,7 @@ description: 【3 功能开发】SWF 工作流阶段 E：起草或续写功能�
 
 ## 执行方式
 
-按 `AGENTS.md` §0「Skill 的执行方式」：先说明本次执行的 Px 与判断依据，按 `swf/prompts.md` 对应一节执行；做完一个子步骤，下一步无需开发者确认就接着做，遇到确认节点才停下给出下一步、等开发者选择。
+按 `AGENTS.md` §0「Skill 的执行方式」：先说明本次执行的 Px 与判断依据，按 `swf/prompts/Px.md` 执行；做完一个子步骤，下一步无需开发者确认就接着做，遇到确认节点才停下给出下一步、等开发者选择。
 
 ## 必须停下
 
