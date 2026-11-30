@@ -419,7 +419,7 @@ for st in "设计中" "待确认" "开发中" "阻塞" "未开始"; do
           case "$LAST_PROG" in
             "- 任务："*)
               if [ "$HAS_REVIEW" -eq 0 ]; then
-                next_step swf-4-review P10 "对 $FID 做独立初审（建议另开会话或交给只读子代理）"
+                next_step swf-4-review P10 "对 $FID 做初审（能派子代理就交给只读子代理，否则在当前会话按只读视角审查）"
               else
                 # 审查之后改了哪些文件：全部是测试与验证脚本时提示可登记免复审（AGENTS.md §4，AI 仍要看一眼 diff 确认）
                 FIX_FILES=""
