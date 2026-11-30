@@ -100,6 +100,30 @@ expect_ok "重复安装后 CLAUDE.md 仍被保留" grep -q '接口统一返回 R
 sh "$INS" "$P3" --force < /dev/null > /dev/null 2>&1
 expect_ok "--force 覆盖 CLAUDE.md 为模板" cmp -s "$P3/CLAUDE.md" "$SRC/template/CLAUDE.md"
 expect_ok "--force 覆盖前备份原 CLAUDE.md" grep -q '接口统一返回 Result' "$P3/CLAUDE.md.swf-bak"
+inst "$P3"
+expect_ok "已接入项目重复安装（升级）照常替换 swf/" test -f "$P3/swf/status.sh" -a ! -e "$P3/swf.swf-bak"
+
+# 8. 目标目录检查：不是 Git 仓库且非空时停止，空目录可以安装
+mkdir -p "$R/p4" && echo keep > "$R/p4/notes.txt"
+expect_fail "非 Git 仓库且非空目录时停止" inst "$R/p4"
+expect_ok "停止时不写入任何文件" test ! -e "$R/p4/swf" -a ! -e "$R/p4/AGENTS.md"
+mkdir -p "$R/p5"
+expect_ok "空目录可以安装" inst "$R/p5"
+expect_fail "目标是发布仓库本身时停止" inst "$SRC"
+expect_ok "发布仓库本身不被写入" test ! -e "$SRC/swf" -a ! -e "$SRC/AGENTS.md"
+
+# 9. 已有非 SWF 的 swf/：不加 --force 时停止且不删；--force 先备份为 swf.swf-bak/，旧备份存在时停止
+P6="$R/p6"; mkdir -p "$P6/swf" && (cd "$P6" && git init -q -b main) && echo mine > "$P6/swf/data.txt"
+expect_fail "已有非 SWF 的 swf/ 时停止" inst "$P6"
+expect_ok "停止时保留原 swf/ 与其内容" grep -q mine "$P6/swf/data.txt"
+expect_ok "停止时不生成 AGENTS.md" test ! -e "$P6/AGENTS.md"
+expect_ok "--force 时替换非 SWF 的 swf/" inst "$P6" --force
+expect_ok "--force 替换前备份为 swf.swf-bak/" grep -q mine "$P6/swf.swf-bak/data.txt"
+expect_ok "--force 后 swf/ 为 SWF 发布内容" test -f "$P6/swf/status.sh"
+rm -rf "$P6/swf" && mkdir -p "$P6/swf" && echo mine2 > "$P6/swf/data.txt"
+expect_fail "swf.swf-bak 已存在时停止，不覆盖旧备份" inst "$P6" --force
+expect_ok "旧备份与当前 swf/ 都不变" grep -q mine "$P6/swf.swf-bak/data.txt"
+expect_ok "当前非 SWF 的 swf/ 未被删除" grep -q mine2 "$P6/swf/data.txt"
 
 # 清理：先拆掉链接，再删除临时目录
 for d in "$R"/home*/.claude/skills "$R"/home*/.agents/skills; do

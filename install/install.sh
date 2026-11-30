@@ -206,13 +206,42 @@ fi
 [ -d "$TARGET" ] || { printf '[install] 目录不存在：%s\n' "$TARGET" >&2; exit 2; }
 TARGET=$(cd "$TARGET" && pwd)
 
+# 0. 安全检查（与 onboard.sh 一致，任何文件写入之前完成；不满足时停止，不改动任何文件）
+stop() { printf '[install] %s\n' "$1" >&2; exit 2; }
+HOME_DIR=$(cd "${HOME:-/nonexistent}" 2>/dev/null && pwd || echo "")
+case "$TARGET" in
+  /|/[A-Za-z]|[A-Za-z]:|[A-Za-z]:/) stop "目标是磁盘根目录（$TARGET），请指定具体的项目目录" ;;
+esac
+[ "$TARGET" != "$HOME_DIR" ] || stop "目标是用户主目录（$TARGET），请指定具体的项目目录"
+if [ "$TARGET" = "$SRC" ] || { [ -f "$TARGET/install/install.sh" ] && [ -d "$TARGET/template/swf" ]; }; then
+  stop "目标是 SWF 发布仓库本身（$TARGET），不在发布仓库里安装工作流"
+fi
+if ! (cd "$TARGET" && git rev-parse --is-inside-work-tree >/dev/null 2>&1) && [ -n "$(ls -A "$TARGET")" ]; then
+  stop "目标不是 Git 仓库且目录非空（$TARGET），请先确认这是项目根目录并执行 git init，或在空目录中安装"
+fi
+# swf/ 会被整体替换：已有的 swf/ 不是 SWF 生成的（缺少 swf/VERSION 与 swf/status.sh）时停止；
+# 加 --force 时先改名备份为 swf.swf-bak/，备份已存在则停止，绝不覆盖旧备份
+SWF_BAK=""
+if [ -e "$TARGET/swf" ] || [ -L "$TARGET/swf" ]; then
+  if [ ! -f "$TARGET/swf/VERSION" ] || [ ! -f "$TARGET/swf/status.sh" ]; then
+    [ "$FORCE" -eq 1 ] || stop "已有 swf/ 但不是 SWF 生成的（缺少 swf/VERSION 或 swf/status.sh），未改动任何文件；请先改名或移走，确需替换加 --force（会先备份为 swf.swf-bak/）"
+    [ ! -e "$TARGET/swf.swf-bak" ] && [ ! -L "$TARGET/swf.swf-bak" ] || stop "已有 swf.swf-bak，为免覆盖旧备份已停止，请先处理它"
+    SWF_BAK=1
+  fi
+fi
+
 # 1. 旧版目录提示（不自动删除，交给开发者确认）
 if [ -d "$TARGET/.workflow" ]; then
   printf '[install] 提示：发现旧版 .workflow/ 目录，确认无本地改动后请手动删除；.workflow.local.md 可改名为 .swf.local.md\n'
 fi
 
-# 2. swf/ 是通用的只读文件，整体替换
-rm -rf "$TARGET/swf"
+# 2. swf/ 是通用的只读文件，整体替换（非 SWF 的 swf/ 已在上面拦下或备份）
+if [ -n "$SWF_BAK" ]; then
+  mv "$TARGET/swf" "$TARGET/swf.swf-bak"
+  printf '[install] 原 swf/ 不是 SWF 生成的，已备份为 swf.swf-bak/\n'
+else
+  remove_path "$TARGET/swf"
+fi
 cp -R "$SRC/template/swf" "$TARGET/swf"
 printf '[install] 已安装 swf/（版本 %s）\n' "$(cat "$SRC/VERSION")"
 
