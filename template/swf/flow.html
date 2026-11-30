@@ -4,240 +4,296 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SWF 流程图解</title>
+<script>
+(function (h) {
+  try { var t = localStorage.getItem("swf-flow-theme"); if (t) h.setAttribute("data-theme", t); } catch (e) {}
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) h.classList.add("anim");
+})(document.documentElement);
+</script>
 <style>
 :root{
-  --bg:#fbfaf7;--surface:#ffffff;--neutral:#f1efe8;
-  --text:#2c2c2a;--text2:#5f5e5a;--text3:#888780;
-  --border:#d3d1c7;--border2:#b4b2a9;
-  --you-bg:#eeedfe;--you-bd:#534ab7;--you-t1:#3c3489;--you-t2:#534ab7;
-  --ai-bg:#e1f5ee;--ai-bd:#0f6e56;--ai-t1:#085041;--ai-t2:#0f6e56;
-  --line:#888780;
+  --bg:#f7f6f3;--surface:#ffffff;--sunk:#efede8;
+  --ink:#1d1d1b;--ink2:#55544f;--ink3:#6d6c66;
+  --line:#e2e0da;--line2:#cfccc4;
+  --accent:#4338ca;--accent-soft:#eceafd;--accent-ink:#312a9e;
+  --settle:cubic-bezier(.22,1,.36,1);--soft:cubic-bezier(.33,1,.68,1);
+  --shadow:0 1px 2px rgba(20,20,18,.04),0 8px 24px rgba(20,20,18,.06);
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
-    --bg:#1f1f1d;--surface:#2a2a28;--neutral:#34342f;
-    --text:#f1efe8;--text2:#b4b2a9;--text3:#888780;
-    --border:#444441;--border2:#5f5e5a;
-    --you-bg:#3c3489;--you-bd:#afa9ec;--you-t1:#eeedfe;--you-t2:#cecbf6;
-    --ai-bg:#085041;--ai-bd:#5dcaa5;--ai-t1:#e1f5ee;--ai-t2:#9fe1cb;
-    --line:#b4b2a9;
+    --bg:#141413;--surface:#1c1c1a;--sunk:#232321;
+    --ink:#f2f1ed;--ink2:#b8b6af;--ink3:#97958e;
+    --line:#2c2c29;--line2:#3a3a36;
+    --accent:#9b94f5;--accent-soft:#25223f;--accent-ink:#c9c5fb;
+    --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25);
   }
 }
 :root[data-theme="dark"]{
-  --bg:#1f1f1d;--surface:#2a2a28;--neutral:#34342f;
-  --text:#f1efe8;--text2:#b4b2a9;--text3:#888780;
-  --border:#444441;--border2:#5f5e5a;
-  --you-bg:#3c3489;--you-bd:#afa9ec;--you-t1:#eeedfe;--you-t2:#cecbf6;
-  --ai-bg:#085041;--ai-bd:#5dcaa5;--ai-t1:#e1f5ee;--ai-t2:#9fe1cb;
-  --line:#b4b2a9;
+  --bg:#141413;--surface:#1c1c1a;--sunk:#232321;
+  --ink:#f2f1ed;--ink2:#b8b6af;--ink3:#97958e;
+  --line:#2c2c29;--line2:#3a3a36;
+  --accent:#9b94f5;--accent-soft:#25223f;--accent-ink:#c9c5fb;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25);
 }
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;font-size:16px;line-height:1.7}
-main{max-width:860px;margin:0 auto;padding:32px 16px 64px}
-h1{font-size:24px;font-weight:600;margin:0 0 6px}
-h2{font-size:19px;font-weight:600;margin:40px 0 8px}
-.lead{color:var(--text2);margin:0 0 8px}
-.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
-.theme{font-size:13px;padding:6px 12px;border-radius:8px;border:1px solid var(--border2);background:var(--surface);color:var(--text);cursor:pointer;white-space:nowrap}
-.legend{display:flex;flex-wrap:wrap;gap:18px;font-size:13px;color:var(--text2);margin:10px 0 0}
-.sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
-.flow{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px 8px}
-.flow svg{display:block;width:100%;height:auto;max-width:620px;margin:0 auto}
-.node{cursor:pointer}
-.node:hover rect{stroke-width:2}
-.n-you rect{fill:var(--you-bg);stroke:var(--you-bd)}
-.n-you .t1{fill:var(--you-t1)} .n-you .t2{fill:var(--you-t2)}
-.n-ai rect{fill:var(--ai-bg);stroke:var(--ai-bd)}
-.n-ai .t1{fill:var(--ai-t1)} .n-ai .t2{fill:var(--ai-t2)}
-.t1{font-size:15px;font-weight:600}
-.t2{font-size:13px}
-.note{fill:var(--text2);font-size:13px}
-.three{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:12px}
-.box{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px 16px}
-.box b{display:block;margin-bottom:4px}
-.box p{margin:0;color:var(--text2);font-size:14px}
-.grp{font-size:13px;color:var(--text2);margin:16px 0 6px}
-.pills{display:flex;flex-wrap:wrap;gap:6px}
-.pill{font-size:13px;padding:5px 12px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--text2);cursor:pointer;font-family:inherit}
-.pill.you{border-color:var(--you-bd)}
-.pill.cur{background:var(--neutral);color:var(--text);border-color:var(--text3);font-weight:600}
-.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:18px 20px;margin-top:14px}
-.card h3{font-size:19px;font-weight:600;margin:0}
-.code{font-size:13px;font-weight:400;color:var(--text2);margin-left:8px}
-.tag{display:inline-block;font-size:12px;font-weight:400;padding:2px 8px;border-radius:6px;margin-left:8px;vertical-align:3px}
-.tag.you{background:var(--you-bg);color:var(--you-t1)}
-.tag.ai{background:var(--ai-bg);color:var(--ai-t1)}
-.sec{margin-top:14px}
-.sec h4{font-size:14px;font-weight:600;color:var(--text2);margin:0 0 2px}
-.sec ul{margin:0;padding-left:20px;font-size:15px}
-.nav{display:flex;justify-content:space-between;align-items:center;margin-top:14px;font-size:14px;color:var(--text2)}
-.nav button{font-size:14px;padding:7px 16px;border-radius:8px;border:1px solid var(--border2);background:var(--surface);color:var(--text);cursor:pointer;font-family:inherit}
-.nav button:disabled{opacity:.4;cursor:default}
-.stops{margin:8px 0 0;padding-left:20px}
-footer{margin-top:40px;font-size:13px;color:var(--text3)}
-@media (max-width:560px){h1{font-size:21px}.card{padding:14px}.flow{padding:12px 4px}.t1{font-size:19px}.t2{font-size:16px}.note{font-size:16px}}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;transition:background .3s var(--soft),color .3s var(--soft)}
+code{font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:.88em;background:var(--sunk);padding:1px 5px;border-radius:4px}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+header.top{display:flex;justify-content:space-between;align-items:center;height:64px;border-bottom:1px solid var(--line)}
+.brand{font-weight:600;font-size:15px;letter-spacing:.01em}
+.brand span{color:var(--ink3);font-weight:400;margin-left:8px}
+.themebtn{font:inherit;font-size:14px;height:34px;padding:0 14px;border-radius:8px;border:1px solid var(--line2);background:var(--surface);color:var(--ink);cursor:pointer;transition:border-color .2s var(--soft)}
+.themebtn:hover{border-color:var(--ink3)}
+
+.hero{padding:64px 0 40px}
+.hero h1{font-size:44px;line-height:1.2;font-weight:600;letter-spacing:-.01em;margin:0 0 14px;max-width:16em}
+.hero p{font-size:18px;color:var(--ink2);margin:0;max-width:34em}
+.facts{display:grid;grid-template-columns:repeat(3,1fr);margin-top:36px;border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow:hidden}
+.fact{padding:18px 20px}
+.fact+.fact{border-left:1px solid var(--line)}
+.fact b{display:block;font-size:26px;font-weight:600;line-height:1.2;font-variant-numeric:tabular-nums}
+.fact b small{font-size:15px;font-weight:400;color:var(--ink2);margin-left:4px}
+.fact span{font-size:14px;color:var(--ink2)}
+.fact.you b{color:var(--accent)}
+
+h2{font-size:26px;line-height:1.3;font-weight:600;margin:0 0 6px}
+.sub{color:var(--ink2);margin:0 0 28px;max-width:40em}
+section{padding:48px 0}
+
+.loop{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px;align-items:start}
+.track{position:relative}.steps{list-style:none;margin:0;padding:0;position:relative}
+.rail{position:absolute;left:15px;top:22px;bottom:22px;width:2px;background:var(--line)}
+.rail i{position:absolute;inset:0;background:var(--ink3);transform-origin:top;opacity:.5}
+.step{position:relative}
+.step button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:32px 1fr auto;gap:14px;align-items:center;width:100%;padding:12px 14px 12px 0;border-radius:10px;cursor:pointer;transition:background .2s var(--soft)}
+.step button:hover{background:var(--sunk)}
+.step button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.dot{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--bg);border:2px solid var(--line2);font-size:12px;color:var(--ink3);font-weight:600;position:relative;z-index:1;transition:transform .25s var(--settle),border-color .2s,background .2s,color .2s}
+.step.you .dot{border-color:var(--accent);background:var(--accent);color:#fff}
+.txt b{display:block;font-weight:600;font-size:16px;line-height:1.35}
+.txt b em{font-style:normal;font-weight:400;color:var(--ink3);font-size:13px;margin-left:8px;font-family:ui-monospace,Consolas,monospace}
+.txt span{display:block;font-size:14px;color:var(--ink2);line-height:1.5;margin-top:2px}
+.who{font-size:12px;padding:2px 8px;border-radius:999px;color:var(--ink3);border:1px solid var(--line);white-space:nowrap}
+.step.you .who{color:var(--accent-ink);background:var(--accent-soft);border-color:transparent}
+.step.cur button{background:var(--surface);box-shadow:var(--shadow)}
+.step.cur .dot{transform:scale(1.12)}
+.step:not(.you).cur .dot{border-color:var(--ink);color:var(--ink)}
+.back{display:inline-block;margin:2px 0 0 46px;font-size:13px;color:var(--ink2);padding:3px 10px;border:1px dashed var(--line2);border-radius:6px}
+
+.panel{position:sticky;top:24px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:24px 26px;box-shadow:var(--shadow)}
+.panel .head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:4px}
+.panel h3{font-size:22px;font-weight:600;margin:0}
+.panel .code{font-family:ui-monospace,Consolas,monospace;font-size:13px;color:var(--ink3)}
+.panel .tag{font-size:12px;padding:2px 9px;border-radius:999px;border:1px solid var(--line);color:var(--ink2);margin-left:auto}
+.panel .tag.you{background:var(--accent-soft);color:var(--accent-ink);border-color:transparent}
+.panel .lede{color:var(--ink2);margin:0 0 6px}
+.blk{padding:14px 0 0;margin-top:14px;border-top:1px solid var(--line)}
+.blk h4{margin:0 0 4px;font-size:13px;font-weight:600;color:var(--ink3)}
+.blk ul{margin:0;padding-left:18px}
+.blk li{margin:2px 0}
+.blk.me li{color:var(--accent-ink)}
+.blk.me.none li{color:var(--ink3);list-style:none;margin-left:-18px}
+.pnav{display:flex;justify-content:space-between;margin-top:18px}
+.pnav button{white-space:nowrap;font:inherit;font-size:14px;height:34px;padding:0 14px;border-radius:8px;border:1px solid var(--line2);background:transparent;color:var(--ink);cursor:pointer;transition:border-color .2s var(--soft)}
+.pnav button:hover:not(:disabled){border-color:var(--ink3)}
+.pnav button:disabled{opacity:.35;cursor:default}
+
+.start{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;counter-reset:s}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px}
+.card .k{font-family:ui-monospace,Consolas,monospace;font-size:12px;color:var(--ink3)}
+.card b{display:block;font-size:16px;margin:4px 0 6px}
+.card p{margin:0;font-size:14px;color:var(--ink2)}
+.card p+p{margin-top:8px;color:var(--accent-ink)}
+
+.stops{display:grid;grid-template-columns:1fr 1fr;gap:0 32px;margin:0;padding:0;list-style:none;border-top:1px solid var(--line)}
+.stops li{padding:14px 0;border-bottom:1px solid var(--line);font-size:15px}
+.stops li b{display:block;font-weight:600;margin-bottom:2px}
+.stops li span{color:var(--ink2);font-size:14px}
+
+footer{padding:32px 0 56px;color:var(--ink3);font-size:13px;border-top:1px solid var(--line);margin-top:24px}
+
+/* 动效：仅在脚本加上 .anim（且未开启“减少动态效果”）时播放；没有脚本时内容直接可见 */
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes draw{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes pop{0%{transform:scale(.6);opacity:0}100%{transform:scale(1);opacity:1}}
+@keyframes swap{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.anim .hero h1{animation:rise .7s var(--settle) both}
+.anim .hero p{animation:rise .7s var(--settle) .08s both}
+.anim .facts{animation:rise .7s var(--settle) .16s both}
+.anim .rail i{animation:draw 1.3s var(--settle) .35s both}
+.anim .step .dot{animation:pop .45s var(--settle) both;animation-delay:calc(.4s + var(--i) * .14s)}
+.anim .step .txt,.anim .step .who{animation:rise .5s var(--settle) both;animation-delay:calc(.45s + var(--i) * .14s)}
+.anim .panel.swap .body{animation:swap .28s var(--settle) both}
+.anim .reveal{opacity:0;transform:translateY(12px);transition:opacity .6s var(--settle),transform .6s var(--settle)}
+.anim .reveal.in{opacity:1;transform:none}
+
+@media (max-width:880px){
+  .loop{grid-template-columns:1fr;gap:0}
+  .panel{position:static;margin:6px 0 14px 46px;padding:18px}
+  .start{grid-template-columns:1fr 1fr}
+  .stops{grid-template-columns:1fr}
+}
+@media (max-width:560px){
+  .wrap{padding:0 16px}
+  .hero{padding:40px 0 24px}
+  .hero h1{font-size:30px}
+  .hero p{font-size:16px}
+  .facts{grid-template-columns:1fr}
+  .fact+.fact{border-left:0;border-top:1px solid var(--line)}
+  .start{grid-template-columns:1fr}
+  .panel{margin-left:0}
+  .who{display:none}
+  .back{margin-left:46px}
+}
 </style>
 </head>
 <body>
-<main>
-<div class="top">
-  <div>
-    <h1>SWF 流程图解</h1>
-    <p class="lead">一个功能从起草到合并怎么走：哪几步需要你出手，哪些交给 AI 连续完成，每一步留下什么记录。</p>
+<div class="wrap">
+<header class="top">
+  <div class="brand">SWF<span>流程图解</span></div>
+  <button class="themebtn" id="theme" type="button">切换深浅色</button>
+</header>
+
+<div class="hero">
+  <h1>一个功能，从起草到合并</h1>
+  <p>八个步骤。你在其中三步回复，其余由 AI 接着做完；每一步的结果都写进功能文件并提交到 Git。</p>
+  <div class="facts">
+    <div class="fact you"><b>3<small>次</small></b><span>需要你回复：回答提问、确认、试用后同意合并</span></div>
+    <div class="fact"><b>P7 → P12</b><span>AI 连续执行：开发、审查、修复、验证、写报告</span></div>
+    <div class="fact"><b>1<small>个文件</small></b><span>全部记录在 <code>docs/features/Fxxx.md</code></span></div>
   </div>
-  <button class="theme" id="theme" type="button">切换深浅色</button>
 </div>
 
-<h2>一个功能的理想流程</h2>
-<p class="lead">从头到尾你只出手三次（紫色），其余由 AI 连续做完，中间不停下来问你。点任意一步，下方会展开这一步的细节。</p>
-<div class="flow">
-<svg id="flowsvg" viewBox="0 0 620 690" role="img" aria-labelledby="ft fd">
-<title id="ft">一个功能的理想流程</title>
-<desc id="fd">八步：起草功能文件、一次审阅、执行任务、代码审查、处理审查、实际验证、你试用、合并。紫色三步需要开发者出手，其余由 AI 自动完成；实际验证不通过时加修复任务回到执行任务。</desc>
-<defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
-<g id="nodes"></g>
-<path d="M480 448 L530 448 L530 208 L484 208" fill="none" stroke="var(--line)" stroke-width="1.2" stroke-dasharray="5 5" marker-end="url(#ah)"/>
-<text class="note" x="538" y="318">不通过就</text>
-<text class="note" x="538" y="340">加修复任务</text>
-</svg>
-<div class="legend" style="justify-content:center">
-  <span><span class="sw" style="background:var(--you-bg);border:1px solid var(--you-bd)"></span>需要你出手</span>
-  <span><span class="sw" style="background:var(--ai-bg);border:1px solid var(--ai-bd)"></span>AI 自动连续做</span>
-  <span>虚线：回到前面的步骤</span>
+<section id="loop">
+  <h2>每个功能的八步</h2>
+  <p class="sub">点击任一步查看细节，也可以用方向键切换。紫色是需要你回复的步骤。</p>
+  <div class="loop">
+    <div class="track"><div class="rail" aria-hidden="true"><i></i></div><ol class="steps" id="steps"></ol></div>
+    <aside class="panel" id="panel" aria-live="polite"><div class="body" id="pbody"></div>
+      <div class="pnav"><button id="prev" type="button">上一步</button><button id="next" type="button">下一步</button></div>
+    </aside>
+  </div>
+</section>
+
+<section class="reveal">
+  <h2>项目开头的四步</h2>
+  <p class="sub">每个项目只做一次。四份文档都确认后，按功能清单逐个进入上面的八步。</p>
+  <div class="start">
+    <div class="card"><div class="k">A · init.sh</div><b>准备材料</b><p>AI 运行 <code>init.sh</code>，建好目录、提交钩子和个人配置。</p><p>你：把需求材料放进 <code>docs/inputs/</code>。没有材料，下一步由 AI 访谈整理。</p></div>
+    <div class="card"><div class="k">B · P1</div><b>梳理需求</b><p>AI 把材料里不清楚的地方列成待确认事项，每项附临时做法。</p><p>你：逐项选答案。要问甲方的，可导出清单发出去。</p></div>
+    <div class="card"><div class="k">C · P2</div><b>技术方案</b><p>AI 给出完整选型表，核实版本和漏洞，写好测试与启动命令。</p><p>你：整体采用，或指出要改的几项。</p></div>
+    <div class="card"><div class="k">D · P3</div><b>功能清单</b><p>AI 拆出功能，第一个是搭工程脚手架和测试脚本。</p><p>你：只回答有争议的几项，其余一次确认。</p></div>
+  </div>
+</section>
+
+<section class="reveal">
+  <h2>什么时候会停下来问你</h2>
+  <p class="sub">除了上面三次回复，只有下面这些情况会停。AI 会附上证据和推荐做法，由你决定。</p>
+  <ul class="stops">
+    <li><b>要改约定好的东西</b><span>新增依赖，改表结构、接口、协议、配置、方案或验收标准</span></li>
+    <li><b>审查意见有分歧</b><span>AI 认为某条意见不成立、只部分成立，或需要改方案</span></li>
+    <li><b>需求说不清</b><span>需求有歧义，或碰到甲方还没答复的事项</span></li>
+    <li><b>验证条件不够</b><span>缺环境或数据，只能在内存数据库、Mock 等替代环境里验证</span></li>
+    <li><b>验证方式要降级</b><span>测试命令不存在，或要把自动化验证改成手工</span></li>
+    <li><b>反复失败</b><span>同一环境问题中断 2 次，或同一个问题修了 3 次还没好</span></li>
+  </ul>
+</section>
+
+<footer>本页随 <code>swf/</code> 分发，升级时会被覆盖。具体规则以 <code>AGENTS.md</code> 和 <code>swf/prompts/</code> 为准。</footer>
 </div>
-</div>
 
-<div class="three">
-  <div class="box"><b>① 回答提问</b><p>起草功能时，AI 把边界、业务规则、验收标准一题一题地问你，每题都附推荐答案。</p></div>
-  <div class="box"><b>② 回复“确认”</b><p>写完功能文件，AI 在同一条回复里给全摘要和需要你拍板的点，你看完回复“确认”。</p></div>
-  <div class="box"><b>③ 试用后回复“通过，合并”</b><p>AI 交来验收报告和试用方法，你实际用一用；有问题就直接说问题。</p></div>
-</div>
-
-<h2>逐步细节</h2>
-<p class="lead">前 4 步每个项目只做一次，后 8 步每个功能都要走一圈。可以点步骤，也可以用键盘左右方向键切换。</p>
-<div class="grp">项目开头（每个项目只做一次）</div><div class="pills" id="p1"></div>
-<div class="grp">每个功能（按功能清单一个一个循环）</div><div class="pills" id="p2"></div>
-<div class="card" id="card" aria-live="polite"></div>
-<div class="nav"><button id="prev" type="button">上一步</button><span id="pos"></span><button id="next" type="button">下一步</button></div>
-
-<h2>偶尔会多停一下的情况</h2>
-<p class="lead">这些情况不常见，碰到了 AI 不会自己做主，会列出证据和推荐，请你拍板：</p>
-<ul class="stops">
-  <li>审查意见 AI 判断不成立、只部分成立，或者要改方案</li>
-  <li>要新加第三方依赖，或者要改表结构、接口、协议、配置、验收标准</li>
-  <li>需求不清，或者碰到还没答复的待确认事项</li>
-  <li>验证缺条件（比如没有真实数据库），或者只能在替代环境里验证</li>
-  <li>验证命令缺了，或者要从自动化降级成手工</li>
-  <li>同一个环境问题连续中断 2 次，或者同一个问题连续 3 次修不好</li>
-</ul>
-
-<footer>本页随 <code>swf/</code> 一起分发，升级时会被覆盖。规则以 <code>AGENTS.md</code> 与 <code>swf/prompts/</code> 为准；本页只是图解。</footer>
-</main>
 <script>
 var S=[
-{g:1,n:"准备材料",code:"阶段 A",you:1,
-ai:["运行 init.sh：建 docs/ 目录、提交钩子、scripts/project-checks.sh 骨架和个人配置 .swf.local.md","告诉你生成了哪些文件"],
-me:["把甲方或已有的需求材料放进 docs/inputs/；没有现成材料也行，下一步由 AI 访谈整理","回答“要不要提交初始化”"],
-out:["初始化提交（chore: 初始化工作流与项目目录）"],
-stop:["初始化完就停下，等你放材料"]},
-{g:1,n:"梳理需求",code:"阶段 B · P1",you:1,
-ai:["通读需求材料，把看不清、缺失的地方整理成“待确认事项”清单","每一项都写明为什么要问、影响哪里，以及甲方答复前先按什么做（临时方案）"],
-me:["先确认 AI 对需求的理解对不对（第 0 项）","逐项选：按临时方案做 / 我知道答案 / 不用问、删掉","需要甲方答复的，可以一键导出清单发出去"],
-out:["docs/open-questions.md，状态“已确认”，附你的批准记录"],
-stop:["每项都等你选，“继续”“好”不算回答"]},
-{g:1,n:"定技术方案",code:"阶段 C · P2",you:1,
-ai:["按后端、前端、基础设施、编码规范给出完整的选型表，关键组件查官方来源核实版本、维护状态和漏洞","只读核对本机工具是否满足（不安装、不改配置）","写好三档验证命令：快速验证、全量验证、冒烟测试，外加一键启动"],
-me:["在对话里看完整的方案表","回答：整体采用 / 我要调整其中几项 / 重新出方案"],
-out:["docs/project.md 已确认（§4 就是以后每个功能都要跑的验证命令）","本机环境写进 .swf.local.md"],
-stop:["技术选型、依赖、部署方式都由你定，AI 不会默认替你定"]},
-{g:1,n:"拆功能清单",code:"阶段 D · P3",you:1,
-ai:["把需求拆成可以独立开发、独立验收的功能，每个几天以内","第一项是工程脚手架：把 §4 写到的启动、测试、冒烟脚本全部建出来并跑通"],
-me:["看完整的功能表","只对有争议的功能逐个回答（拆分、排序、依赖），其余一次确认"],
-out:["docs/backlog.md 已确认，之后就按它一个个做"],
-stop:["拆分或排序有争议的地方会单独问你"]},
-{g:2,n:"起草功能",code:"P5",you:1,
-ai:["自己读这个功能的需求原文、技术方案和相关代码","一题一题地问你：边界、业务规则、验收标准，每题附推荐答案","写功能文件：验收标准、方案、3–5 个任务（每个任务写明覆盖哪些验收标准、怎么验证）","运行 check-feature.sh 自查，backlog 改为“待确认”并提交"],
-me:["逐题回答，选推荐项也行"],
-out:["docs/features/Fxxx-名称.md（在 main 上）"],
-stop:["每道题都等你回答；说了要问几题就逐题问完"]},
-{g:2,n:"一次审阅",code:"P6",you:1,
-ai:["就在起草完的那条回复里，一次给全：","· 待确认摘要：全部验收标准原文、方案要点、任务标题","· 每条验收标准怎么验证（自动化测试 / 冒烟 / 手工）","· 需要你拍板的点：新依赖、和技术方案不一致的地方（通常是“无”）","· AI 自己做的假设、自查结果","你确认后：记下你的原话和内容指纹，backlog 改为“开发中”，拉出分支 feat/Fxxx"],
-me:["看一遍，回复“确认”，或“改第 x 条，……”"],
-out:["批准记录 docs/approvals/Fxxx.md","功能分支 feat/Fxxx"],
-stop:["这是开发前最后一道关；你确认后，到交给你试用之前都不再停"]},
-{g:2,n:"执行任务",code:"P7",you:0,
-ai:["一个任务接一个任务：写实现和测试 → 只跑这个任务的验证 → 核对方案里点名的依赖、配置都落地了 → 勾选 → 提交","每次提交，钩子自动检查格式、分支、项目红线和快速检查"],
-me:["不用管"],
-out:["每个任务一次提交，进度里一行“任务：Tx 完成”"],
-stop:["要加新依赖，或改表结构、接口、方案、验收标准","需求不清、碰到待确认事项","同一问题连续 3 次修不好（转为阻塞）"]},
-{g:2,n:"代码审查",code:"P10",you:0,
-ai:["派一个没看过编码过程的只读子代理审查：方案是否真落地、每条验收标准对应的实现和测试（精确到文件:行号）、项目红线和编码规范、边界与异常","同一时间，主会话把全量测试和冒烟测试跑一遍，先记着","没有子代理时，在当前会话切换成审查人视角，只看 diff 和文档来审"],
-me:["不用管"],
-out:["功能文件“审查记录”：问题表和验收标准核对表"],
-stop:["审查本身不会停"]},
-{g:2,n:"处理审查",code:"P11",you:0,
-ai:["每条意见先看代码或复现来核实，不照单全收","成立 → 加修复任务，回到“执行任务”修掉","修得小（只改一处逻辑并补了测试、只改测试或文案）：自查后免复审；改动大：再审一次","没有问题 → 直接进入实际验证"],
-me:["一般不用管"],
-out:["进度一行“已处理审查：……”"],
-stop:["有意见 AI 认为不成立、只部分成立，或者要改方案时，列出证据请你决定"]},
-{g:2,n:"实际验证",code:"P12",you:0,
-ai:["按 §4 跑全量测试和冒烟测试；审查期间已经跑过、之后没改代码的，直接用那次结果","把系统真正启动起来，自动化覆盖不到的验收标准手工逐条验，前后各做一次健康检查","每条验收标准记下验证方式和证据","全部通过：同一次提交写好验收报告（做了什么、审查结论、遗留问题、复盘；顺利的话复盘只写一行），附上合并摘要"],
-me:["不用管，等它交给你试用"],
-out:["“验证记录”和“验收报告”"],
-stop:["有不通过的：AI 自己加修复任务回去修，不问你","缺条件没法验证、只能在替代环境（如内存数据库）里验：问你补条件还是接受为遗留","验证命令缺了或要降级成手工：问你","环境问题连续中断 2 次：问你"]},
-{g:2,n:"你来试用",code:"试用",you:1,
-ai:["在验收报告那条回复里告诉你怎么试，并附上合并摘要"],
-me:["按说明实际用一用","没问题：回复“通过，合并”","有问题：直接说哪里不对，AI 登记成试用反馈、核实，列出修复任务请你确认，然后回到“执行任务”"],
-out:["你的这句话会作为合并批准的原话记下来"],
-stop:["这里一定等你，AI 不会替你说通过"]},
-{g:2,n:"合并",code:"P13",you:0,
-ai:["用你刚才那句话记下合并批准","切回 main，merge --no-ff 合并，backlog 标为“已完成”，删除功能分支","告诉你下一个功能是哪个"],
-me:["不用管；下一个功能从“起草功能”重新开始"],
-out:["main 上的合并提交，backlog 中为“已完成”"],
-stop:["合并前又改过代码的，要重新给你试用、重新批准"]}
+{n:"起草功能文件",c:"P5",you:1,s:"AI 逐题问边界和验收标准，你回答",
+ai:["读这个功能的需求原文、docs/project.md 和相关代码","逐题提问，每题附推荐答案","写功能文件：验收标准、方案、3–5 个任务","运行 check-feature.sh 自查，backlog 改为“待确认”，提交到 main"],
+me:["回答问题。直接选推荐答案也可以"],
+rec:["docs/features/Fxxx-名称.md"],
+stop:["每道题都等你回答，回复“继续”不算答案"]},
+{n:"审阅并确认",c:"P6",you:1,s:"一条回复给全摘要，你回复“确认”",
+ai:["贴出 approve.sh 的摘要：全部验收标准、方案要点、任务标题","写明每条验收标准用什么方式验证","列出需要你决定的点，例如新依赖、与技术方案不一致处；没有就写“无”","你确认后记录批准，backlog 改为“开发中”，建分支 feat/Fxxx"],
+me:["回复“确认”，或者“第 3 条改成……”"],
+rec:["docs/approvals/Fxxx.md：你的原话和内容指纹","分支 feat/Fxxx"],
+stop:["确认之后，到试用之前不再停，除非碰到页面下方列出的情况"]},
+{n:"执行任务",c:"P7",you:0,s:"写代码和测试，每个任务一次提交",
+ai:["写实现和对应的测试","只跑这个任务的验证命令","核对方案里写到的依赖和配置都已存在","勾选任务并提交；提交钩子检查格式和项目红线"],
+me:[],
+rec:["每个任务一个提交","进度追加一行“任务：Tx 完成”"],
+stop:["要加依赖，或改表结构、接口、方案、验收标准","需求不清","同一问题修了 3 次没好，标为阻塞"]},
+{n:"代码审查",c:"P10",you:0,s:"子代理审代码，主会话同时跑全量测试",
+ai:["派一个没参与编码的只读子代理审查：方案是否落地、每条验收标准的实现和测试位置（文件:行号）、红线和编码规范、边界与异常","审查期间，主会话跑全量测试和冒烟测试","工具没有子代理时，在当前会话按审查人视角审，只依据 diff 和文档"],
+me:[],
+rec:["“审查记录”：问题表和验收标准核对表"],
+stop:["审查过程不停"]},
+{n:"处理审查",c:"P11",you:0,s:"逐条核实意见，成立的就修",
+ai:["每条意见先看代码或复现，不直接照改","成立的加修复任务，回到 P7","只改一处逻辑并补了测试，或只改测试、文案：自查后不再复审","改动更大的：再审一次"],
+me:[],
+rec:["进度追加一行“已处理审查：……”"],
+stop:["AI 认为某条意见不成立、部分成立，或要改方案时，附证据请你决定"]},
+{n:"实际验证",c:"P12",you:0,s:"启动系统逐条验收，通过后写验收报告",back:"不通过：加修复任务，回到 P7",
+ai:["跑全量测试和冒烟测试；审查期间跑过且之后没改代码的，直接用那次结果","启动系统，手工验证测试覆盖不到的验收标准，开始和结束各检查一次服务状态","每条验收标准记下验证方式和证据","全部通过：在同一个提交里写验收报告，并附上合并摘要"],
+me:[],
+rec:["“验证记录”和“验收报告”"],
+stop:["有验收标准不通过：AI 加修复任务回到 P7，不问你","缺环境无法验证，或只在替代环境里验证","验证命令不存在，或要改成手工","同一环境问题中断 2 次"]},
+{n:"试用",c:"",you:1,s:"你用一遍，回复“通过，合并”或说出问题",
+ai:["在验收报告那条回复里写好试用步骤和合并摘要"],
+me:["按步骤用一遍","没问题：回复“通过，合并”","有问题：直接描述。AI 记为试用反馈，列出修复任务给你确认，再回到 P7"],
+rec:["你的原话记入合并批准"],
+stop:["一定等你回复，AI 不会替你说通过"]},
+{n:"合并",c:"P13",you:0,s:"合回 main，标为已完成",
+ai:["记录合并批准","切到 main，git merge --no-ff","backlog 改为“已完成”，删除功能分支","告诉你下一个功能是哪个"],
+me:[],
+rec:["main 上的合并提交"],
+stop:["批准后又改过代码，要重新试用、重新批准"]}
 ];
-var FLOW=[[4,"P5 起草功能文件","你：逐题回答提问"],[5,"一次审阅","你：看摘要，回复“确认”"],[6,"P7 执行任务","写代码和测试，一任务一提交"],[7,"P10 代码审查","子代理审查，同时跑全量测试"],[8,"P11 处理审查","意见成立就直接修"],[9,"P12 实际验证","全部通过就写好验收报告"],[10,"你试用","你：回复“通过，合并”"],[11,"P13 合并","合回 main，标为已完成"]];
-var NS="http://www.w3.org/2000/svg",ng=document.getElementById("nodes");
-function el(t,a,txt){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);if(txt)e.textContent=txt;return e}
-FLOW.forEach(function(f,k){
-  var y=20+k*80,g=el("g",{"class":"node "+(S[f[0]].you?"n-you":"n-ai"),tabindex:"0",role:"button","aria-label":f[1]+"，查看细节"});
-  g.appendChild(el("rect",{x:140,y:y,width:340,height:56,rx:8,"stroke-width":1}));
-  g.appendChild(el("text",{"class":"t1",x:310,y:y+20,"text-anchor":"middle","dominant-baseline":"central"},f[1]));
-  g.appendChild(el("text",{"class":"t2",x:310,y:y+40,"text-anchor":"middle","dominant-baseline":"central"},f[2]));
-  g.addEventListener("click",function(){go(f[0],true)});
-  g.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();go(f[0],true)}});
-  ng.appendChild(g);
-  if(k<FLOW.length-1)ng.appendChild(el("line",{x1:310,y1:y+56,x2:310,y2:y+78,stroke:"var(--line)","stroke-width":1.2,"marker-end":"url(#ah)"}));
-});
-var mq=matchMedia("(max-width:560px)");
-function fit(){document.getElementById("flowsvg").setAttribute("viewBox",mq.matches?"132 0 488 690":"0 0 620 690")}
-fit();if(mq.addEventListener)mq.addEventListener("change",fit);
-var i=4,p1=document.getElementById("p1"),p2=document.getElementById("p2");
-S.forEach(function(s,k){var b=document.createElement("button");b.type="button";b.className="pill"+(s.you?" you":"");b.textContent=(k+1)+" "+s.n;b.onclick=function(){go(k)};(s.g===1?p1:p2).appendChild(b)});
+var loop=document.querySelector(".loop"),ol=document.getElementById("steps"),panel=document.getElementById("panel"),pbody=document.getElementById("pbody"),cur=0;
 function esc(x){return x.replace(/&/g,"&amp;").replace(/</g,"&lt;")}
-function li(a){return "<ul>"+a.map(function(x){return "<li>"+esc(x)+"</li>"}).join("")+"</ul>"}
-function go(k,scroll){i=k;show();if(scroll)document.getElementById("p1").scrollIntoView({behavior:"smooth",block:"start"})}
-function show(){
-  var s=S[i];
-  document.querySelectorAll(".pill").forEach(function(b,k){b.classList.toggle("cur",k===i)});
-  var tag=s.you?'<span class="tag you">需要你出手</span>':'<span class="tag ai">AI 自动连续做</span>';
-  document.getElementById("card").innerHTML="<h3>"+s.n+'<span class="code">'+s.code+"</span>"+tag+"</h3>"+
-    '<div class="sec"><h4>AI 做什么</h4>'+li(s.ai)+'</div><div class="sec"><h4>你做什么</h4>'+li(s.me)+
-    '</div><div class="sec"><h4>留下什么</h4>'+li(s.out)+'</div><div class="sec"><h4>什么时候会停下</h4>'+li(s.stop)+"</div>";
-  document.getElementById("pos").textContent=(i+1)+" / "+S.length;
-  document.getElementById("prev").disabled=i===0;document.getElementById("next").disabled=i===S.length-1;
+function ul(a){return "<ul>"+a.map(function(x){return "<li>"+esc(x)+"</li>"}).join("")+"</ul>"}
+S.forEach(function(s,k){
+  var li=document.createElement("li");li.className="step"+(s.you?" you":"");li.style.setProperty("--i",k);
+  li.innerHTML='<button type="button" aria-controls="panel"><span class="dot">'+(k+1)+'</span><span class="txt"><b>'+esc(s.n)+(s.c?'<em>'+s.c+'</em>':'')+'</b><span>'+esc(s.s)+'</span></span><span class="who">'+(s.you?"你回复":"AI")+'</span></button>'+(s.back?'<span class="back">↺ '+esc(s.back)+'</span>':'');
+  li.querySelector("button").addEventListener("click",function(){go(k)});
+  ol.appendChild(li);
+});
+var mq=matchMedia("(max-width:880px)");
+function place(){
+  var rows=ol.querySelectorAll(".step");
+  if(mq.matches){rows[cur].appendChild(panel)}else if(panel.parentNode!==loop){loop.appendChild(panel)}
 }
-document.getElementById("prev").onclick=function(){if(i>0)go(i-1)};
-document.getElementById("next").onclick=function(){if(i<S.length-1)go(i+1)};
-document.addEventListener("keydown",function(e){if(e.target.tagName==="INPUT")return;if(e.key==="ArrowLeft"&&i>0)go(i-1);if(e.key==="ArrowRight"&&i<S.length-1)go(i+1)});
+function go(k,focus){
+  cur=k;var s=S[k];
+  ol.querySelectorAll(".step").forEach(function(r,i){r.classList.toggle("cur",i===k);r.querySelector("button").setAttribute("aria-expanded",i===k)});
+  pbody.innerHTML='<div class="head"><h3>'+esc(s.n)+'</h3>'+(s.c?'<span class="code">'+s.c+'</span>':'')+'<span class="tag'+(s.you?" you":"")+'">'+(s.you?"需要你回复":"AI 执行")+'</span></div>'+
+    '<p class="lede">'+esc(s.s)+'</p>'+
+    '<div class="blk"><h4>AI 做什么</h4>'+ul(s.ai)+'</div>'+
+    '<div class="blk me'+(s.me.length?"":" none")+'"><h4>你做什么</h4>'+ul(s.me.length?s.me:["不需要操作"])+'</div>'+
+    '<div class="blk"><h4>留下的记录</h4>'+ul(s.rec)+'</div>'+
+    '<div class="blk"><h4>会停下来问你的情况</h4>'+ul(s.stop)+'</div>';
+  document.getElementById("prev").disabled=k===0;document.getElementById("next").disabled=k===S.length-1;
+  place();
+  panel.classList.remove("swap");void panel.offsetWidth;panel.classList.add("swap");
+  if(focus)ol.querySelectorAll(".step button")[k].focus();
+}
+document.getElementById("prev").onclick=function(){if(cur>0)go(cur-1)};
+document.getElementById("next").onclick=function(){if(cur<S.length-1)go(cur+1)};
+document.addEventListener("keydown",function(e){
+  if(e.altKey||e.ctrlKey||e.metaKey)return;
+  if((e.key==="ArrowDown"||e.key==="ArrowRight")&&cur<S.length-1){e.preventDefault();go(cur+1,true)}
+  if((e.key==="ArrowUp"||e.key==="ArrowLeft")&&cur>0){e.preventDefault();go(cur-1,true)}
+});
+if(mq.addEventListener)mq.addEventListener("change",place);
+go(0);
+
 var root=document.documentElement;
-try{var saved=localStorage.getItem("swf-flow-theme");if(saved)root.setAttribute("data-theme",saved)}catch(e){}
 document.getElementById("theme").onclick=function(){
-  var dark=root.getAttribute("data-theme")?root.getAttribute("data-theme")==="dark":matchMedia("(prefers-color-scheme: dark)").matches;
-  var next=dark?"light":"dark";root.setAttribute("data-theme",next);
-  try{localStorage.setItem("swf-flow-theme",next)}catch(e){}
+  var t=root.getAttribute("data-theme"),dark=t?t==="dark":matchMedia("(prefers-color-scheme: dark)").matches,n=dark?"light":"dark";
+  root.setAttribute("data-theme",n);try{localStorage.setItem("swf-flow-theme",n)}catch(e){}
 };
-show();
+
+if(root.classList.contains("anim")&&"IntersectionObserver" in window){
+  var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add("in");io.unobserve(e.target)}})},{rootMargin:"0px 0px -10% 0px"});
+  document.querySelectorAll(".reveal").forEach(function(el){io.observe(el)});
+}else{document.querySelectorAll(".reveal").forEach(function(el){el.classList.add("in")})}
 </script>
 </body>
 </html>
