@@ -85,7 +85,7 @@ done
 
 # 4. 项目配套文件
 [ -f scripts/project-checks.sh ] && ok "scripts/project-checks.sh 存在" || warn "缺少 scripts/project-checks.sh → 运行 sh swf/init.sh 生成骨架"
-[ -f .swf.local.md ] && ok ".swf.local.md 存在（本机个人配置）" || warn "缺少 .swf.local.md → 运行 sh swf/init.sh 生成（未生成时按模板默认值处理，子代理默认关闭）"
+[ -f .swf.local.md ] && ok ".swf.local.md 存在（本机个人配置）" || warn "缺少 .swf.local.md → 运行 sh swf/init.sh 生成（未生成时按 auto 处理）"
 
 # 4.1 docs/project.md §4 引用的脚本必须真的存在：否则实际验证时容易私自替换命令，“冒烟测试”名存实亡
 if [ -f docs/project.md ]; then
