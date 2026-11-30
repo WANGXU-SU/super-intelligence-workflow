@@ -104,22 +104,26 @@ html.lenis,html.lenis body{height:auto}
 /* ---------- 逐步说明：大屏整屏模式（脚本加上 .fx 后启用） ---------- */
 .fx .stage{height:100vh;display:grid;grid-template-columns:minmax(260px,23vw) 1fr;gap:4vw;padding:4vh 5vw}
 .fx .stage::before{content:"";position:absolute;inset:0;background:radial-gradient(50% 60% at 62% 50%,var(--glow),transparent 70%);pointer-events:none}
-.fx .list{display:flex;flex-direction:column;justify-content:center;position:relative;padding-left:clamp(20px,1.6vw,30px);z-index:1}
-.list .rail{position:absolute;left:0;width:2px;background:var(--line);border-radius:2px}
-.list .rail i{position:absolute;left:0;top:0;width:2px;height:100%;background:var(--accent);transform-origin:top;transform:scaleY(0);border-radius:2px}
-.lg{font-size:clamp(13px,.9vw,16px);color:var(--ink3);margin:2.4vh 0 .6vh}
+.list{--dot:clamp(28px,2.1vw,36px)}
+.fx .list{display:flex;flex-direction:column;justify-content:center;position:relative;z-index:1}
+.list .rail{position:absolute;left:calc(var(--dot) / 2 - 1px);width:2px;background:var(--line);border-radius:2px;z-index:0}
+.list .rail i{position:absolute;left:0;top:0;width:2px;height:0;background:var(--accent);border-radius:2px}
+.list .pill{position:absolute;left:calc(var(--dot) * -.45);right:0;top:0;height:0;border-radius:16px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow-node);z-index:0;opacity:0}
+.lg{position:relative;z-index:1;display:flex;align-items:baseline;gap:10px;padding-left:calc(var(--dot) + 16px);font-size:clamp(13px,.9vw,16px);color:var(--ink3);margin:3vh 0 .8vh}
+.lg b{font-weight:600;color:var(--ink2)}
 .lg:first-of-type{margin-top:0}
-.it{all:unset;display:flex;align-items:center;gap:clamp(10px,.9vw,16px);padding:clamp(5px,.85vh,11px) 10px;margin-left:-10px;border-radius:12px;cursor:pointer;color:var(--ink3);font-size:clamp(15px,1.2vw,21px);transition:color .4s,background .3s}
-.it:hover{background:var(--sunk);color:var(--ink2)}
-.it:focus-visible{outline:2px solid var(--accent)}
-.it .n{width:clamp(24px,1.85vw,34px);height:clamp(24px,1.85vw,34px);border-radius:50%;display:grid;place-items:center;font-size:clamp(11px,.8vw,14px);border:1.5px solid var(--line2);flex:none;transition:background .4s,border-color .4s,color .4s,transform .5s cubic-bezier(.34,1.56,.64,1)}
-.it.you .n{border-color:var(--accent);color:var(--accent)}
+.it{all:unset;position:relative;z-index:1;display:flex;align-items:center;gap:16px;padding:clamp(7px,1.05vh,13px) 14px clamp(7px,1.05vh,13px) 0;cursor:pointer;color:var(--ink3);font-size:clamp(15px,1.15vw,21px);transition:color .4s}
+.it:hover{color:var(--ink)}
+.it:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:12px}
+.it .dot{position:relative;width:var(--dot);height:var(--dot);border-radius:50%;display:grid;place-items:center;background:var(--bg);border:1.5px solid var(--line2);font-size:clamp(11px,.8vw,14px);flex:none;font-variant-numeric:tabular-nums;transition:background .45s,border-color .45s,color .45s,box-shadow .5s,transform .6s cubic-bezier(.34,1.56,.64,1)}
+.it .lab{flex:1;line-height:1.3}
+.it .tag{font-size:clamp(11px,.75vw,13px);padding:2px 9px;border-radius:999px;color:var(--accent-ink);background:var(--accent-soft);white-space:nowrap;transition:background .4s,color .4s}
 .it.done{color:var(--ink2)}
-.it.done .n{background:var(--sunk);border-color:var(--line2);color:var(--ink3)}
-.it.done.you .n{background:var(--accent-soft);border-color:var(--accent-soft);color:var(--accent-ink)}
+.it.done .dot{background:var(--accent);border-color:var(--accent);color:transparent}
+.it.done .dot::after{content:"";position:absolute;left:50%;top:46%;width:32%;height:17%;border-left:2px solid #fff;border-bottom:2px solid #fff;transform:translate(-50%,-50%) rotate(-45deg)}
 .it.on{color:var(--ink);font-weight:600}
-.it.on .n{background:var(--ink);border-color:var(--ink);color:var(--bg);transform:scale(1.18)}
-.it.on.you .n{background:var(--accent);border-color:var(--accent);color:#fff}
+.it.on .dot{background:var(--ink);border-color:var(--ink);color:var(--bg);box-shadow:0 0 0 6px var(--accent-soft);transform:scale(1.1)}
+.it.on .tag{background:var(--accent);color:#fff}
 .fx .view{display:grid;align-items:center;perspective:1800px;perspective-origin:50% 35%;gap:0;z-index:1;position:relative}
 .fx .slide{grid-area:1/1;transform-style:preserve-3d;will-change:transform,opacity;backface-visibility:hidden}
 .fx .slide .box,.fx .slide .ex{will-change:transform}
@@ -164,7 +168,7 @@ html.lenis,html.lenis body{height:auto}
 
 <section class="tour" id="tour" aria-label="逐步说明">
   <div class="stage" id="stage">
-    <nav class="list" id="list" aria-label="步骤"><div class="rail" id="rail"><i id="railfill"></i></div></nav>
+    <nav class="list" id="list" aria-label="步骤"><div class="rail" id="rail"><i id="railfill"></i></div><div class="pill" id="pill" aria-hidden="true"></div></nav>
     <div class="view" id="view"></div>
     <div class="count" id="count"></div>
   </div>
@@ -277,9 +281,9 @@ S.forEach(function(s,k){
 });
 var list=document.getElementById("list"),view=document.getElementById("view"),count=document.getElementById("count"),items=[],slides=[];
 S.forEach(function(s,k){
-  if(k===0||S[k-1].g!==s.g){var l=document.createElement("div");l.className="lg";l.textContent=s.g===1?"项目开头 · 只做一次":"每个功能 · 循环";list.appendChild(l)}
+  if(k===0||S[k-1].g!==s.g){var l=document.createElement("div");l.className="lg";l.innerHTML=s.g===1?"<b>项目开头</b>只做一次，每步都要你确认":"<b>每个功能</b>逐个循环";list.appendChild(l)}
   var it=document.createElement("button");it.type="button";it.className="it"+(s.you?" you":"");
-  it.innerHTML='<span class="n">'+(k+1)+'</span>'+esc(s.n);it.onclick=function(){jump(k)};list.appendChild(it);items.push(it);
+  it.innerHTML='<span class="dot">'+(k+1)+'</span><span class="lab">'+esc(s.n)+'</span>'+(s.you&&s.g===2?'<span class="tag">你回复</span>':'');it.onclick=function(){jump(k)};list.appendChild(it);items.push(it);
   var d=document.createElement("article");d.className="slide";d.id="step-"+(k+1);
   d.innerHTML='<div class="sh"><span class="mono">'+(k+1)+' / '+N+(s.c?' · '+esc(s.c):'')+'</span><span class="who'+(s.you?" you":"")+'">'+(s.you?"需要你回复":"AI 执行")+'</span></div>'+
     '<h2>'+esc(s.n)+'</h2><p class="one">'+esc(s.one)+'</p>'+
@@ -320,10 +324,22 @@ function setStep(k){
   items.forEach(function(it,i){it.classList.toggle("on",i===k);it.classList.toggle("done",i<k);if(i===k)it.setAttribute("aria-current","step");else it.removeAttribute("aria-current")});
   slides.forEach(function(d,i){d.setAttribute("aria-hidden",root.classList.contains("fx")&&i!==k?"true":"false")});
   count.innerHTML="<b>"+(k+1)+"</b>/ "+N;
+  movePill(k);
+}
+function dotY(k){var it=items[k];return it.offsetTop+it.offsetHeight/2}
+function movePill(k){
+  var p=document.getElementById("pill"),it=items[k];if(!p||!it)return;
+  var v={y:it.offsetTop,height:it.offsetHeight,opacity:1};
+  if(window.gsap&&root.classList.contains("motion")&&p.style.opacity!=="")gsap.to(p,{y:v.y,height:v.height,opacity:1,duration:.7,ease:"expo.out",overwrite:true});
+  else{p.style.transform="translateY("+v.y+"px)";p.style.height=v.height+"px";p.style.opacity="1"}
+}
+function fillTo(f){
+  var i0=Math.max(0,Math.min(N-1,Math.floor(f))),i1=Math.min(N-1,i0+1),y=dotY(i0)+(f-i0)*(dotY(i1)-dotY(i0));
+  document.getElementById("railfill").style.height=Math.max(0,y-dotY(0))+"px";
 }
 function placeRail(){
-  var a=items[0].getBoundingClientRect(),b=items[N-1].getBoundingClientRect(),lr=list.getBoundingClientRect(),rail=document.getElementById("rail");
-  rail.style.top=(a.top+a.height/2-lr.top)+"px";rail.style.height=(b.top+b.height/2-a.top-a.height/2)+"px";
+  var rail=document.getElementById("rail");rail.style.top=dotY(0)+"px";rail.style.height=(dotY(N-1)-dotY(0))+"px";
+  if(cur>=0){var p=document.getElementById("pill"),it=items[cur];if(window.gsap)gsap.set(p,{y:it.offsetTop,height:it.offsetHeight});}
 }
 
 /* ---------- 动效 ---------- */
@@ -381,7 +397,6 @@ if(hasGsap){
         .fromTo(kids,{z:120,y:40},{z:0,y:0,duration:MOVE*.9,stagger:.05,ease:still?"none":"power3.out"},t0+MOVE*.36)
         .to({},{duration:HOLD},t0+MOVE);
     }
-    var fill=document.getElementById("railfill");
     tourST=ScrollTrigger.create({
       trigger:"#stage",start:"top top",end:"+="+(N-1)*innerHeight*.9,pin:true,anticipatePin:1,
       animation:tl,scrub:still?true:1,
@@ -389,7 +404,7 @@ if(hasGsap){
       onUpdate:function(self){
         var t=self.progress*tl.duration();
         setStep(Math.max(0,Math.min(N-1,Math.floor((t-HOLD-MOVE/2)/SEG)+1)));
-        fill.style.transform="scaleY("+self.progress.toFixed(4)+")";
+        fillTo(Math.max(0,Math.min(N-1,(t-HOLD/2)/SEG)));
       },
       onRefresh:placeRail
     });
