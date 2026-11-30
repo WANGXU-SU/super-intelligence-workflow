@@ -65,9 +65,10 @@ expect_ok "项目版本更新时提示 source-older" says "source-older 99.0.0"
 run "$R/p1" --upgrade
 expect_ok "项目版本更新时 --upgrade 被拒" rc_is 10
 expect_ok "被拒后项目版本保持不变" grep -qx '99.0.0' "$R/p1/swf/VERSION"
-printf '0.10.0\n' > "$R/p1/swf/VERSION"
+# 发布包已是 0.10 以上：0.9.0 按字符串比较会被当成更新，按数字逐段比较应当更旧
+printf '0.9.0\n' > "$R/p1/swf/VERSION"
 run "$R/p1"
-expect_ok "版本按数字逐段比较（0.10.0 比 0.2.x 新）" says "source-older 0.10.0"
+expect_ok "版本按数字逐段比较（0.9.0 比 0.10.x 旧）" says "version-mismatch 0.9.0"
 printf '0.0.0\n' > "$R/p1/swf/VERSION"
 run "$R/p1" --upgrade
 
