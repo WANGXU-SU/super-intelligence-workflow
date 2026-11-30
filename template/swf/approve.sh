@@ -314,7 +314,7 @@ case "$TARGET" in
     AF="docs/approvals/$FID.md"
     case "$MODE" in
       "")
-        # ---- 确认功能文件：AC 全文，方案与任务只列要点（完整内容开发者已在对话中审阅过）----
+        # ---- 确认功能文件：AC 全文，方案与任务只列要点（完整内容在功能文件里，需要开发者判断的点由 AI 在同一条回复中单独列出）----
         [ "$BRANCH" = "main" ] || die "功能文件在 main 上确认（P6 之前），当前分支：${BRANCH:-分离的 HEAD}；功能分支上确认变更用 $CMD_TEXT --change"
         BST=$(backlog_state "$FID")
         [ "$BST" = "待确认" ] || die "docs/backlog.md 中 $FID 的状态是“${BST:-（没有这个功能）}”，不是“待确认”：先按 P5 写完功能文件、把 backlog 改为“待确认”并提交，再请开发者确认"
