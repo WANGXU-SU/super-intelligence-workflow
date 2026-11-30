@@ -73,9 +73,11 @@ macOS / Linux 用 `sh install/install.sh <项目目录>`。可选参数：
 - `--tools`：同时把 Skill 装到项目内各工具的目录（已经做了用户级安装时不需要，否则同一工具会读到两份）；
 - `--with-standards`：生成 `docs/standards/`，用于存放行业标准、协议；
 - `--with-ui`：生成 `docs/inputs/ui/exact/` 与 `docs/inputs/ui/reference/`，用于存放设计图；
-- `--force`：覆盖已存在、但不是 SWF 生成的 `AGENTS.md` / `CLAUDE.md` / `GEMINI.md`（覆盖前备份为 `*.swf-bak`）。不加时，含自定义内容的 `CLAUDE.md` / `GEMINI.md` 一律保留，只要其中有一行 `@AGENTS.md` 即可。
+- `--force`：覆盖已存在、但不是 SWF 生成的 `AGENTS.md` / `CLAUDE.md` / `GEMINI.md`（覆盖前备份为 `*.swf-bak`），以及替换不是 SWF 生成的 `swf/` 目录（先改名备份为 `swf.swf-bak/`）。不加时，含自定义内容的 `CLAUDE.md` / `GEMINI.md` 一律保留，只要其中有一行 `@AGENTS.md` 即可。
 
 升级时重复运行同一条命令：`swf/` 整体替换，`docs/`、`scripts/project-checks.sh`、`.swf.local.md` 不会被改动。
+
+以下情况安装脚本会停止，不改动任何文件：目标目录不是 Git 仓库且不为空；目标是用户主目录、磁盘根目录或 SWF 发布仓库本身；已有 `swf/` 但不是 SWF 生成的（缺少 `swf/VERSION` 或 `swf/status.sh`），且没加 `--force`，或加了 `--force` 但 `swf.swf-bak` 已存在。
 
 ### 插件方式（Claude Code）
 
