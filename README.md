@@ -7,7 +7,7 @@
 - **开发者只做决定**：需要确认的地方由 AI 逐题询问，每题附推荐答案；修改文件、提交代码都由 AI 完成。
 - **多种工具通用**：Claude Code、Codex、Cursor、Gemini CLI、Copilot CLI 都能用；不支持 Skill 的工具可以复制提示词使用。
 
-流程的详细说明与图解见 [template/swf/README.md](template/swf/README.md)。
+流程的详细说明与图解见 [template/swf/README.md](template/swf/README.md)；想直观看一个功能怎么走、每一步谁做什么，用浏览器打开 [template/swf/flow.html](template/swf/flow.html)（可点击的流程图与逐步说明，接入的项目里在 `swf/flow.html`）。
 
 ## 快速开始
 
@@ -157,7 +157,7 @@ sh tests/run.sh approval status  # 只跑文件名含这些关键字的测试
 SWF_TEST_SERIAL=1 sh tests/run.sh  # 逐个串行运行（排查问题时）
 ```
 
-平时改了哪部分就只跑相关的测试文件，发版前再跑全部。
+平时改了哪部分就只跑相关的测试文件，发版前再跑全部。改了流程（谁在哪一步出手、哪里停下）时，同步改 `template/swf/flow.html` 里的步骤说明。
 
 每次修改都要升版本号：同时修改 `VERSION`、`template/swf/VERSION` 和 `.claude-plugin/plugin.json`（`tests/check-version.sh` 会校验三者一致），并在 `CHANGELOG.md` 中新增一节。
 
