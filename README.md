@@ -152,8 +152,12 @@ macOS / Linux 用 `sh install/install.sh <项目目录>`。可选参数：
 ## 开发
 
 ```sh
-sh tests/run.sh
+sh tests/run.sh                  # 全部测试，各测试文件并行运行
+sh tests/run.sh approval status  # 只跑文件名含这些关键字的测试
+SWF_TEST_SERIAL=1 sh tests/run.sh  # 逐个串行运行（排查问题时）
 ```
+
+平时改了哪部分就只跑相关的测试文件，发版前再跑全部。
 
 每次修改都要升版本号：同时修改 `VERSION`、`template/swf/VERSION` 和 `.claude-plugin/plugin.json`（`tests/check-version.sh` 会校验三者一致），并在 `CHANGELOG.md` 中新增一节。
 
