@@ -31,6 +31,8 @@
 
 set -eu
 cd "$(dirname "$0")/.." || exit 1
+NL='
+'
 
 # 在批准窗口里运行时，把结论同时写给等待中的 AI 一侧
 report() { [ -z "${SWF_APPROVE_RESULT:-}" ] || printf '%s\n' "$1" >> "$SWF_APPROVE_RESULT"; }
@@ -406,21 +408,37 @@ case "$TARGET" in
         [ "$BST" = "待确认" ] || die "docs/backlog.md 中 $FID 的状态是“${BST:-（没有这个功能）}”，不是“待确认”：先按 P5 写完功能文件、把 backlog 改为“待确认”并提交，再请开发者确认"
         clean_or_die docs/backlog.md
         ! git rev-parse -q --verify "refs/heads/feat/$FID" >/dev/null || die "分支 feat/$FID 已经存在：批准后要从 main 拉出新的功能分支，先请开发者确认这个旧分支怎么处理（删除或改名）"
-        ACS=$(printf '%s\n' "$CONTENT" | sec 验收标准 | grep -E '^- \[[ xX]\] AC[0-9]+' || true)
-        [ -n "$ACS" ] || die "功能文件里没有 “- [ ] AC1 …” 格式的验收标准"
-        N=$(printf '%s\n' "$ACS" | grep -c .)
-        TASKS=$(printf '%s\n' "$CONTENT" | sec 任务 | grep -E '^- \[[ xX]\] T[0-9]+' || true)
-        NT=$(printf '%s\n' "$TASKS" | grep -c . || true)
-        PLAN=$(printf '%s\n' "$CONTENT" | sec 方案)
-        PLAN_TOP=$(printf '%s\n' "$PLAN" | grep -E '^(- |[0-9]+\. |### )' | head -n 12 | head_cut | indent)
-        WHAT=$(printf '%s\n' "$CONTENT" | sec 要做什么 | grep -v '^[[:space:]]*$' | head -n 3 | indent)
         STATE_FILE=docs/backlog.md; APPLY="set_backlog_state $FID 待确认 开发中"; AFTER=after_feature
         NEXT_AFTER="backlog 中 $FID 已改为“开发中”（与批准记录同一次提交），已在 feat/$FID 上：按 P7 连续执行任务"
         HASH=$(printf '%s\n' "$CONTENT" | sh swf/approval-hash.sh feature)
-        SUMMARY=$(printf '==== 待确认：%s（%s，提交 %s）====\n【要做什么】\n%s\n【验收标准】共 %s 条\n%s\n【方案要点】（共 %s 行，完整内容见 %s）\n%s\n【任务】共 %s 个\n%s\n批准后：脚本在同一次提交里把 backlog 中 %s 改为“开发中”，再从 main 拉出 feat/%s' \
-          "${TITLE:-$FID}" "$F" "$SHORT" "${WHAT:-  （空）}" "$N" "$(printf '%s\n' "$ACS" | sed 's/^- \[[ xX]\] //' | indent)" \
-          "$(printf '%s\n' "$PLAN" | grep -c .)" "$F" "${PLAN_TOP:-  （方案没有分条，见文件）}" \
-          "$NT" "$(printf '%s\n' "$TASKS" | sed 's/^- \[[ xX]\] //' | head_cut | indent)" "$FID" "$FID")
+        # 摘要用一个 awk 读一遍功能文件生成（少起进程）：第一行是 AC 条数，其余是摘要；没有 AC 时只输出 0。
+        #   要做什么：非空行的前 3 行；验收标准：全部 AC 原文；方案要点：以“- ”“1. ”“### ”开头的前 12 行（截到第一个“：（；。”之前）；
+        #   任务：全部任务标题（同样截断）
+        FSUM=$(printf '%s\n' "$CONTENT" | awk -v fid="$FID" -v f="$F" -v short="$SHORT" '
+          function cut(s,   p, i, j, n, d) {
+            p = length(s) + 1; n = split("：|（|；|。", d, "|")
+            for (i = 1; i <= n; i++) { j = index(s, d[i]); if (j > 1 && j < p) p = j }
+            return substr(s, 1, p - 1)
+          }
+          !title && /^# / { title = substr($0, 3) }
+          /^## / { sec = $0; next }
+          sec == "## 要做什么" && $0 !~ /^[[:space:]]*$/ && nw < 3 { what = what "\n  " $0; nw++ }
+          sec == "## 验收标准" && /^- \[[ xX]\] AC[0-9]+/ { l = $0; sub(/^- \[[ xX]\] /, "", l); acs = acs "\n  " l; na++ }
+          sec == "## 方案" {
+            if ($0 != "") npl++
+            if (/^(- |[0-9]+\. |### )/ && np < 12) { plan = plan "\n  " cut($0); np++ }
+          }
+          sec == "## 任务" && /^- \[[ xX]\] T[0-9]+/ { l = $0; sub(/^- \[[ xX]\] /, "", l); tasks = tasks "\n  " cut(l); nt++ }
+          END {
+            print na + 0
+            if (!na) exit
+            printf "==== 待确认：%s（%s，提交 %s）====\n【要做什么】%s\n【验收标准】共 %d 条%s\n【方案要点】（共 %d 行，完整内容见 %s）%s\n【任务】共 %d 个%s\n批准后：脚本在同一次提交里把 backlog 中 %s 改为“开发中”，再从 main 拉出 feat/%s",
+              (title != "" ? title : fid), f, short, (what != "" ? what : "\n  （空）"), na, acs,
+              npl, f, (plan != "" ? plan : "\n  （方案没有分条，见文件）"), nt, (tasks != "" ? tasks : "\n  "), fid, fid
+          }')
+        N=${FSUM%%"$NL"*}
+        [ "$N" -gt 0 ] || die "功能文件里没有 “- [ ] AC1 …” 格式的验收标准"
+        SUMMARY=${FSUM#*"$NL"}
         finish "$AF" feature "$FID" "$HASH" "批准 $N 条 AC 与方案、任务" "批准 AC（共 $N 条）与方案、任务" "approve: $FID 批准功能文件（$N 条 AC）"
         ;;
       --change)

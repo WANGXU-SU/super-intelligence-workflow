@@ -195,7 +195,7 @@ SWF_TEST_LIST_ONLY=1 sh tests/run.sh --changed  # 只列出会跑哪些测试，
 SWF_TEST_SERIAL=1 sh tests/run.sh               # 逐个串行运行（排查问题时）
 ```
 
-平时用 `--changed`，发版前再跑全部。`--changed` 按 `tests/run.sh` 里的对应表选测试：只改了页面、草稿、插件清单时只做版本检查；改了规则文档或 Skill 说明时跑 install、doctor 两个测试（约 40 秒，全部测试约 6 分钟）；改了某个脚本时跑用到它的测试；改了安装脚本、`init.sh` 或测试公共文件，或者遇到表里没有的脚本时，跑全部。新增脚本或测试时，记得在对应表里补一行。改了流程（谁在哪一步出手、哪里停下）时，同步改 `template/swf/flow.html` 里的步骤说明。
+平时用 `--changed`，发版前再跑全部。`--changed` 按 `tests/run.sh` 里的对应表选测试：只改了页面、草稿、插件清单时只做版本检查；改了规则文档或 Skill 说明时跑 install、doctor 两个测试（约 40 秒，全部测试约 4 分钟）；改了某个脚本时跑用到它的测试；改了安装脚本、`init.sh` 或测试公共文件，或者遇到表里没有的脚本时，跑全部。新增脚本或测试时，记得在对应表里补一行。改了流程（谁在哪一步出手、哪里停下）时，同步改 `template/swf/flow.html` 里的步骤说明。
 
 每次修改都要升版本号：运行 `sh scripts/bump-version.sh x.y.z`，它同时修改 `VERSION`、`template/swf/VERSION` 和各工具插件清单里的版本号，并用 `tests/check-version.sh` 校验一致；再在 `CHANGELOG.md` 中新增一节。插件方式安装的用户从 GitHub 的 main 分支拉取，改动推送到 main 后他们才能更新到。
 

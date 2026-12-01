@@ -86,25 +86,66 @@ if [ "${SWF_TEST_LIST_ONLY:-}" = 1 ]; then
 fi
 
 OUT=$(mktemp -d) || { printf '无法创建临时目录\n' >&2; exit 1; }
-i=0
-for t in $LIST; do
-  i=$((i + 1))
-  if [ "${SWF_TEST_SERIAL:-}" = 1 ]; then
-    { sh "$t" > "$OUT/$i.log" 2>&1; echo $? > "$OUT/$i.rc"; }
-  else
-    { sh "$t" > "$OUT/$i.log" 2>&1; echo $? > "$OUT/$i.rc"; } &
-  fi
-done
-wait
+# 运行一个测试文件，记下退出码和用时（秒）
+run_one() {
+  s0=$(date +%s)
+  sh "$1" > "$OUT/$2.log" 2>&1
+  echo $? > "$OUT/$2.rc"
+  echo $(( $(date +%s) - s0 )) > "$OUT/$2.sec"
+}
+# 打印一个已跑完的测试文件的结果：文件名、用时、它的全部输出
+show_one() {
+  printf '%s（%s 秒）\n' "$(basename "$1")" "$(cat "$OUT/$2.sec" 2>/dev/null)"
+  cat "$OUT/$2.log"
+  [ "$(cat "$OUT/$2.rc" 2>/dev/null)" = 0 ] || RC=1
+}
+T0=$(date +%s)
+N=0
+for t in $LIST; do N=$((N + 1)); done
+printf '开始运行 %s 个测试文件：%s\n' "$N" "$(for t in $LIST; do basename "$t" .test.sh; done | tr '\n' ' ')"
 
-i=0
-for t in $LIST; do
-  i=$((i + 1))
-  printf '%s\n' "$(basename "$t")"
-  cat "$OUT/$i.log"
-  [ "$(cat "$OUT/$i.rc" 2>/dev/null)" = 0 ] || RC=1
-done
+if [ "${SWF_TEST_SERIAL:-}" = 1 ]; then
+  i=0
+  for t in $LIST; do
+    i=$((i + 1))
+    run_one "$t" "$i"
+    show_one "$t" "$i"
+  done
+else
+  i=0
+  for t in $LIST; do
+    i=$((i + 1))
+    run_one "$t" "$i" &
+  done
+  # 哪个文件先跑完就先打印哪个；还在跑的，每 20 秒报一次已通过的项数（.sec 文件最后写，出现了就说明跑完了）
+  PRINTED=" "
+  LAST=$T0
+  while :; do
+    left=0; busy=""
+    i=0
+    for t in $LIST; do
+      i=$((i + 1))
+      case "$PRINTED" in *" $i "*) continue ;; esac
+      if [ -f "$OUT/$i.sec" ]; then
+        show_one "$t" "$i"
+        PRINTED="$PRINTED$i "
+      else
+        left=$((left + 1))
+        busy="$busy${busy:+、}$(basename "$t" .test.sh) $(grep -c '通过：' "$OUT/$i.log" 2>/dev/null || true) 项"
+      fi
+    done
+    [ "$left" -gt 0 ] || break
+    NOW=$(date +%s)
+    if [ $((NOW - LAST)) -ge 20 ]; then
+      printf '……已运行 %s 秒，还有 %s 个在跑（已通过：%s）\n' $((NOW - T0)) "$left" "$busy"
+      LAST=$NOW
+    fi
+    sleep 1
+  done
+  wait
+fi
 rm -rf "$OUT"
 
+printf '共用时 %s 秒\n' $(( $(date +%s) - T0 ))
 [ "$RC" -eq 0 ] && printf '全部通过\n' || printf '存在失败\n'
 exit "$RC"

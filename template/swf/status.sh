@@ -14,8 +14,14 @@ if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   exit 0
 fi
 
+# Windows 上每起一个进程（含 $(...) 子 shell）都要几十毫秒，本脚本尽量合并命令、少起进程
 BRANCH=$(git symbolic-ref --short HEAD 2>/dev/null || echo "DETACHED")
-DIRTY_COUNT=$(git status --porcelain | wc -l | tr -d ' ')
+# 一次 git status 同时得到：未提交的文件数，以及已跟踪的核心文档有没有未提交的修改
+# （如合并后改了 backlog 状态却没提交，下一步先提醒提交）
+eval "$(git -c core.quotepath=false status --porcelain 2>/dev/null | awk '
+  { n++ }
+  $1 != "??" && ($NF == "docs/open-questions.md" || $NF == "docs/project.md" || $NF == "docs/backlog.md") { u = u (u == "" ? "" : " ") $NF }
+  END { printf "DIRTY_COUNT=%d\nUNCOMMITTED_DOCS='\''%s'\''\n", n, u }')"
 HOOKS_PATH=$(git config core.hooksPath 2>/dev/null || echo "")
 if [ "$HOOKS_PATH" = "swf/hooks" ]; then
   HOOKS_STATE="enabled"
@@ -44,7 +50,7 @@ doc_status() {
     echo "缺失"
     return
   fi
-  st=$(printf '%s\n' "$content" | head -n 10 | awk '$0 == "状态：草稿" { print "草稿"; exit } $0 == "状态：已确认" { print "已确认"; exit }')
+  st=$(printf '%s\n' "$content" | awk 'NR > 10 { exit } $0 == "状态：草稿" { print "草稿"; exit } $0 == "状态：已确认" { print "已确认"; exit }')
   if [ -n "$st" ]; then
     echo "$st"
   else
@@ -96,9 +102,7 @@ doc_next() {
   esac
 }
 
-# 已跟踪的核心文档有未提交的修改（如合并后改了 backlog 状态却没提交）时，下一步先提醒提交
 DROPPED_RECORDS=""
-UNCOMMITTED_DOCS=$(git -c core.quotepath=false status --porcelain -- docs/open-questions.md docs/project.md docs/backlog.md 2>/dev/null | awk '$1 != "??" {print $NF}' | tr '\n' ' ' | sed 's/ *$//')
 
 printf 'branch: %s\n' "$BRANCH"
 printf 'dirty_files: %s\n' "$DIRTY_COUNT"
@@ -191,10 +195,22 @@ SUMMARY="阶段 E 功能开发｜功能 $FEAT_COUNTS 已完成"
 # docs/project.md §4 引用的脚本是否都存在（与 doctor.sh 4.1 相同的规则；看当前工作区）
 S4_MISSING=""
 if [ -f docs/project.md ]; then
-  for s in $(LC_ALL=C tr -d '\r' < docs/project.md \
-    | awk '/^## 4[.、． ]/ { f = 1; next } /^## / { f = 0 } f' \
-    | grep -o '`[^`]*`' | tr -d '`' | tr ' \t;|&' '\n\n\n\n\n' \
-    | grep -E '^(\./)?[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*\.(sh|ps1|cmd|bat|py)$' | sed 's#^\./##' | sort -u || true); do
+  # §4 里反引号中的每个词，是 .sh / .ps1 / .cmd / .bat / .py 路径的就检查（一个 awk 完成，少起进程）
+  for s in $(awk '
+    { sub(/\r$/, "") }
+    /^## 4[.、． ]/ { f = 1; next }
+    /^## / { f = 0 }
+    f {
+      line = $0
+      while (match(line, /`[^`]*`/)) {
+        code = substr(line, RSTART + 1, RLENGTH - 2); line = substr(line, RSTART + RLENGTH)
+        n = split(code, w, /[ \t;|&]+/)
+        for (i = 1; i <= n; i++) {
+          x = w[i]; sub(/^\.\//, "", x)
+          if (x ~ /^[A-Za-z0-9_.-]+(\/[A-Za-z0-9_.-]+)*\.(sh|ps1|cmd|bat|py)$/ && !(x in seen)) { seen[x] = 1; print x }
+        }
+      }
+    }' docs/project.md | sort || true); do
     [ -f "$s" ] || S4_MISSING="$S4_MISSING $s"
   done
   S4_MISSING=${S4_MISSING# }
@@ -232,12 +248,21 @@ pick_feature() {
     END { if (!found && first != "") print first }'
 }
 
-for st in "设计中" "待确认" "开发中" "阻塞" "未开始"; do
-  HIT=$(pick_feature "$st")
+# 按“设计中 → 待确认 → 开发中 → 阻塞 → 未开始”的顺序取第一个功能（同 pick_feature 的规则），只扫一遍表格
+HIT=$(printf '%s\n' "$BROWS" | awk -F"$SEP" '
+  BEGIN { n = split("设计中 待确认 开发中 阻塞 未开始", o, " ") }
+  NR > 1 {
+    for (k = 1; k <= n; k++) if ($3 == o[k]) {
+      if (!(k in h)) h[k] = $0
+      if (o[k] == "阻塞" && !(k in q) && index($4, "排队待恢复") > 0) q[k] = $0
+    }
+  }
+  END { for (k = 1; k <= n; k++) if (k in h) { print ((k in q) ? q[k] : h[k]); exit } }')
+for _ in once; do
   if [ -n "$HIT" ]; then
-    FID=$(printf '%s' "$HIT" | cut -d "$SEP" -f1)
-    FNAME=$(printf '%s' "$HIT" | cut -d "$SEP" -f2)
-    FNOTE=$(printf '%s' "$HIT" | cut -d "$SEP" -f4)
+    IFS=$SEP read -r FID FNAME st FNOTE <<EOF
+$HIT
+EOF
     printf 'active_feature: %s %s (%s)\n' "$FID" "$FNAME" "$st"
     SUMMARY="$SUMMARY｜$FID $FNAME（$st）"
 
@@ -300,13 +325,24 @@ for st in "设计中" "待确认" "开发中" "阻塞" "未开始"; do
         else
           AFC=$(git show "$FBRANCH:docs/approvals/$FID.md" 2>/dev/null | LC_ALL=C tr -d '\r' || true)
         fi
-        PENDING_CHANGE=$(printf '%s\n' "$FCONTENT" | awk '/^## 变更记录/{f=1;next} /^## /{f=0} f && index($0, "（待确认）") > 0 {c++} END{print c+0}')
-        UNCHECKED=$(printf '%s\n' "$FCONTENT" | awk '/^## 任务/{f=1;next} /^## /{f=0} f && /^- \[ \]/{c++} END{print c+0}')
-        LAST_PROG=$(printf '%s\n' "$FCONTENT" | awk '/^## 进度/{f=1;next} /^## /{f=0} f && /^- /{last=$0} END{print last}')
-        CHECKED=$(printf '%s\n' "$FCONTENT" | awk '/^## 任务/{f=1;next} /^## /{f=0} f && /^- \[[xX]\]/{c++} END{print c+0}')
+        # 一次读完功能文件要用的各项：变更记录里的待确认数、任务勾选情况、进度最后一行、审查次数、
+        # 已登记的返工次数、进度末尾连续几行“实际验证：…中断”
+        eval "$(printf '%s\n' "$FCONTENT" | awk '
+          /^## / { sec = $0; next }
+          index(sec, "## 变更记录") == 1 && index($0, "（待确认）") > 0 { pc++ }
+          index(sec, "## 任务") == 1 && /^- \[ \]/ { un++ }
+          index(sec, "## 任务") == 1 && /^- \[[xX]\]/ { ck++ }
+          index(sec, "## 审查记录") == 1 && /^### / { rv++ }
+          index(sec, "## 进度") == 1 && /^- / {
+            last = $0
+            if (/^- 返工：/) rw++
+            if (/^- 实际验证：/ && index($0, "，中断") > 0) intr++; else intr = 0
+          }
+          END {
+            gsub(/'\''/, "'\''\\'\'''\''", last)
+            printf "PENDING_CHANGE=%d\nUNCHECKED=%d\nCHECKED=%d\nHAS_REVIEW=%d\nREWORK_DONE=%d\nINTR=%d\nLAST_PROG='\''%s'\''\n", pc, un, ck, rv, rw, intr, last
+          }')"
         SUMMARY="$SUMMARY，任务 $CHECKED/$((CHECKED + UNCHECKED))"
-        HAS_REVIEW=$(printf '%s\n' "$FCONTENT" | awk '/^## 审查记录/{f=1;next} /^## /{f=0} f && /^### /{c++} END{print c+0}')
-        REWORK_DONE=$(printf '%s\n' "$FCONTENT" | awk '/^## 进度/{f=1;next} /^## /{f=0} f && /^- 返工：/{c++} END{print c+0}')
         printf 'feature_file: %s\n' "$FFILE"
         printf 'pending_change: %s\n' "$PENDING_CHANGE"
         printf 'unchecked_tasks: %s\n' "$UNCHECKED"
@@ -382,8 +418,7 @@ for st in "设计中" "待确认" "开发中" "阻塞" "未开始"; do
               ;;
             "- 代码审查："*没有问题*|"- 已处理审查："*) reverify_ac; next_step swf-5-deliver P12 "对 $FID 做实际验证$REVERIFY_NOTE$S4_P12_NOTE" ;;
             "- 实际验证："*，中断*)
-              # 进度末尾连续几行“实际验证：…中断”
-              INTR=$(printf '%s\n' "$FCONTENT" | awk '/^## 进度/{f=1;next} /^## /{f=0} f && /^- /{ if ($0 ~ /^- 实际验证：/ && index($0, "，中断") > 0) c++; else c = 0 } END{print c+0}')
+              # INTR：进度末尾连续几行“实际验证：…中断”（上面读功能文件时已算出）
               if [ "$INTR" -ge 2 ]; then
                 next_step swf-5-deliver P12 "$FID 的实际验证已连续中断 $INTR 次：停下把中断原因汇报给开发者，由他决定怎么处理，不要再自己重试"
               else

@@ -5,8 +5,10 @@ enter_new_repo
 
 out() { sh swf/status.sh; }
 has() { out | grep -qx "$1"; }
-# next <skill> <prompt>：校验 status.sh 给出的下一步
-next() { out | grep -qx "next_skill: $1" && out | grep -qx "next_prompt: $2"; }
+# next <skill> <prompt>：校验 status.sh 给出的下一步（只运行一次 status.sh）
+next() { o=$(out); printf '%s
+' "$o" | grep -qx "next_skill: $1" && printf '%s
+' "$o" | grep -qx "next_prompt: $2"; }
 
 expect_ok "安装后钩子已启用" has "hooks: enabled"
 expect_ok "输出工作流版本" has "swf_version: $(cat "$ROOT/VERSION")"
