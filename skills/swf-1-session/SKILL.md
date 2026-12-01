@@ -21,7 +21,7 @@ description: 【1 会话开始与交接】SWF 工作流：新会话开始时查�
      有进行中的功能分支（`feat/Fxxx`）时，提醒开发者：该分支上的 `swf/`、`AGENTS.md` 和提交钩子仍是旧版本，回到该分支后先执行 `git merge main`（提交 `merge: Fxxx 合并 main`）再继续。
    - `source-older <项目版本> <发布包版本>`：Skill 附带的发布包比项目旧。告诉开发者在 SWF 仓库重新运行 `install --user` 更新 Skill，然后照常继续；**不要**加 `--upgrade`（会被拒绝，以免降级）。
    - `warn <说明>`：原样转告开发者。
-   - `blocked <原因>` 或 `failed <说明>`：停止，原样转告原因，请开发者处理；已接入的项目可再运行 `sh swf/doctor.sh`，按它的修复建议处理。**不要绕过**：不要手动复制文件，也不要改用 `--force`。
+   - `blocked <原因>` 或 `failed <说明>`：停止，原样转告原因，请开发者处理；已接入的项目可再运行 `sh swf/doctor.sh`，按它的修复建议处理。**不要绕过**：不要手动复制文件，也不要改用 `--force`。唯一的例外是“找不到 SWF 发布包”：Skill 是用 `npx skills add` 这类只复制 `skills/` 的方式装的，弹框问开发者“下载发布包到 ~/.swf（推荐）/ 我自己处理”，同意后运行原因里给出的 `git clone` 命令，再重跑接入脚本。
 2. 本会话还没读过 `AGENTS.md` 时，先完整读一遍（`CLAUDE.md` / `GEMINI.md` 已把它自动加载进上下文时不要再读）。然后按 `AGENTS.md` §0「Skill 的执行方式」执行：重新运行 `sh swf/status.sh` 取得当前状态（会话开始时的 `[SWF]` 输出只用于第一次判断），说明本次执行的 Px 与依据，按 `swf/prompts/Px.md` 执行，做完一步接着做下一步，只在确认节点停下。
 
 ## 选择子步骤

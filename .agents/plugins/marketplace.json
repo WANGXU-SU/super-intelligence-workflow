@@ -1,0 +1,12 @@
+{
+  "name": "swf",
+  "interface": { "displayName": "SWF" },
+  "plugins": [
+    {
+      "name": "super-intelligence-workflow",
+      "source": { "source": "url", "url": "./" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Developer Tools"
+    }
+  ]
+}

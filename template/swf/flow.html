@@ -127,6 +127,20 @@ h3 { font-size: 20px; line-height: 1.4; }
 .gl-foot { border-top: 1px solid var(--line); padding: 12px 20px 14px; font: 400 12.5px/1.75 var(--mono); color: var(--ink-3); background: var(--s1); }
 .gl-foot b { font-weight: 400; color: var(--ink); }
 
+/* ---------- 逐步：分段与具体过程 ---------- */
+.phase { display: flex; align-items: baseline; gap: 14px; padding: 64px 0 16px; font-size: 13px; color: var(--ink-3); }
+.steps-head + .phase { padding-top: 0; }
+.phase b { font-size: 15px; font-weight: 600; color: var(--ink); }
+.st-do { list-style: none; counter-reset: sd; margin: 18px 0 6px 44px; padding: 14px 0 0; max-width: 34em; border-top: 1px dashed var(--line-2); font-size: 15px; line-height: 1.75; color: var(--ink-2); transition: color .3s; }
+.st-do::before { content: "具体过程"; display: block; margin-bottom: 4px; font-size: 12.5px; letter-spacing: .1em; color: var(--ink-3); }
+.st-do li { counter-increment: sd; position: relative; margin: 5px 0; padding-left: 30px; }
+.st-do li::before { content: counter(sd, decimal-leading-zero); position: absolute; left: 0; top: 0; font: 400 11.5px/26px var(--mono); color: var(--ink-3); }
+.st-do b { color: var(--ink); font-weight: 600; }
+.st-do code { color: var(--ink); }
+.st-do .say-it { background: var(--mark); color: var(--ink); padding: 0 .2em; border-radius: 2px; }
+.step.on .st-do { color: var(--ink); }
+.step.on .st-do li::before { color: var(--ink-2); }
+
 /* ---------- 全貌 ---------- */
 .map-band { background: var(--s1); }
 .map-svg { display: block; width: 100%; height: auto; overflow: visible; }
@@ -373,6 +387,8 @@ html:not(.js) .steps-grid { grid-template-columns: minmax(0, 760px); }
   .map-list li a { min-height: 48px; }
 }
 .sk-legend { display: none; margin: 16px 0 0; font-size: 13.5px; color: var(--ink-2); }
+@media (min-width: 1600px) { .st-do { font-size: 16px; } }
+@media (max-width: 760px) { .st-do { margin-left: 0; } .phase { padding-top: 48px; } }
 </style>
 </head>
 <body>
@@ -396,7 +412,7 @@ html:not(.js) .steps-grid { grid-template-columns: minmax(0, 760px); }
     <div class="hero-copy">
       <p class="kicker"><b>SWF 流程图解</b><span>以功能 F003 用户登录为例</span></p>
       <h1 id="heroTitle">一个功能怎么从一句需求<br>走到 main</h1>
-      <p class="lede">项目开头 4 步只做一次；之后每个功能都走同样的 8 步，同一时间只做一个。<mark>标黄的</mark>是需要你开口的地方，其余由 AI 连续完成。每一步都提交进 Git，换会话、换工具都能接着做。</p>
+      <p class="lede">先<a href="#setup-1">装好 Skill、接入项目</a>；项目开头 4 步只做一次；之后每个功能都走同样的 8 步，同一时间只做一个。<mark>标黄的</mark>是需要你开口的地方，其余由 AI 连续完成。每一步都提交进 Git，换会话、换工具都能接着做。</p>
       <dl class="facts">
         <div><dt>3 次 <i></i><i></i><i></i></dt><dd>每个功能你开口的次数：回答起草时的问题、确认功能文件、试用后说“通过，合并”</dd></div>
         <div><dt>P7 → P12</dt><dd>执行任务、代码审查、实际验证、写验收报告，中间不停下问你</dd></div>
@@ -452,7 +468,7 @@ html:not(.js) .steps-grid { grid-template-columns: minmax(0, 760px); }
   <div class="wrap">
     <div class="sec-head">
       <h2>12 步，分两段</h2>
-      <p>项目开头的 4 步在 main 上做完，之后不再回来。功能清单确认后，每个功能按同样的 8 步走一圈：起草、确认、执行、审查、验证、试用、合并，回到 main 再开始下一个。点任意一步，看它的细节。</p>
+      <p>项目开头的 4 步在 main 上做完，之后不再回来。功能清单确认后，每个功能按同样的 8 步走一圈：起草、确认、执行、审查、验证、试用、合并，回到 main 再开始下一个。点任意一步，看它的细节。开始之前的安装与接入（S1–S4）放在下面逐步说明的最前面。</p>
     </div>
 
     <svg class="map-svg" id="mapSvg" viewBox="0 0 1180 430" role="img" aria-labelledby="mapTitle">
@@ -542,80 +558,242 @@ html:not(.js) .steps-grid { grid-template-columns: minmax(0, 760px); }
     <div class="steps-grid">
       <div class="step-list" id="stepList">
         <div class="steps-head">
-          <h2>跟着 F003 走一遍</h2>
-          <p>每一步写清谁做什么、什么时候停下，旁边是这一步动到的文件，内容随步骤累积。默认只显示改动的几行，新增的行左边有一道竖线，<mark>标黄的</mark>是你说的话。</p>
+          <h2>从安装到合并，跟着 F003 走一遍</h2>
+          <p>每一步先用三句话写清谁做什么、什么时候停下，下面的“具体过程”按顺序列出 AI 实际执行的每个动作；旁边是这一步动到的文件，内容随步骤累积。默认只显示改动的几行，新增的行左边有一道竖线，<mark>标黄的</mark>是你说的话。</p>
         </div>
-        <article class="step" id="step-0" data-k="0">
+        <div class="phase"><b>开始之前</b>安装每台电脑一次，接入每个项目一次</div>
+        <article class="step" id="setup-1" data-k="0">
+          <header class="st-h"><span class="st-n">S1</span><h3>安装插件</h3><mark class="st-you">你运行两条命令</mark><p class="st-meta"><span>每个工具一次</span><code>/plugin install</code></p></header>
+          <p><b>AI 做什么。</b>这一步由 AI 工具自己的插件功能完成：从 GitHub 拉取 SWF 仓库，6 个 Skill 一起装好，Claude Code 还会装上会话启动钩子。以后由工具负责更新。</p>
+          <p><b>你做什么。</b>装好 Git，在你用的 AI 工具里添加 SWF 的插件市场，再安装插件。例如 Claude Code 里依次输入 <code>/plugin marketplace add WANGXU-SU/super-intelligence-workflow</code> 和 <code>/plugin install super-intelligence-workflow@swf</code>。</p>
+          <p><b>什么时候停下。</b>工具可能问你装到用户级还是项目级，选用户级，所有项目都能用。</p>
+          <ol class="st-do">
+            <li>检查环境：<code>git --version</code>。Windows 装 Git for Windows，它自带 SWF 脚本要用的 <code>sh</code>；PowerShell 里找不到 <code>sh</code> 时，SWF 脚本改用 <code>powershell -NoProfile -File swf/sh.ps1 swf/&lt;脚本&gt;</code>。不要用 <code>bash</code>，它在 Windows 上可能指向 WSL。</li>
+            <li>按你用的工具运行安装命令。Codex、Copilot CLI、Grok、Factory Droid 和 Claude Code 一样，先 <code>marketplace add</code> 再 <code>install</code>；Gemini CLI、Qwen Code 用 <code>extensions install</code>，Antigravity、Devin、Kimi 用各自的 <code>plugin install</code>，Cursor 用 <code>/add-plugin</code> 或从 GitHub 仓库导入。每个工具的命令见仓库 README 的“安装”。</li>
+            <li>工具读取仓库根目录里属于自己的清单：<code>.claude-plugin/</code>、<code>.codex-plugin/</code>、<code>.cursor-plugin/</code>、<code>.grok-plugin/</code>、<code>gemini-extension.json</code> 等，从清单找到 <code>skills/</code> 下的 6 个 Skill。</li>
+            <li>插件把整个仓库装下来，里面有完整的发布包，S3 接入项目时直接用它，不用再下载。</li>
+            <li>用好几个工具时，每个工具各装一次；同一个工具只装一种，插件和脚本都装会读到两份 Skill。</li>
+            <li>打开 AI 工具输入 <code>/</code>，能看到 <code>swf-1-session</code> 到 <code>swf-6-change</code>，描述开头的【】里是中文名。</li>
+            <li>没有插件机制的工具（OpenCode、Cline、Roo Code、Kilo Code、Kiro、Amp 等）用通用方式：<code>npx skills add WANGXU-SU/super-intelligence-workflow -g -a &lt;工具名&gt;</code>，或克隆仓库后运行 <code>install.ps1 --user --tools codex</code> 装到 <code>~/.agents/skills</code>。前一种只复制 <code>skills/</code>，第一次接入时 AI 会提示下载发布包到 <code>~/.swf</code>。</li>
+            <li>修改 SWF 本身时，用 <code>install.ps1 --user --link</code> 把 Skill 链接回仓库，改完立即生效，不用发版。</li>
+          </ol>
+        </article>
+        <article class="step" id="setup-2" data-k="1">
+          <header class="st-h"><span class="st-n">S2</span><h3>会话启动钩子</h3><p class="st-meta"><span>Claude Code 插件已自带</span><code>hooks/hooks.json</code></p></header>
+          <p><b>AI 做什么。</b>以后每次开新会话，钩子自动在项目里运行 <code>swf/status.sh</code>，把阶段、下一步和进度作为 <code>[SWF]</code> 上下文交给 AI，不用指望它记得先跑。</p>
+          <p><b>你做什么。</b>用插件装的 Claude Code 不用做任何事。用脚本装的 Claude Code，才需要把 <code>SessionStart</code> 这段配置手动加进 <code>~/.claude/settings.json</code>。</p>
+          <p><b>什么时候停下。</b>不停。没接入 SWF 的目录里钩子什么也不输出，也不会阻断会话。</p>
+          <ol class="st-do">
+            <li>插件里的 <code>hooks/hooks.json</code> 在会话开始时运行 <code>swf-1-session/scripts/session-start.sh</code>；手动配置时，命令指向 Skill 目录下的同一个脚本。</li>
+            <li>新开会话时，钩子先找到项目的 Git 根目录，确认有 <code>swf/status.sh</code> 和 <code>AGENTS.md</code> 才运行 <code>status.sh</code>，只取前 40 行。</li>
+            <li>输出以 <code>[SWF]</code> 开头交给 AI：先读 <code>AGENTS.md</code>，把 <code>summary</code> 一行告诉你，再按 <code>next_skill</code> 和 <code>next_prompt</code> 说下一步。</li>
+            <li>这份快照只用于本会话第一次判断。之后再说“继续”、有过提交或切换分支，AI 都会重新运行 <code>status.sh</code>。</li>
+            <li>其他工具不依赖这个钩子：AI 按 <code>AGENTS.md</code> §0 在会话开始时自己运行 <code>status.sh</code>，效果一样。</li>
+          </ol>
+        </article>
+        <article class="step" id="setup-3" data-k="2">
+          <header class="st-h"><span class="st-n">S3</span><h3>接入项目并初始化</h3><mark class="st-you">你说“现在到哪了”</mark><p class="st-meta"><code>swf-1-session</code><span>接入</span><code>main</code></p></header>
+          <p><b>AI 做什么。</b>发现项目里没有 <code>AGENTS.md</code> 或 <code>swf/</code>，运行 Skill 自带的 <code>onboard.sh</code>：复制规则文件和 <code>swf/</code>，再运行 <code>sh swf/init.sh</code>，生成项目自己的目录、脚本和本机配置，启用提交钩子。</p>
+          <p><b>你做什么。</b>在项目目录（一个 Git 仓库，或空目录）里打开 AI 工具，调用 <code>swf-1-session</code>，或者直接说“现在到哪了”。</p>
+          <p><b>什么时候停下。</b>已有不是 SWF 的 <code>AGENTS.md</code>、目录不是 Git 仓库又不为空、找不到发布包时，一个文件都不改，交给你决定。</p>
+          <ol class="st-do">
+            <li><code>onboard.sh</code> 定位项目根目录：在 Git 仓库里取仓库根，否则取当前目录；拒绝在用户主目录、磁盘根目录和 SWF 仓库本身里安装。</li>
+            <li>找发布包，顺序是环境变量 <code>SWF_HOME</code> → Skill 附带的 <code>swf-dist/</code> → 插件或 SWF 仓库根目录 → <code>~/.swf</code>；都没有时提示你下载一份到 <code>~/.swf</code>。</li>
+            <li>复制 <code>AGENTS.md</code>（常驻规则）、<code>CLAUDE.md</code> 和 <code>GEMINI.md</code>（各一行 <code>@AGENTS.md</code>，转发到常驻规则）和整个 <code>swf/</code>。你已有自己的 <code>CLAUDE.md</code> 时保留原文件，提示补一行 <code>@AGENTS.md</code>。</li>
+            <li>运行 <code>init.sh</code>：目录还不是 Git 仓库时 <code>git init -b main</code>；建 <code>docs/inputs/</code>、<code>docs/features/</code>、<code>scripts/</code>，加 <code>--with-ui</code> 再建设计图目录，加 <code>--with-standards</code> 再建 <code>docs/standards/</code>。</li>
+            <li>生成 <code>docs/inputs/README.md</code>（该放什么材料、不该放什么，末尾一张“材料说明”表）和 <code>scripts/project-checks.sh</code>（项目红线检查的骨架，F001 再补内容）。</li>
+            <li>生成本机配置 <code>.swf.local.md</code>，里面是子代理、审查方式、批准方式、弹框提问等开关；<code>.gitignore</code> 追加 <code>spike/</code> 与 <code>.swf.local.md</code>，<code>.gitattributes</code> 让脚本和钩子保持 LF 换行。</li>
+            <li>没有 <code>.claude/settings.json</code> 时生成一份，禁止 Claude Code 用编辑工具改 <code>docs/approvals/</code>。</li>
+            <li><code>git config core.hooksPath swf/hooks</code>，启用 <code>pre-commit</code> 和 <code>commit-msg</code>，之后每次提交都会被检查。<code>init.sh</code> 可以重复运行，已有的文件不覆盖。</li>
+            <li>不想让 AI 接入，也可以在 SWF 仓库目录运行 <code>install.ps1 &lt;项目目录&gt;</code>（可加 <code>--with-ui</code>、<code>--with-standards</code>），效果相同。</li>
+          </ol>
+        </article>
+        <article class="step" id="setup-4" data-k="3">
+          <header class="st-h"><span class="st-n">S4</span><h3>提交并看进度</h3><mark class="st-you">你选“提交”</mark><p class="st-meta"><code>swf-1-session</code><span>P0</span><code>main</code></p></header>
+          <p><b>AI 做什么。</b>列出接入新增的文件，问你“提交”还是“我先看看”。提交后运行 <code>sh swf/status.sh</code>，把 <code>summary</code> 一行原样告诉你，并给出下一步。</p>
+          <p><b>你做什么。</b>看一眼文件清单，选“提交”。</p>
+          <p><b>什么时候停下。</b>你选之前不会提交。</p>
+          <ol class="st-do">
+            <li>按归属说明新增的文件：SWF 的（<code>AGENTS.md</code>、两个转发文件、<code>swf/</code>，升级时整体替换，不要往里写项目内容）、项目的（<code>docs/</code>、<code>scripts/</code>、<code>.claude/settings.json</code>，归你）、只在本机的（<code>.swf.local.md</code>，不入 Git）。</li>
+            <li>你选 <span class="say-it">“提交”</span> 后提交 <code>chore: 初始化工作流与项目目录</code>。</li>
+            <li>运行 <code>status.sh</code>，告诉你现在是阶段 A、还没有需求材料，下一步把材料放进 <code>docs/inputs/</code>。</li>
+            <li>出问题时：报 <code>hooks: disabled</code>（新克隆的仓库常见）就再跑一次 <code>init.sh</code>；<code>dirty_files</code> 大于 0 先说明有未提交的改动；脚本出错就跑 <code>sh swf/doctor.sh</code>，它逐项检查接入文件、<code>main</code> 分支、钩子、换行符和各工具的 Skill 版本，并给出修复办法。</li>
+            <li>以后 SWF 更新了：项目里的 <code>swf/</code> 是副本，不会自己变。调用 <code>swf-1-session</code> 时发现版本落后，它会列出“升级后有什么不同”，推荐“升级并提交”，<code>docs/</code> 和你的脚本不动。</li>
+          </ol>
+        </article>
+        <div class="phase"><b>项目开头</b>只做一次，都在 main 上</div>
+        <article class="step" id="step-0" data-k="4">
           <header class="st-h"><span class="st-n">01</span><h3>准备材料</h3><mark class="st-you">你放材料</mark><p class="st-meta"><code>swf-1-session</code><span>A</span><code>main</code></p></header>
-          <p><b>AI 做什么。</b>运行 <code>sh swf/init.sh</code>，建出 <code>docs/</code>、<code>scripts/project-checks.sh</code> 和本机配置 <code>.swf.local.md</code>，启用提交钩子，列出新文件问你是否提交。用 <code>swf-1-session</code> 时，接入和初始化一步完成。</p>
+          <p><b>AI 做什么。</b>接入和初始化已在 <a href="#setup-3">S3</a> 完成：<code>docs/</code>、<code>scripts/project-checks.sh</code>、<code>.swf.local.md</code> 和提交钩子都已就位。这一步 AI 只等你放材料，你说“继续”后检查 <code>docs/inputs/</code> 有没有材料，决定梳理还是访谈。</p>
           <p><b>你做什么。</b>把需求材料放进 <code>docs/inputs/</code>（设计图放 <code>ui/</code>，行业协议放 <code>docs/standards/</code>），选“提交”。没有现成材料也行，下一步 AI 会逐题问你。</p>
           <p><b>什么时候停下。</b>初始化完就停，等你放材料。</p>
+          <ol class="st-do">
+            <li>你把需求说明、PRD、会议纪要、示例数据等放进 <code>docs/inputs/</code>；设计图按要求放 <code>docs/inputs/ui/exact/</code>（1:1 还原）或 <code>ui/reference/</code>（风格参考），行业标准、协议放 <code>docs/standards/</code>。</li>
+            <li>在 <code>docs/inputs/README.md</code> 末尾的“材料说明”表里登记每份文件：内容、还原要求、重点看哪几章。整本文件只有部分相关时，只放相关章节或注明章节。</li>
+            <li>不要放：商务报价和资质、同一文件的旧版本、别的项目的资料、密码和密钥（写“另行提供”）。线上设计稿和 <code>.fig</code>、<code>.psd</code> 不入 Git，只登记链接。</li>
+            <li>你说 <span class="say-it">“继续”</span>。AI 重新运行 <code>status.sh</code>：<code>docs/inputs/</code> 里有了材料，<code>next_prompt</code> 变成 P1，切到 <code>swf-2-plan</code>。</li>
+            <li>没有现成材料（自研、内部项目）也直接说“继续”，P1 会改为一题一题访谈你，整理出 <code>docs/inputs/requirements.md</code>。</li>
+          </ol>
         </article>
-        <article class="step" id="step-1" data-k="1">
+        <article class="step" id="step-1" data-k="5">
           <header class="st-h"><span class="st-n">02</span><h3>梳理需求</h3><mark class="st-you">你逐项回答</mark><p class="st-meta"><code>swf-2-plan</code><span>P1</span><code>main</code></p></header>
           <p><b>AI 做什么。</b>通读材料，把缺的、模糊的写成待确认事项，每项附一个“答复前先这样做”的临时方案，起草 <code>docs/open-questions.md</code>。审阅时先用几句话复述它对需求的理解，请你纠正。</p>
           <p><b>你做什么。</b>一次一项地选：按临时方案做、直接给答案，或删掉这项。要问需求方的，用 <code>sh swf/export-questions.sh</code> 导出清单发过去。</p>
           <p><b>什么时候停下。</b>每项都等你明确选择，只回“好”“继续”不算。全部过完你说“确认”，<code>approve.sh</code> 记下你的原话，同一次提交把状态改为“已确认”。</p>
+          <ol class="st-do">
+            <li>AI 先检查材料本身：需求有没有缺、有没有无关、重复或过大的文件，有问题先告诉你。约束、环境缺了不停下，记成疑点。</li>
+            <li>没有材料时，一题一题问你，整理出 <code>docs/inputs/requirements.md</code> 提交，再把各章要点全部列出请你确认，有疑问的章节逐章问。</li>
+            <li>把疑点整理成待确认事项，每项写编号、事项、是否优先、答复状态和一个具体的临时方案，起草 <code>docs/open-questions.md</code>（<code>状态：草稿</code>）并提交到 main。</li>
+            <li>审阅第 0 项：用几句话复述系统目标、要对接的外部系统和硬性约束，请你纠正，并问你还有没有要补的。</li>
+            <li>从 Q1 开始逐项问，每项给候选答案：“先按临时方案做”“我知道答案”“不用问需求方，删除”。你的选择由 AI 写回文件。</li>
+            <li>要问需求方的，运行 <code>sh swf/export-questions.sh</code> 导出“待答复”清单发出去；答复回来后说“需求方答复了”，走 <code>swf-6-change</code>（P15）登记。</li>
+            <li>全部过完，AI 运行 <code>sh swf/approve.sh</code> 给你看摘要；你说 <span class="say-it">“确认”</span>，脚本把原话和内容指纹记进 <code>docs/approvals/</code>，同一次提交把状态改为 <code>已确认</code>，接着进入 P2。</li>
+          </ol>
         </article>
-        <article class="step" id="step-2" data-k="2">
+        <article class="step" id="step-2" data-k="6">
           <header class="st-h"><span class="st-n">03</span><h3>技术方案</h3><mark class="st-you">你整体审阅</mark><p class="st-meta"><code>swf-2-plan</code><span>P2</span><code>main</code></p></header>
           <p><b>AI 做什么。</b>按后端、前端、基础设施和编码规范给出完整选型表，每行写精确版本和理由，关键组件查官方来源核实仍在维护、没有未修复的高危漏洞。定下 §4 的四条命令：一键启动、快速验证、全量验证、冒烟测试。只读核对本机工具版本，不装也不改。</p>
           <p><b>你做什么。</b>看完整的表（AI 会在回复里全部列出，不只给摘要），回复“整体采用”，或点名要调整的几项。</p>
           <p><b>什么时候停下。</b>技术选型、新依赖、本机版本不符怎么处理，都由你定。</p>
+          <ol class="st-do">
+            <li>AI 以已确认的 <code>open-questions.md</code> 为基础：已答复的当约束，待答复的按临时方案设计。只有缺少会根本改变方案的硬约束时才先问你。</li>
+            <li>按后端、前端、基础设施列选型表，每个能力单独一行，写精确版本和理由。</li>
+            <li>关键组件（框架、数据库与驱动、ORM、认证、加密、前端框架、UI 组件库、构建工具、运行环境）逐项查官方来源：近 12 个月有正式发布、用稳定版或 LTS、没有未修复的高危漏洞；查不到的标“未核实”。</li>
+            <li>每种手写代码的语言定一套编码规范（写版本和链接），能自动检查的配上检查工具，接入快速验证。</li>
+            <li>写出 §4 的四条命令：一键启动、快速验证、全量验证、冒烟测试；有前端时再写“前端约定”，并列出项目红线。</li>
+            <li>只读核对本机工具的路径、版本和实际生效的配置（依赖缓存、镜像源等），不满足的列出来由你决定，不自行安装或修改。</li>
+            <li>写入 <code>docs/project.md</code> 并提交，然后在回复里完整列出全部方案表和本机核对表，标出高风险、未核实和依赖待确认事项的行，末尾给编号选项。</li>
+            <li>你回复 <span class="say-it">“整体采用”</span> 或点名要改的几行，改完再给你看。确认后 <code>approve.sh</code> 记录批准、改状态。</li>
+          </ol>
         </article>
-        <article class="step" id="step-3" data-k="3">
+        <article class="step" id="step-3" data-k="7">
           <header class="st-h"><span class="st-n">04</span><h3>功能清单</h3><mark class="st-you">你确认</mark><p class="st-meta"><code>swf-2-plan</code><span>P3</span><code>main</code></p></header>
           <p><b>AI 做什么。</b>拆成几天内能独立开发、独立验收的功能。新项目的 F001 固定是工程脚手架，负责把 §4 的命令全部建出来；每项写明对应的需求章节、前置依赖和排序理由。</p>
           <p><b>你做什么。</b>看完整的功能表，只对标出来有争议的几项逐个回答，其余一次确认。</p>
           <p><b>什么时候停下。</b>拆分或排序有争议，或者依赖还没答复的事项时。</p>
+          <ol class="st-do">
+            <li>AI 把需求拆成功能：每个功能几天内能独立开发、独立验收。新项目的 F001 固定是工程脚手架，负责把 §4 的四条命令都建出来、能跑通。</li>
+            <li>每个功能写明编号、名称、对应的需求章节、前置依赖、受哪些待确认事项影响，以及排序理由。</li>
+            <li>写入 <code>docs/backlog.md</code>（所有功能的状态只记在这里），提交到 main。</li>
+            <li>回复里先给完整的功能表：按什么拆、为什么这样排、哪些受待确认事项影响。</li>
+            <li>只把需要你判断的几项（拆分或排序有争议、依赖待确认事项、范围和需求章节对不上）一个一个问，其余请你一次确认。</li>
+            <li>你说 <span class="say-it">“确认”</span>，<code>approve.sh</code> 记录批准，backlog 改为 <code>已确认</code>。<code>status.sh</code> 进入阶段 E，下一步是起草第一个功能。</li>
+          </ol>
         </article>
-        <article class="step" id="step-4" data-k="4">
+        <div class="phase"><b>每个功能</b>8 步循环，F003 用户登录</div>
+        <article class="step" id="step-4" data-k="8">
           <header class="st-h"><span class="st-n">05</span><h3>起草功能文件</h3><mark class="st-you">你回答问题</mark><p class="st-meta"><code>swf-3-feature</code><span>P5</span><code>main</code></p></header>
           <p><b>AI 做什么。</b>自己读这个功能对应的需求原文、<code>docs/project.md</code> 和相关代码，逐题问清边界和业务规则，每题附推荐答案；写出要做什么、验收标准（AC）、方案和 3–5 个任务，运行 <code>check-feature.sh</code> 自查，把 backlog 改为“待确认”，提交到 main。</p>
           <p><b>你做什么。</b>逐题回答，可以直接选推荐答案。说了要问几题就会问完，不会替你定。</p>
           <p><b>什么时候停下。</b>每道题都等你回答。写完不另起一轮，直接在同一条回复里给出下一步的确认摘要。</p>
+          <ol class="st-do">
+            <li>AI 在 main 上取 backlog 里下一个功能（这里是 F003），自己读它对应的需求原文，再读 <code>project.md</code>、<code>open-questions.md</code>、相关的标准和设计图；现有代码可以交给只读子代理调研，带回结论和文件路径。</li>
+            <li>预告要问几题，然后一题一题问边界、业务规则和验收标准，每题附推荐答案（这里问了 4 题）。你回“继续”不算回答，会重问。</li>
+            <li>方案没把握的地方，可以在 <code>spike/</code> 里写探索代码验证，结论写进“方案”，代码不提交。</li>
+            <li>按模板写 <code>docs/features/F003-user-login.md</code>：要做什么、AC（每条都是可观察的行为）、方案（注明依据的需求章节和规范条款）、3–5 个任务（每个写清覆盖哪些 AC、怎么验证）。涉及待确认事项的写明临时处理，记进“问题”。</li>
+            <li>运行 <code>sh swf/check-feature.sh F003</code> 做开发前文档检查，再做语义自查，必须改的先改好。</li>
+            <li>把 backlog 里 F003 改为 <code>待确认</code>，和功能文件一起提交（中途要结束会话时先标 <code>设计中</code>，下次续写）。</li>
+            <li>不另起一轮，同一条回复里运行 <code>sh swf/approve.sh F003</code>，进入第 06 步的审阅。</li>
+          </ol>
         </article>
-        <article class="step" id="step-5" data-k="5">
+        <article class="step" id="step-5" data-k="9">
           <header class="st-h"><span class="st-n">06</span><h3>审阅并确认</h3><mark class="st-you">你说“确认”</mark><p class="st-meta"><code>swf-3-feature</code><span>P6</span><code>main → feat/F003</code></p></header>
           <p><b>AI 做什么。</b>运行 <code>sh swf/approve.sh F003</code>，把全部 AC、方案要点和任务原样贴出，另列每条 AC 怎么验证、需要你判断的点。你确认后，脚本记下你的原话和内容指纹，同一次提交把 backlog 改为“开发中”，再拉出 <code>feat/F003</code>。</p>
           <p><b>你做什么。</b>看一遍摘要，没问题回复“确认”；要改就说改哪一条，改完会重新给你看。</p>
           <p><b>什么时候停下。</b>这是开发前最后一次确认。之后到试用之前，只在必须停下的情况才会再问你。</p>
+          <ol class="st-do">
+            <li>回复里原样贴出 <code>approve.sh</code> 的摘要：全部 AC、方案要点、任务标题，末尾一行“批准后：……”写明脚本会改什么。</li>
+            <li>另外列出每条 AC 打算怎么验证、需要你判断的点（没有写“无”）、AI 的默认假设和文档检查结果。</li>
+            <li>要改：你说“我要改第 x 条”，AI 改功能文件并提交（状态仍是“待确认”），重新运行 <code>approve.sh</code> 给你看新摘要。给你看过之后内容又改了，必须重新看。</li>
+            <li>没问题：你说 <span class="say-it">“确认”</span>。AI 运行 <code>approve.sh F003 --chat &lt;版本码&gt; "确认"</code>，把原话和内容指纹写进 <code>docs/approvals/F003.md</code>。</li>
+            <li>同一次提交里，脚本把 backlog 改为 <code>开发中</code>，接着从 main 拉出并切到 <code>feat/F003</code>。<code>pre-commit</code> 只认指纹一致的批准记录，AI 没法替你批。</li>
+            <li>不停下，接着执行 P7。</li>
+          </ol>
         </article>
-        <article class="step" id="step-6" data-k="6">
+        <article class="step" id="step-6" data-k="10">
           <header class="st-h"><span class="st-n">07</span><h3>执行任务</h3><p class="st-meta"><code>swf-3-feature</code><span>P7</span><code>feat/F003</code></p></header>
           <p><b>AI 做什么。</b>按任务写代码，能自动化验证的 AC 在同一个任务里写测试一起跑。每个任务跑完自己的快速验证就提交一次，提交说明带 F003。修缺陷时先写能复现的测试，确认失败再修。</p>
           <p><b>你做什么。</b>不用操作。想逐个检查改动时，可以让它一次只做一个任务。</p>
           <p><b>什么时候停下。</b>要加新依赖，要改表结构、接口、方案或 AC，或者同一个问题修了 3 次还不行。</p>
+          <ol class="st-do">
+            <li>在 <code>feat/F003</code> 上按顺序取第一个未勾选的任务。</li>
+            <li>写实现；能自动化验证的 AC 在同一个任务里写测试，写完一起跑。</li>
+            <li>只跑任务里写的验证（快速验证或本任务相关的测试），前台运行、加安静参数，只看结果和报错；全量验证留到第 10 步。</li>
+            <li>勾选前逐项核对任务描述和“方案”里点名的依赖、文件、配置都已实现；和方案不一致就算“要改方案”，停下标“（待确认）”。</li>
+            <li>勾选任务，在“进度”追加一行，提交一次，首行带编号，如 <code>feat(auth): F003 登录接口与密码校验</code>（<code>commit-msg</code> 钩子会检查）。</li>
+            <li>修复缺陷时（审查、验证或试用发现的），先写能复现的测试、确认失败，再修到通过，进度行末尾附复现记录。</li>
+            <li>重复到任务全部勾完，用几行汇总每个任务的提交号和验证结果，接着进入审查。</li>
+          </ol>
         </article>
-        <article class="step" id="step-7" data-k="7">
+        <article class="step" id="step-7" data-k="11">
           <header class="st-h"><span class="st-n">08</span><h3>代码审查</h3><p class="st-meta"><code>swf-4-review</code><span>P10</span><code>feat/F003</code></p></header>
-          <p><b>AI 做什么。</b>派一个没参与编码的只读子代理审 diff：方案有没有落地，每条 AC 的实现和测试在哪一行，有没有违反红线和编码规范。主会话同时跑全量验证，结果留给实际验证复用。</p>
+          <p><b>AI 做什么。</b>派一个没参与编码的只读子代理审 diff：方案里写的是否都已实现，每条 AC 的实现和测试在哪一行，有没有违反红线和编码规范。主会话同时跑全量验证，结果留给实际验证复用。</p>
           <p><b>你做什么。</b>不用操作。</p>
           <p><b>什么时候停下。</b>不停。结论写进功能文件的审查记录。</p>
+          <ol class="st-do">
+            <li>AI 派一个不带编码上下文的只读子代理，交给它填好的 P10 提示词。不能派子代理时，在当前会话说一句“切换为审查人视角”，只依据 diff 和文档审。</li>
+            <li>审查人读 <code>project.md</code>（红线、编码规范）和功能文件，记下开始时的提交号，看 <code>git diff main...HEAD</code> 和 <code>git log --oneline main..HEAD</code>。</li>
+            <li>逐项核对：方案和选型里点名的依赖、配置、接口是否真的存在且一致；每条 AC 的实现和测试在哪个文件哪一行（填“AC 核对”表）；测试断言是否落在 AC 的预期上；有没有违反编码规范、红线、标准原文和前端约定；边界、空值、并发、事务、异常和权限。</li>
+            <li>与此同时，主会话按 §4 原文跑全量验证和冒烟测试，记下命令、关键输出和提交号，先不写进文件。</li>
+            <li>审查人把问题表和“AC 核对”表追加进“审查记录”，进度追加一行，提交 <code>docs: F003 第 1 次代码审查</code>。没有问题就写“没有问题”，不凑数。</li>
+          </ol>
         </article>
-        <article class="step" id="step-8" data-k="8">
+        <article class="step" id="step-8" data-k="12">
           <header class="st-h"><span class="st-n">09</span><h3>处理审查</h3><p class="st-meta"><code>swf-4-review</code><span>P11</span><code>feat/F003</code></p></header>
           <p><b>AI 做什么。</b>每条意见先看代码或复现核实，成立的才加修复任务（这里是 T5：并发请求下失败计数会丢）。只改一处逻辑、补了复现测试的，自查后登记免复审；改动大的再走一轮复审。</p>
           <p><b>你做什么。</b>不用操作，除非它停下问你。</p>
           <p><b>什么时候停下。</b>有意见核实后不成立、部分成立，或者要改方案时，附上证据请你决定。</p>
+          <ol class="st-do">
+            <li>AI 回到开发视角，逐条读审查意见。意见是线索不是指令，每条先看代码或复现核实，附上证据。</li>
+            <li>每条给出结论：成立、部分成立、不成立。</li>
+            <li>全部成立、不用改方案：把修复任务加进“任务”（这里新增 T5），进度追加“已处理审查：第 1 次，新增 T5”，提交，回到 P7 执行。</li>
+            <li>有不成立、部分成立或要改方案的：在回复里逐条列“意见 → 证据 → 结论 → 拟定任务”，用编号选项请你决定，确认后再写入。</li>
+            <li>修完后看 <code>status.sh</code> 的 <code>fix_scope</code>（审查后改了哪些文件），对照 diff 判断要不要复审。</li>
+            <li>只改一处逻辑且补了复现测试、只改格式注释文案、只改测试和验证脚本：登记免复审并写明理由。改了多个文件、接口或设计：走第 2 次审查，只审新改动。你对免复审有异议，说一声就改为复审。</li>
+          </ol>
         </article>
-        <article class="step" id="step-9" data-k="9">
+        <article class="step" id="step-9" data-k="13">
           <header class="st-h"><span class="st-n">10</span><h3>实际验证</h3><p class="st-meta"><code>swf-5-deliver</code><span>P12</span><code>feat/F003</code></p></header>
           <p><b>AI 做什么。</b>按 <code>docs/project.md</code> §4 的原文跑全量验证和冒烟测试，自动化覆盖不到的 AC 一键启动系统手工验证，每条写下证据。全部通过就在同一次提交里写验收报告，附上试用步骤和合并摘要。</p>
           <p><b>你做什么。</b>不用操作。</p>
           <p><b>什么时候停下。</b>有 AC 不通过，它会自己加修复任务回到 P7，不问你；缺真实环境、只能在替代环境验证、验证命令缺失，或者同一原因中断两次，才停下请你决定。</p>
+          <ol class="st-do">
+            <li>审查期间已经跑过全量验证、之后没改过代码的，直接采用那次结果（核对代码 diff 为空）；否则按 <code>project.md</code> §4 原文重跑全量验证和冒烟测试。</li>
+            <li>换成等价命令时，在验证记录写明“原命令 → 实际执行”；命令不存在或要换成更弱的验证，先停下问你。</li>
+            <li>自动化覆盖不到的 AC，用 §4 的启动命令把系统跑起来手工验证。开始前和写记录前各做一次健康检查，验证期间不重启服务。</li>
+            <li>在“验证记录”追加“第 1 次”：每条 AC 写验证方式、命令和证据（工具、操作步骤、看到的具体结果，截图放 <code>docs/features/evidence/F003/</code>），通过的勾选。</li>
+            <li>有 AC 不通过：不改 AC，新增修复任务，回到 P7。环境原因中断记为“中断”，排除后重来；同一原因中断两次就停下问你。</li>
+            <li>全部通过：同一次提交写验收报告，包括完成了什么、AC 结果（引用验证记录）、审查结论、遗留问题和复盘；进度追加两行，提交 <code>docs: F003 实际验证与验收报告</code>。</li>
+            <li>形成了新的项目约定（例如新增的启动命令）时，一并写回 <code>project.md</code>，随功能合并。</li>
+          </ol>
         </article>
-        <article class="step" id="step-10" data-k="10">
+        <article class="step" id="step-10" data-k="14">
           <header class="st-h"><span class="st-n">11</span><h3>试用</h3><mark class="st-you">你说“通过，合并”</mark><p class="st-meta"><code>swf-5-deliver</code><span>验收</span><code>feat/F003</code></p></header>
           <p><b>AI 做什么。</b>在报告那条回复里给出启动命令、试用步骤和合并摘要，然后等你。</p>
           <p><b>你做什么。</b>照着步骤实际用一遍。没问题回复“通过，合并”；发现问题直接描述，AI 登记为试用反馈，拟好修复任务给你确认后回到 P7。</p>
           <p><b>什么时候停下。</b>必须等你明确说通过，AI 不会自己判定。</p>
+          <ol class="st-do">
+            <li>报告那条回复里，AI 给出一张汇总表（AC、验证方式、结果）、启动命令和试用步骤。</li>
+            <li>同时运行 <code>sh swf/approve.sh F003 --merge</code>，把合并的待确认摘要原样附在末尾，说明“试用通过回复‘通过，合并’，发现问题直接说”。</li>
+            <li>你照着步骤启动系统，实际操作一遍。</li>
+            <li>发现问题：直接描述。AI 在“进度”追加“试用反馈：第 1 次”，在“问题”逐条登记，核实后拟修复任务（编号顺延），用编号选项请你确认，再回到 P7；之前的审查、验证记录和报告都保留。</li>
+            <li>修完照常判断复审、重新验证（手工只重做 <code>reverify_ac</code> 里的 AC），追加一节“试用反馈后的验收报告”，再请你试用。</li>
+            <li>没问题：你回复 <span class="say-it">“通过，合并”</span>。</li>
+          </ol>
         </article>
-        <article class="step" id="step-11" data-k="11">
+        <article class="step" id="step-11" data-k="15">
           <header class="st-h"><span class="st-n">12</span><h3>合并</h3><p class="st-meta"><code>swf-5-deliver</code><span>P13</span><code>feat/F003 → main</code></p></header>
           <p><b>AI 做什么。</b>你说“通过，合并”时，<code>approve.sh</code> 记下这句话，接着切回 main，<code>git merge --no-ff feat/F003</code>，把 backlog 改为“已完成”并提交，删掉功能分支，然后告诉你下一个功能是什么。</p>
           <p><b>你做什么。</b>不用操作。</p>
           <p><b>什么时候停下。</b>合并有冲突时撤销这次合并，由 AI 解决冲突后手动完成；main 有分支保护时只记录批准，改为提 PR。</p>
+          <ol class="st-do">
+            <li>AI 用试用前给你看的那份版本码运行 <code>approve.sh F003 --merge --chat</code>，记下你的原话；之后又有新提交的，要先重新给你看。</li>
+            <li>脚本切回 main，执行 <code>git merge --no-ff feat/F003</code>。</li>
+            <li>把 backlog 里 F003 改为 <code>已完成</code> 并提交，删除 <code>feat/F003</code>。</li>
+            <li>合并有冲突：脚本撤销这次合并，只留下批准记录，AI 解决冲突后手动完成上面几步。</li>
+            <li>main 有分支保护：改用 <code>--record-only</code> 只记录批准，提 PR / MR 合并。</li>
+            <li>运行 <code>status.sh</code>，告诉你下一个功能是什么。</li>
+          </ol>
           <p class="st-end"><b>合并之后。</b>F003 完成，<code>status.sh</code> 给出下一个功能 F004；回到第 05 步，同样的 8 步再走一遍。<a href="#map">回到全貌</a></p>
         </article>
       </div>
@@ -623,7 +801,7 @@ html:not(.js) .steps-grid { grid-template-columns: minmax(0, 760px); }
       <aside class="files" id="files" aria-label="这一步动到的文件">
         <div class="files-head">
           <div class="tabs" id="tabs" role="tablist" aria-label="文件"></div>
-          <div class="files-step">第 <b id="stepNo">01</b> 步 / 12</div>
+          <div class="files-step"><span id="stepLab">开始之前</span> <b id="stepNo">S1</b> <span id="stepTot">/ S4</span></div>
         </div>
         <div class="files-path"><span id="filePath"></span><button type="button" class="fold-btn" id="foldBtn" hidden>看整个文件</button></div>
         <ol class="code" id="code" role="tabpanel"></ol>
@@ -764,176 +942,242 @@ html:not(.js) .steps-grid { grid-template-columns: minmax(0, 760px); }
   /* ================= 数据：F003 的文件随步骤累积 =================
      每行 { t: 文本, s: 从第几步出现（0 起）, e: 到第几步被替换（不含）, y: 要标黄的原话, q: 不算这一步的新增 } */
   var FILES = {
+    skills: { path: "super-intelligence-workflow/（插件装下来的仓库）", lines: [
+      { t: "super-intelligence-workflow/", s: 0 },
+      { t: "├─ .claude-plugin/        Claude Code、Copilot CLI、Factory Droid、Qwen Code", s: 0 },
+      { t: "├─ .codex-plugin/  .agents/plugins/   Codex", s: 0 },
+      { t: "├─ .cursor-plugin/        Cursor", s: 0 },
+      { t: "├─ .grok-plugin/          Grok Build", s: 0 },
+      { t: "├─ gemini-extension.json  Gemini CLI", s: 0 },
+      { t: "├─ .antigravity-plugin/  .devin-plugin/  .kimi-plugin/", s: 0 },
+      { t: "├─ hooks/hooks.json       会话启动钩子（Claude Code 格式）", s: 0 },
+      { t: "├─ skills/", s: 0 },
+      { t: "│  ├─ swf-1-session/  swf-2-plan/  swf-3-feature/", s: 0 },
+      { t: "│  └─ swf-4-review/  swf-5-deliver/  swf-6-change/", s: 0 },
+      { t: "├─ template/              发布包：接入时复制进项目的 AGENTS.md、swf/", s: 0 },
+      { t: "└─ install/               通用安装脚本", s: 0 }
+    ]},
+    hook: { path: "~/.claude/settings.json", lines: [
+      { t: "{", s: 1 },
+      { t: "  \"hooks\": {", s: 1 },
+      { t: "    \"SessionStart\": [", s: 1 },
+      { t: "      { \"hooks\": [ { \"type\": \"command\",", s: 1 },
+      { t: "        \"command\": \"sh \\\"$HOME/.claude/skills/swf-1-session/scripts/session-start.sh\\\"\" } ] }", s: 1 },
+      { t: "    ]", s: 1 },
+      { t: "  }", s: 1 },
+      { t: "}", s: 1 }
+    ]},
+    local: { path: ".swf.local.md", lines: [
+      { t: "# 本机个人工作流配置（由 swf/local.example.md 生成，不入 Git，可自由修改）", s: 2 },
+      { t: "", s: 2 },
+      { t: "subagent: auto          # 工具有子代理能力就用", s: 2 },
+      { t: "review_mode: auto       # 能派子代理就派只读子代理审查", s: 2 },
+      { t: "test_runner: auto       # 能派子代理就让它跑测试", s: 2 },
+      { t: "worktree: off           # 默认在同一目录操作", s: 2 },
+      { t: "approval: chat          # 在对话中确认，记下原话与内容指纹", s: 2 },
+      { t: "ask_ui: auto            # 工具支持弹框时点选", s: 2 },
+      { t: "", s: 2 },
+      { t: "## 本机环境", s: 2 },
+      { t: "| 工具 | 方案要求 | 本机情况（路径、版本） | 生效的配置与存储位置 | 结论 |", s: 2 },
+      { t: "|---|---|---|---|---|", s: 2 },
+      { t: "| JDK | 21 LTS | C:\\Program Files\\Java\\jdk-21（21.0.5） | JAVA_HOME | 满足 |", s: 6 },
+      { t: "| Maven | 3.9 | D:\\tools\\maven（3.9.9） | 本地仓库 D:\\m2\\repository | 满足 |", s: 6 },
+      { t: "| Redis | 7.4 | 未找到 | — | 你选：用 Docker 启动 |", s: 6 }
+    ]},
+    inputs: { path: "docs/inputs/README.md", lines: [
+      { t: "# 需求材料", s: 2 },
+      { t: "", s: 2 },
+      { t: "把原始需求材料放在这里，只放不改；放好后在最后的“材料说明”里登记……", s: 2 },
+      { t: "", s: 2 },
+      { t: "## 关键信息（有现成材料时建议提供）", s: 2 },
+      { t: "## 有就放", s: 2 },
+      { t: "## 设计图放 docs/inputs/ui/（可选，有前端界面时建）", s: 2 },
+      { t: "## 不要放", s: 2 },
+      { t: "", s: 2 },
+      { t: "## 材料说明", s: 2 },
+      { t: "", s: 2 },
+      { t: "| 文件 / 链接 | 内容与还原要求（1:1 还原 / 风格参考） | 重点看哪些章节 / 关联功能 |", s: 2 },
+      { t: "|---|---|---|", s: 2 },
+      { t: "| | | |", s: 2, e: 4 },
+      { t: "| 需求说明书-2026-10-28.pdf | 需求说明书 | 第 3–5 章；F002–F005 |", s: 4 },
+      { t: "| 会议纪要-2026-10-30.md | 登录、锁定规则的讨论 | 全文；F003 |", s: 4 },
+      { t: "| ui/exact/F003-login.png | 登录页设计图，1:1 还原 | F003 |", s: 4 }
+    ]},
     tree: { path: "<你的项目>/", label: "目录", lines: [
-      { t: "<你的项目>/", s: 0 },
-      { t: "├─ AGENTS.md                      SWF", s: 0 },
-      { t: "├─ CLAUDE.md  GEMINI.md            SWF", s: 0 },
-      { t: "├─ swf/                           SWF，升级时整体覆盖", s: 0 },
-      { t: "├─ docs/inputs/README.md          项目", s: 0 },
-      { t: "├─ docs/inputs/ui/exact/          项目（--with-ui）", s: 0 },
-      { t: "├─ docs/features/                 项目", s: 0 },
-      { t: "├─ scripts/project-checks.sh      项目", s: 0 },
-      { t: "├─ .claude/settings.json          项目", s: 0 },
-      { t: "└─ .swf.local.md                  本机，不入 Git", s: 0 }
+      { t: "<你的项目>/", s: 2 },
+      { t: "├─ AGENTS.md                      SWF", s: 2 },
+      { t: "├─ CLAUDE.md  GEMINI.md            SWF", s: 2 },
+      { t: "├─ swf/                           SWF，升级时整体覆盖", s: 2 },
+      { t: "├─ docs/inputs/README.md          项目", s: 2 },
+      { t: "├─ docs/inputs/ui/exact/          项目（--with-ui）", s: 2 },
+      { t: "├─ docs/features/                 项目", s: 2 },
+      { t: "├─ scripts/project-checks.sh      项目", s: 2 },
+      { t: "├─ .claude/settings.json          项目", s: 2 },
+      { t: "└─ .swf.local.md                  本机，不入 Git", s: 2 }
     ]},
     oq: { path: "docs/open-questions.md", lines: [
-      { t: "# 待确认事项", s: 1 },
-      { t: "", s: 1 },
-      { t: "状态：已确认", s: 1 },
-      { t: "", s: 1 },
-      { t: "| 编号 | 事项 | 优先 | 答复状态 | 临时方案 |", s: 1 },
-      { t: "|---|---|---|---|---|", s: 1 },
-      { t: "| Q1 | 连续输错几次锁定账号 | 是 | 已答复 | 5 次，锁定 15 分钟 |", s: 1, y: "5 次，锁定 15 分钟" },
-      { t: "| Q2 | 要不要短信验证码登录 | 是 | 待答复 | 先只做账号密码 |", s: 1 },
-      { t: "| Q3 | 导出超过 1 万行怎么返回 | 否 | 待答复 | 同步下载，单次最多 5 万行 |", s: 1 },
-      { t: "| Q4 | 部署环境 | 是 | 已答复 | 内网 Linux，不能访问外网 |", s: 1, y: "内网 Linux，不能访问外网" }
+      { t: "# 待确认事项", s: 5 },
+      { t: "", s: 5 },
+      { t: "状态：已确认", s: 5 },
+      { t: "", s: 5 },
+      { t: "| 编号 | 事项 | 优先 | 答复状态 | 临时方案 |", s: 5 },
+      { t: "|---|---|---|---|---|", s: 5 },
+      { t: "| Q1 | 连续输错几次锁定账号 | 是 | 已答复 | 5 次，锁定 15 分钟 |", s: 5, y: "5 次，锁定 15 分钟" },
+      { t: "| Q2 | 要不要短信验证码登录 | 是 | 待答复 | 先只做账号密码 |", s: 5 },
+      { t: "| Q3 | 导出超过 1 万行怎么返回 | 否 | 待答复 | 同步下载，单次最多 5 万行 |", s: 5 },
+      { t: "| Q4 | 部署环境 | 是 | 已答复 | 内网 Linux，不能访问外网 |", s: 5, y: "内网 Linux，不能访问外网" }
     ]},
     proj: { path: "docs/project.md", lines: [
-      { t: "# 技术方案", s: 2 },
-      { t: "", s: 2 },
-      { t: "状态：已确认", s: 2 },
-      { t: "", s: 2 },
-      { t: "## 2.1 后端", s: 2 },
-      { t: "| 能力 | 选型 | 版本 | 维护与安全 | 理由 |", s: 2 },
-      { t: "|---|---|---|---|---|", s: 2 },
-      { t: "| 运行环境 | Java | 21 LTS | 官方支持中 | 内网已有 JDK 21 |", s: 2 },
-      { t: "| 开发框架 | Spring Boot | 3.5 | 近 12 个月有发布 | 团队熟悉 |", s: 2 },
-      { t: "| 数据库 | PostgreSQL | 16 | 无未修复高危漏洞 | 事务与 JSON 支持完善 |", s: 2 },
-      { t: "| 缓存 | Redis | 7.4 | 无未修复高危漏洞 | 存登录失败计数 |", s: 2 },
-      { t: "", s: 2 },
-      { t: "## 2.4 编码规范", s: 2 },
-      { t: "| Java | Google Java Style | Spotless + Checkstyle | 接入快速验证 |", s: 2 },
-      { t: "", s: 2 },
-      { t: "## 4. 启动与验证命令", s: 2 },
-      { t: "- 启动：`sh scripts/start.sh`", s: 2 },
-      { t: "- 快速验证：`sh scripts/quick-check.sh`", s: 2 },
-      { t: "- 全量验证：`mvn -q verify`", s: 2 },
-      { t: "- 冒烟测试：`sh scripts/smoke-test.sh`", s: 2 },
-      { t: "", s: 2 },
-      { t: "## 5. 项目红线", s: 2 },
-      { t: "- 密码只存 bcrypt 哈希，日志里不出现明文", s: 2 }
+      { t: "# 技术方案", s: 6 },
+      { t: "", s: 6 },
+      { t: "状态：已确认", s: 6 },
+      { t: "", s: 6 },
+      { t: "## 2.1 后端", s: 6 },
+      { t: "| 能力 | 选型 | 版本 | 维护与安全 | 理由 |", s: 6 },
+      { t: "|---|---|---|---|---|", s: 6 },
+      { t: "| 运行环境 | Java | 21 LTS | 官方支持中 | 内网已有 JDK 21 |", s: 6 },
+      { t: "| 开发框架 | Spring Boot | 3.5 | 近 12 个月有发布 | 团队熟悉 |", s: 6 },
+      { t: "| 数据库 | PostgreSQL | 16 | 无未修复高危漏洞 | 事务与 JSON 支持完善 |", s: 6 },
+      { t: "| 缓存 | Redis | 7.4 | 无未修复高危漏洞 | 存登录失败计数 |", s: 6 },
+      { t: "", s: 6 },
+      { t: "## 2.4 编码规范", s: 6 },
+      { t: "| Java | Google Java Style | Spotless + Checkstyle | 接入快速验证 |", s: 6 },
+      { t: "", s: 6 },
+      { t: "## 4. 启动与验证命令", s: 6 },
+      { t: "- 启动：`sh scripts/start.sh`", s: 6 },
+      { t: "- 快速验证：`sh scripts/quick-check.sh`", s: 6 },
+      { t: "- 全量验证：`mvn -q verify`", s: 6 },
+      { t: "- 冒烟测试：`sh scripts/smoke-test.sh`", s: 6 },
+      { t: "", s: 6 },
+      { t: "## 5. 项目红线", s: 6 },
+      { t: "- 密码只存 bcrypt 哈希，日志里不出现明文", s: 6 }
     ]},
     backlog: { path: "docs/backlog.md", lines: [
-      { t: "# 功能清单", s: 3 },
-      { t: "", s: 3 },
-      { t: "状态：已确认", s: 3 },
-      { t: "", s: 3 },
-      { t: "| 编号 | 功能 | 状态 | 备注 |", s: 3 },
-      { t: "|---|---|---|---|", s: 3 },
-      { t: "| F001 | 工程脚手架 | 未开始 | 建出 §4 的全部命令 |", s: 3, e: 4 },
-      { t: "| F001 | 工程脚手架 | 已完成 | 建出 §4 的全部命令 |", s: 4, q: 1 },
-      { t: "| F002 | 用户与角色 | 未开始 | |", s: 3, e: 4 },
-      { t: "| F002 | 用户与角色 | 已完成 | |", s: 4, q: 1 },
-      { t: "| F003 | 用户登录 | 未开始 | 依赖 Q1（已答复） |", s: 3, e: 4 },
-      { t: "| F003 | 用户登录 | 待确认 | 依赖 Q1（已答复） |", s: 4, e: 5 },
-      { t: "| F003 | 用户登录 | 开发中 | 依赖 Q1（已答复） |", s: 5, e: 11 },
-      { t: "| F003 | 用户登录 | 已完成 | 依赖 Q1（已答复） |", s: 11 },
-      { t: "| F004 | 操作日志 | 未开始 | |", s: 3 },
-      { t: "| F005 | 报表导出 | 未开始 | 依赖 Q3，先按临时方案 |", s: 3 }
+      { t: "# 功能清单", s: 7 },
+      { t: "", s: 7 },
+      { t: "状态：已确认", s: 7 },
+      { t: "", s: 7 },
+      { t: "| 编号 | 功能 | 状态 | 备注 |", s: 7 },
+      { t: "|---|---|---|---|", s: 7 },
+      { t: "| F001 | 工程脚手架 | 未开始 | 建出 §4 的全部命令 |", s: 7, e: 8 },
+      { t: "| F001 | 工程脚手架 | 已完成 | 建出 §4 的全部命令 |", s: 8, q: 1 },
+      { t: "| F002 | 用户与角色 | 未开始 | |", s: 7, e: 8 },
+      { t: "| F002 | 用户与角色 | 已完成 | |", s: 8, q: 1 },
+      { t: "| F003 | 用户登录 | 未开始 | 依赖 Q1（已答复） |", s: 7, e: 8 },
+      { t: "| F003 | 用户登录 | 待确认 | 依赖 Q1（已答复） |", s: 8, e: 9 },
+      { t: "| F003 | 用户登录 | 开发中 | 依赖 Q1（已答复） |", s: 9, e: 15 },
+      { t: "| F003 | 用户登录 | 已完成 | 依赖 Q1（已答复） |", s: 15 },
+      { t: "| F004 | 操作日志 | 未开始 | |", s: 7 },
+      { t: "| F005 | 报表导出 | 未开始 | 依赖 Q3，先按临时方案 |", s: 7 }
     ]},
     feat: { path: "docs/features/F003-user-login.md", lines: [
-      { t: "# F003 用户登录", s: 4 },
-      { t: "", s: 4 },
-      { t: "## 要做什么", s: 4 },
-      { t: "需求说明书第 3.2 节：账号密码登录、连续输错锁定。", s: 4 },
-      { t: "不做：短信验证码（Q2 还在等需求方答复）、第三方登录。", s: 4 },
-      { t: "", s: 4 },
-      { t: "## 验收标准", s: 4 },
-      { t: "- [ ] AC1 输入正确的账号和密码，进入首页", s: 4, e: 9 },
-      { t: "- [x] AC1 输入正确的账号和密码，进入首页", s: 9 },
-      { t: "- [ ] AC2 密码连续输错 5 次，账号锁定 15 分钟，并提示剩余时间", s: 4, e: 9 },
-      { t: "- [x] AC2 密码连续输错 5 次，账号锁定 15 分钟，并提示剩余时间", s: 9 },
-      { t: "- [ ] AC3 锁定期间输入正确的密码，仍提示已锁定", s: 4, e: 9 },
-      { t: "- [x] AC3 锁定期间输入正确的密码，仍提示已锁定", s: 9 },
-      { t: "", s: 4 },
-      { t: "## 方案", s: 4 },
-      { t: "- 接口：POST /api/auth/login，成功返回 token 与过期时间", s: 4 },
-      { t: "- 失败计数：Redis 键 login:fail:{账号}，15 分钟过期", s: 4 },
-      { t: "- 登录页：按 docs/inputs/ui/exact/F003-login.png 1:1 还原", s: 4 },
-      { t: "", s: 4 },
-      { t: "## 任务", s: 4 },
-      { t: "- [ ] T1 登录接口与密码校验（覆盖 AC1；验证：单测）", s: 4, e: 6 },
-      { t: "- [x] T1 登录接口与密码校验（覆盖 AC1；验证：单测）", s: 6 },
-      { t: "- [ ] T2 失败计数与锁定（覆盖 AC2、AC3；验证：单测）", s: 4, e: 6 },
-      { t: "- [x] T2 失败计数与锁定（覆盖 AC2、AC3；验证：单测）", s: 6 },
-      { t: "- [ ] T3 登录页与错误提示（覆盖 AC1、AC2；验证：组件测试）", s: 4, e: 6 },
-      { t: "- [x] T3 登录页与错误提示（覆盖 AC1、AC2；验证：组件测试）", s: 6 },
-      { t: "- [ ] T4 冒烟检查（覆盖 AC1–AC3；验证：冒烟测试）", s: 4, e: 6 },
-      { t: "- [x] T4 冒烟检查（覆盖 AC1–AC3；验证：冒烟测试）", s: 6 },
-      { t: "- [x] T5 失败计数改为原子操作（覆盖 AC2；验证：单测）", s: 8 },
-      { t: "", s: 4 },
-      { t: "## 进度", s: 4 },
-      { t: "- 任务：T1 完成", s: 6 },
-      { t: "- 任务：T2 完成", s: 6 },
-      { t: "- 任务：T3 完成", s: 6 },
-      { t: "- 任务：T4 完成", s: 6 },
-      { t: "- 代码审查：第 1 次，有 1 条必须改、1 条建议改", s: 7 },
-      { t: "- 已处理审查：第 1 次，新增 T5", s: 8 },
-      { t: "- 任务：T5 完成（复现测试：LoginLockTest 失败 1 项 -> 修复后通过）", s: 8 },
-      { t: "- 已处理审查：第 1 次，已修复（免复审：只改了一处计数逻辑，补了复现测试）", s: 8 },
-      { t: "- 实际验证：第 1 次，全部通过", s: 9 },
-      { t: "- 验收报告：已提交，等待开发者确认", s: 9 },
-      { t: "", s: 4 },
-      { t: "## 验证记录", s: 4 },
-      { t: "### 第 1 次", s: 9 },
-      { t: "AC1 冒烟测试：登录后跳转 /home，通过", s: 9 },
-      { t: "AC2 冒烟测试：第 5 次输错返回 423，提示“14 分 59 秒后再试”，通过", s: 9 },
-      { t: "AC3 手工：锁定期间输入正确密码，页面提示已锁定，通过", s: 9 },
-      { t: "", s: 4 },
-      { t: "## 验收报告", s: 4 },
-      { t: "### 第 1 次", s: 9 },
-      { t: "完成账号密码登录与失败锁定，AC 结果见验证记录第 1 次。", s: 9 },
-      { t: "审查 1 次，1 条必须改已修复。遗留问题：无。复盘：顺利，无", s: 9 },
-      { t: "", s: 4 },
-      { t: "## 审查记录", s: 4 },
-      { t: "### 第 1 次审查（审查到提交 4c1e9a2）", s: 7 },
-      { t: "| 必须改 | LoginService.java:58 | 并发请求下失败计数会丢 | AC2 | 改用 INCR |", s: 7 },
-      { t: "| 建议改 | LoginPage.vue:41 | 锁定提示没有倒计时 | AC2 | 显示剩余秒数 |", s: 7 },
-      { t: "", s: 4 },
-      { t: "## 问题", s: 4 },
-      { t: "- Q2 短信验证码待答复，本功能先不做", s: 4 }
+      { t: "# F003 用户登录", s: 8 },
+      { t: "", s: 8 },
+      { t: "## 要做什么", s: 8 },
+      { t: "需求说明书第 3.2 节：账号密码登录、连续输错锁定。", s: 8 },
+      { t: "不做：短信验证码（Q2 还在等需求方答复）、第三方登录。", s: 8 },
+      { t: "", s: 8 },
+      { t: "## 验收标准", s: 8 },
+      { t: "- [ ] AC1 输入正确的账号和密码，进入首页", s: 8, e: 13 },
+      { t: "- [x] AC1 输入正确的账号和密码，进入首页", s: 13 },
+      { t: "- [ ] AC2 密码连续输错 5 次，账号锁定 15 分钟，并提示剩余时间", s: 8, e: 13 },
+      { t: "- [x] AC2 密码连续输错 5 次，账号锁定 15 分钟，并提示剩余时间", s: 13 },
+      { t: "- [ ] AC3 锁定期间输入正确的密码，仍提示已锁定", s: 8, e: 13 },
+      { t: "- [x] AC3 锁定期间输入正确的密码，仍提示已锁定", s: 13 },
+      { t: "", s: 8 },
+      { t: "## 方案", s: 8 },
+      { t: "- 接口：POST /api/auth/login，成功返回 token 与过期时间", s: 8 },
+      { t: "- 失败计数：Redis 键 login:fail:{账号}，15 分钟过期", s: 8 },
+      { t: "- 登录页：按 docs/inputs/ui/exact/F003-login.png 1:1 还原", s: 8 },
+      { t: "", s: 8 },
+      { t: "## 任务", s: 8 },
+      { t: "- [ ] T1 登录接口与密码校验（覆盖 AC1；验证：单测）", s: 8, e: 10 },
+      { t: "- [x] T1 登录接口与密码校验（覆盖 AC1；验证：单测）", s: 10 },
+      { t: "- [ ] T2 失败计数与锁定（覆盖 AC2、AC3；验证：单测）", s: 8, e: 10 },
+      { t: "- [x] T2 失败计数与锁定（覆盖 AC2、AC3；验证：单测）", s: 10 },
+      { t: "- [ ] T3 登录页与错误提示（覆盖 AC1、AC2；验证：组件测试）", s: 8, e: 10 },
+      { t: "- [x] T3 登录页与错误提示（覆盖 AC1、AC2；验证：组件测试）", s: 10 },
+      { t: "- [ ] T4 冒烟检查（覆盖 AC1–AC3；验证：冒烟测试）", s: 8, e: 10 },
+      { t: "- [x] T4 冒烟检查（覆盖 AC1–AC3；验证：冒烟测试）", s: 10 },
+      { t: "- [x] T5 失败计数改为原子操作（覆盖 AC2；验证：单测）", s: 12 },
+      { t: "", s: 8 },
+      { t: "## 进度", s: 8 },
+      { t: "- 任务：T1 完成", s: 10 },
+      { t: "- 任务：T2 完成", s: 10 },
+      { t: "- 任务：T3 完成", s: 10 },
+      { t: "- 任务：T4 完成", s: 10 },
+      { t: "- 代码审查：第 1 次，有 1 条必须改、1 条建议改", s: 11 },
+      { t: "- 已处理审查：第 1 次，新增 T5", s: 12 },
+      { t: "- 任务：T5 完成（复现测试：LoginLockTest 失败 1 项 -> 修复后通过）", s: 12 },
+      { t: "- 已处理审查：第 1 次，已修复（免复审：只改了一处计数逻辑，补了复现测试）", s: 12 },
+      { t: "- 实际验证：第 1 次，全部通过", s: 13 },
+      { t: "- 验收报告：已提交，等待开发者确认", s: 13 },
+      { t: "", s: 8 },
+      { t: "## 验证记录", s: 8 },
+      { t: "### 第 1 次", s: 13 },
+      { t: "AC1 冒烟测试：登录后跳转 /home，通过", s: 13 },
+      { t: "AC2 冒烟测试：第 5 次输错返回 423，提示“14 分 59 秒后再试”，通过", s: 13 },
+      { t: "AC3 手工：锁定期间输入正确密码，页面提示已锁定，通过", s: 13 },
+      { t: "", s: 8 },
+      { t: "## 验收报告", s: 8 },
+      { t: "### 第 1 次", s: 13 },
+      { t: "完成账号密码登录与失败锁定，AC 结果见验证记录第 1 次。", s: 13 },
+      { t: "审查 1 次，1 条必须改已修复。遗留问题：无。复盘：顺利，无", s: 13 },
+      { t: "", s: 8 },
+      { t: "## 审查记录", s: 8 },
+      { t: "### 第 1 次审查（审查到提交 4c1e9a2）", s: 11 },
+      { t: "| 必须改 | LoginService.java:58 | 并发请求下失败计数会丢 | AC2 | 改用 INCR |", s: 11 },
+      { t: "| 建议改 | LoginPage.vue:41 | 锁定提示没有倒计时 | AC2 | 显示剩余秒数 |", s: 11 },
+      { t: "", s: 8 },
+      { t: "## 问题", s: 8 },
+      { t: "- Q2 短信验证码待答复，本功能先不做", s: 8 }
     ]},
     apDocs: { path: "docs/approvals/docs.md", lines: [
-      { t: "# 批准记录", s: 1 },
-      { t: "", s: 1 },
-      { t: "由 swf/approve.sh 根据开发者的确认生成，只追加，不手工修改。", s: 1 },
-      { t: "", s: 1 },
-      { t: "- 2026-11-03 10:14 | doc | docs/open-questions.md | 3f9a1c07… | 李工 | 对话确认：确认，Q2 先按临时方案", s: 1, y: "确认，Q2 先按临时方案" },
-      { t: "- 2026-11-04 16:20 | doc | docs/project.md | 5d0e81a2… | 李工 | 对话确认：整体采用", s: 2, y: "整体采用" },
-      { t: "- 2026-11-05 11:02 | doc | docs/backlog.md | a7c3e915… | 李工 | 对话确认：确认", s: 3, y: "确认" }
-    ]},
-    apF: { path: "docs/approvals/F003.md", lines: [
       { t: "# 批准记录", s: 5 },
       { t: "", s: 5 },
       { t: "由 swf/approve.sh 根据开发者的确认生成，只追加，不手工修改。", s: 5 },
       { t: "", s: 5 },
-      { t: "- 2026-11-20 09:41 | feature | F003 | 6f1d93ab… | 李工 | 对话确认：确认", s: 5, y: "确认" },
-      { t: "- 2026-11-21 17:05 | merge | F003 | c58d9134… | 李工 | 对话确认：通过，合并", s: 10, y: "通过，合并" }
+      { t: "- 2026-11-03 10:14 | doc | docs/open-questions.md | 3f9a1c07… | 李工 | 对话确认：确认，Q2 先按临时方案", s: 5, y: "确认，Q2 先按临时方案" },
+      { t: "- 2026-11-04 16:20 | doc | docs/project.md | 5d0e81a2… | 李工 | 对话确认：整体采用", s: 6, y: "整体采用" },
+      { t: "- 2026-11-05 11:02 | doc | docs/backlog.md | a7c3e915… | 李工 | 对话确认：确认", s: 7, y: "确认" }
+    ]},
+    apF: { path: "docs/approvals/F003.md", lines: [
+      { t: "# 批准记录", s: 9 },
+      { t: "", s: 9 },
+      { t: "由 swf/approve.sh 根据开发者的确认生成，只追加，不手工修改。", s: 9 },
+      { t: "", s: 9 },
+      { t: "- 2026-11-20 09:41 | feature | F003 | 6f1d93ab… | 李工 | 对话确认：确认", s: 9, y: "确认" },
+      { t: "- 2026-11-21 17:05 | merge | F003 | c58d9134… | 李工 | 对话确认：通过，合并", s: 14, y: "通过，合并" }
     ]}
   };
 
   /* git log：从旧到新 */
   var GIT = [
-    ["a1f03c2", "chore: 初始化工作流与项目目录", 0],
-    ["b7e2d10", "docs: 起草待确认事项", 1], ["c3a9f45", "approve: 确认 docs/open-questions.md", 1],
-    ["d0b4e62", "docs: 起草技术方案", 2], ["e5c1a77", "approve: 确认 docs/project.md", 2],
-    ["f2d8b03", "docs: 起草功能清单", 3], ["0a9e6c1", "approve: 确认 docs/backlog.md", 3],
-    ["", "… F001、F002 的提交", 4, 1],
-    ["f4a7c90", "docs: F003 起草功能文件，状态改为待确认", 4],
-    ["8b2e07d", "approve: F003 批准功能文件（3 条 AC）", 5],
-    ["7c2d1e0", "feat(auth): F003 登录接口与密码校验", 6], ["3e91c77", "feat(auth): F003 失败计数与锁定", 6],
-    ["8d06b35", "feat(web): F003 登录页与错误提示", 6], ["4c1e9a2", "test: F003 冒烟检查", 6],
-    ["2c7f4a1", "docs: F003 第 1 次代码审查", 7],
-    ["a3c6d28", "docs: F003 处理第 1 次审查，新增 T5", 8], ["51be0d8", "fix(auth): F003 T5 失败计数改为原子操作", 8], ["9f2a6e7", "docs: F003 登记免复审", 8],
-    ["c58d913", "docs: F003 实际验证与验收报告", 9],
-    ["e41c9b0", "approve: F003 试用通过，批准合并", 10],
-    ["7ab02c4", "merge: F003 合并到 main", 11], ["d93e5f1", "docs: F003 已完成", 11]
+    ["a1f03c2", "chore: 初始化工作流与项目目录", 3],
+    ["9c4d7e1", "docs: 添加需求材料", 4],
+    ["b7e2d10", "docs: 起草待确认事项", 5], ["c3a9f45", "approve: 确认 docs/open-questions.md", 5],
+    ["d0b4e62", "docs: 起草技术方案", 6], ["e5c1a77", "approve: 确认 docs/project.md", 6],
+    ["f2d8b03", "docs: 起草功能清单", 7], ["0a9e6c1", "approve: 确认 docs/backlog.md", 7],
+    ["", "… F001、F002 的提交", 8, 1],
+    ["f4a7c90", "docs: F003 起草功能文件，状态改为待确认", 8],
+    ["8b2e07d", "approve: F003 批准功能文件（3 条 AC）", 9],
+    ["7c2d1e0", "feat(auth): F003 登录接口与密码校验", 10], ["3e91c77", "feat(auth): F003 失败计数与锁定", 10],
+    ["8d06b35", "feat(web): F003 登录页与错误提示", 10], ["4c1e9a2", "test: F003 冒烟检查", 10],
+    ["2c7f4a1", "docs: F003 第 1 次代码审查", 11],
+    ["a3c6d28", "docs: F003 处理第 1 次审查，新增 T5", 12], ["51be0d8", "fix(auth): F003 T5 失败计数改为原子操作", 12], ["9f2a6e7", "docs: F003 登记免复审", 12],
+    ["c58d913", "docs: F003 实际验证与验收报告", 13],
+    ["e41c9b0", "approve: F003 试用通过，批准合并", 14],
+    ["7ab02c4", "merge: F003 合并到 main", 15], ["d93e5f1", "docs: F003 已完成", 15]
   ];
-  var HEADS = ["main", "main", "main", "main", "main", "feat/F003, main", "feat/F003", "feat/F003", "feat/F003", "feat/F003", "feat/F003", "main"];
+  var HEADS = ["main", "main", "main", "main", "main", "main", "main", "main", "main", "feat/F003, main", "feat/F003", "feat/F003", "feat/F003", "feat/F003", "feat/F003", "main"];
 
   /* 终端：每步执行的命令与关键输出（$ 开头是命令，# 开头是说明） */
   var TERM = [
-    [["$ sh swf/init.sh --with-ui"], ["[init] 已生成 docs/inputs/README.md"], ["[init] 已生成 scripts/project-checks.sh（项目专属门禁骨架）"], ["[init] 已生成 .swf.local.md（仅本机生效，已由 .gitignore 忽略）"], ["[init] 已生成 .claude/settings.json（Claude Code 中禁止用编辑工具修改 docs/approvals/）"], ["[init] 已在 .gitignore 追加 spike/"], ["[init] 已启用提交钩子：core.hooksPath = swf/hooks"], ["[init] 初始化完成。"]],
+    [["# Claude Code 会话里依次输入"], ["/plugin marketplace add WANGXU-SU/super-intelligence-workflow"], ["# 添加后，/plugin 的市场列表里多了 swf"], ["/plugin install super-intelligence-workflow@swf"], ["# 选择用户级安装，6 个 Skill 和会话钩子一起装上"], ["# 其他工具同理，例如"], ["$ codex plugin marketplace add WANGXU-SU/super-intelligence-workflow"], ["$ codex plugin add super-intelligence-workflow@swf"], ["$ gemini extensions install https://github.com/WANGXU-SU/super-intelligence-workflow"]],
+    [["# 以后在已接入的项目里新开会话，钩子的输出交给 AI"], ["[SWF] 本项目使用 SWF 工作流，会话开始时已自动运行 sh swf/status.sh，输出如下（本轮无需重复运行）："], ["branch: main"], ["stage: A 准备材料"], ["next_skill: swf-2-plan"], ["next_prompt: P1"], ["summary: 阶段 A 准备材料｜尚无需求材料｜下一步：把需求材料放进 docs/inputs/ 后梳理需求"], ["[SWF] 还没读过 AGENTS.md 时先完整阅读……把上面的 summary 一行告诉开发者，再按 stage 与 next_skill / next_prompt / next_hint 说明下一步"]],
+    [["# 你说：现在到哪了", "现在到哪了"], ["$ sh <插件目录>/skills/swf-1-session/scripts/onboard.sh"], ["[install] 已安装 swf/（版本 0.12.0）"], ["[install] 已生成 AGENTS.md"], ["[install] 已生成 CLAUDE.md"], ["[install] 已生成 GEMINI.md"], ["[init] 已生成 docs/inputs/README.md"], ["[init] 已生成 scripts/project-checks.sh（项目专属门禁骨架）"], ["[init] 已生成 .swf.local.md（仅本机生效，已由 .gitignore 忽略）"], ["[init] 已在 .gitignore 追加 spike/"], ["[init] 已在 .gitignore 追加 .swf.local.md"], ["[init] 已生成 .claude/settings.json（Claude Code 中禁止用编辑工具修改 docs/approvals/）"], ["[init] 已启用提交钩子：core.hooksPath = swf/hooks"], ["[init] 初始化完成。"], ["onboard: installed 0.12.0"]],
+    [["$ git status --short"], ["?? .claude/  .gitattributes  .gitignore"], ["?? AGENTS.md  CLAUDE.md  GEMINI.md"], ["?? docs/  scripts/  swf/"], ["# 你选：提交", "提交"], ["$ git commit -m \"chore: 初始化工作流与项目目录\""], ["$ sh swf/status.sh"], ["hooks: enabled"], ["stage: A 准备材料"], ["detail: docs/inputs/ 下暂无需求材料（除 README.md 外）"], ["next_skill: swf-2-plan"], ["next_prompt: P1"], ["summary: 阶段 A 准备材料｜尚无需求材料｜下一步：把需求材料放进 docs/inputs/ 后梳理需求；没有现成材料时可以直接开始访谈"]],
+    [["$ ls docs/inputs"], ["README.md  会议纪要-2026-10-30.md  需求说明书-2026-10-28.pdf  ui/"], ["$ git commit -m \"docs: 添加需求材料\""], ["# 你说：继续", "继续"], ["$ sh swf/status.sh | tail -n 1"], ["summary: 阶段 B 梳理需求｜open-questions：缺失｜下一步：梳理需求并起草 docs/open-questions.md"]],
     [["$ sh swf/export-questions.sh"], ["[export] 已导出 2 项（优先 1 项）到 docs/exports/open-questions-2026-11-03.md"], ["# 你逐项答完，回复：确认，Q2 先按临时方案"], ["$ sh swf/approve.sh docs/open-questions.md --chat 3f9a1c07 \"确认，Q2 先按临时方案\"", "确认，Q2 先按临时方案"], ["已批准并提交：approve: 确认 docs/open-questions.md"], ["下一步：docs/open-questions.md 已改为“已确认”（与批准记录同一次提交）"]],
     [["# 你看完全部选型表，回复：整体采用"], ["$ sh swf/approve.sh docs/project.md --chat 5d0e81a2 \"整体采用\"", "整体采用"], ["已批准并提交：approve: 确认 docs/project.md"], ["下一步：docs/project.md 已改为“已确认”（与批准记录同一次提交）"]],
     [["$ sh swf/approve.sh docs/backlog.md --chat a7c3e915 \"确认\"", "确认"], ["已批准并提交：approve: 确认 docs/backlog.md"], ["$ sh swf/status.sh | tail -n 1"], ["summary: 阶段 E 功能开发｜功能 0/5 已完成｜F001 工程脚手架（未开始）｜下一步：起草 F001 功能文件"]],
@@ -949,12 +1193,17 @@ html:not(.js) .steps-grid { grid-template-columns: minmax(0, 760px); }
 
   /* 每步的页签（第一个默认打开）与动到的文件 */
   var PANES = [
-    ["term", "tree"], ["oq", "apDocs", "term"], ["proj", "apDocs", "term"], ["backlog", "apDocs", "term"],
+    ["term", "skills"], ["hook", "term"], ["term", "tree", "local"], ["term", "git"],
+    ["inputs", "term", "tree"], ["oq", "apDocs", "term"], ["proj", "apDocs", "local", "term"], ["backlog", "apDocs", "term"],
     ["feat", "backlog", "term"], ["term", "apF", "backlog", "git"], ["feat", "git", "term"], ["feat", "term"],
     ["feat", "git", "term"], ["feat", "term"], ["apF", "term"], ["git", "backlog", "term"]
   ];
   var TOUCH = [
-    [["新增", "AGENTS.md、swf/、docs/、scripts/"], ["新增", ".swf.local.md（本机）"]],
+    [["安装", "super-intelligence-workflow 插件（6 个 Skill 与会话钩子）"]],
+    [["插件自带", "hooks/hooks.json"], ["脚本安装时手动加", "~/.claude/settings.json"]],
+    [["新增", "AGENTS.md、CLAUDE.md、GEMINI.md、swf/"], ["新增", "docs/inputs/README.md"], ["新增", "scripts/project-checks.sh、.claude/settings.json"], ["新增", ".swf.local.md"], ["设置", "core.hooksPath = swf/hooks"]],
+    [["提交", "chore: 初始化工作流与项目目录"]],
+    [["新增", "docs/inputs/ 下 3 份材料"], ["更新", "docs/inputs/README.md"]],
     [["新增", "docs/open-questions.md"], ["新增", "docs/approvals/docs.md"], ["更新", "docs/inputs/README.md"]],
     [["新增", "docs/project.md"], ["更新", "docs/approvals/docs.md"], ["更新", ".swf.local.md（本机）"]],
     [["新增", "docs/backlog.md"], ["更新", "docs/approvals/docs.md"]],
@@ -967,7 +1216,8 @@ html:not(.js) .steps-grid { grid-template-columns: minmax(0, 760px); }
     [["更新", "docs/approvals/F003.md"]],
     [["合并", "feat/F003 → main"], ["更新", "docs/backlog.md"], ["删除分支", "feat/F003"]]
   ];
-  var LABEL = { term: "终端", tree: "目录", git: "git log" };
+  var LABEL = { term: "终端", tree: "目录", git: "git log", skills: "插件内容" };
+  var PRE = 4; // 开始之前的安装与接入：S1–S4，之后是 01–12
 
   /* ================= 动效：参考 anime.js 的时间线、错开与弹簧缓动，用原生 Web Animations 实现 ================= */
   var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -1168,7 +1418,9 @@ html:not(.js) .steps-grid { grid-template-columns: minmax(0, 760px); }
       return '<button class="tab" role="tab" data-id="' + id + '">' + esc(tabLabel(id)) + t + "</button>";
     }).join("");
     touchEl.innerHTML = TOUCH[k].map(function (x) { return "<span><em>" + x[0] + "</em>" + esc(x[1]) + "</span>"; }).join("");
-    var no = (k < 9 ? "0" : "") + (k + 1);
+    var n = k - PRE + 1, no = k < PRE ? "S" + (k + 1) : (n < 10 ? "0" : "") + n;
+    document.getElementById("stepLab").textContent = k < PRE ? "开始之前" : "第";
+    document.getElementById("stepTot").textContent = k < PRE ? "/ S" + PRE : "步 / 12";
     if (canAnimate && prev >= 0) {
       var dir = k > prev ? 1 : -1;
       var a = anim(stepNoEl, [{ transform: "none", opacity: 1 }, { transform: "translateY(" + (-6 * dir) + "px)", opacity: 0 }], { d: 140, e: EASE.inOut });

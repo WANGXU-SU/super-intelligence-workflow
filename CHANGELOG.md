@@ -1,5 +1,33 @@
 # 更新记录
 
+## 0.12.1
+
+来源：开发者看到“拍板”这类词很反感，要求项目里不出现这种 AI 腔的文字，并把“写得让人听懂、不造词、通顺”定为全局规则。
+
+- **`AGENTS.md` 加写作要求**：§2 末尾的语言规则补上：写成通顺、平实的话，让没参与过的人也能看懂；不自造词，不用“拍板”“落地”“抓手”“闭环”“兜底”这类套话和比喻；术语第一次出现时说明它指什么。所有 Skill 都按 `AGENTS.md` 执行，不用逐个改。
+- **改掉规则文件里的套话**：“方案是否落地”改为“方案是否都已实现”（`AGENTS.md`、`P7`、`P10`、`P17`、`guide/feature.md`、`flow.html`）；“失败兜底”改为“调用失败时”（`guide/confirm.md` §9.4）；“确认权由批准记录兜底”改为“确认权靠批准记录保证”；“对齐理解”“沉淀新约定”“严格对齐”等也换成直白的说法。只改措辞，规则不变。
+- **测试可以只跑和改动有关的部分**：开发者反馈全量测试太慢（Windows 上约 6 分钟）。`tests/run.sh --changed [比较起点]` 按改动的文件选测试：只改页面、草稿、插件清单时只做版本检查；改规则文档或 Skill 说明时跑 install、doctor（约 40 秒）；改某个脚本时跑用到它的测试；改安装脚本、`init.sh`、测试公共文件或遇到对应表里没有的脚本时跑全部。`SWF_TEST_LIST_ONLY=1` 只列出会跑哪些测试。发版前仍跑全部测试。只影响本仓库的开发，不进发布包。
+
+## 0.12.0
+
+来源：开发者指出别的 Skill 都是按 AI 工具整包安装，`install.ps1 --user --link` 门槛高。参照 obra/superpowers、mattpocock/skills 的做法，改为每个工具用自己的插件功能安装。
+
+- **各工具的插件清单**：仓库根目录新增 `.codex-plugin/plugin.json` 与 `.agents/plugins/marketplace.json`（Codex）、`.cursor-plugin/`（Cursor）、`.grok-plugin/marketplace.json`（Grok Build）、`gemini-extension.json`（Gemini CLI，Qwen Code 也能转换使用）、`.antigravity-plugin/`、`.devin-plugin/`、`.kimi-plugin/`；原有的 `.claude-plugin/` 补上仓库地址和版本号，Claude Code、Copilot CLI、Factory Droid 用它。插件装下来的是整个仓库，自带发布包，接入项目不用另外下载。
+- **README 的安装改为按工具列命令**：Claude Code、Codex、Copilot CLI、Cursor、Grok、Gemini CLI、Qwen Code、Antigravity、Devin、Factory Droid、Kimi Code 各一行安装与更新命令；没有插件机制的工具（OpenCode、Cline、Roo Code、Kilo Code、Kiro、Amp 等）用 `npx skills add` 或脚本装到 `~/.agents/skills`；`install.ps1 --user --link` 改为“开发 SWF 本身”时使用。这些命令按各工具官方文档整理，尚未逐个工具实装验证。
+- **只复制了 `skills/` 也能接入**：`onboard.sh` 找发布包时多找一处 `~/.swf`；都找不到时，提示内容里给出下载命令，`swf-1-session` 先问开发者，同意后克隆到 `~/.swf` 再接入（`npx skills add`、`amp skill add` 只复制 `skills/`，不带发布包）。
+- **会话启动钩子在其他工具里不报错**：`hooks/hooks.json` 的命令末尾加 `2>/dev/null || true`。没有设置 `CLAUDE_PLUGIN_ROOT` 的工具找不到脚本时静默跳过，AI 仍按 `AGENTS.md` §0 自己运行 `status.sh`。
+- **升版本号用脚本**：版本号现在分布在十个清单里，新增 `scripts/bump-version.sh x.y.z` 一次改齐；`tests/check-version.sh` 改为逐个校验这些清单。
+- **flow.html 的 S1、S2**：S1 改为“安装插件”，面板显示插件命令和仓库里各工具的清单；S2 说明 Claude Code 插件已自带钩子，只有脚本安装才需要手动配置。
+
+## 0.11.3
+
+来源：开发者反馈 `swf/flow.html` 内容太少，要求从安装 Skill、初始化项目开始，把每一步执行什么都写详细。只改这一页，规则与脚本不变。
+
+- **安装与接入并入逐步说明**：“从安装到合并，跟着 F003 走一遍”最前面加“开始之前”一段，共 4 步，和后面 12 步同一种写法、共用右侧文件面板：S1 安装 Skill（环境检查、`install.ps1 --user --link` 各参数、各工具读哪个目录、插件方式与停用；面板为安装输出和 Skill 目录）、S2 会话启动钩子（可选；面板为 `settings.json` 和钩子输出）、S3 接入项目并初始化（`onboard.sh` 的定位、安全检查、找发布包、复制文件，`init.sh` 逐项做了什么，会停下的情况和手动接入；面板为终端、项目目录和 `.swf.local.md`）、S4 提交并看进度（文件归属、`status.sh`、`doctor.sh`、以后怎么升级；面板为终端和 git log）。面板右上角显示“开始之前 S1 / S4”，之后仍是“第 01 步 / 12”。`init.sh`、`status.sh`、会话钩子的输出取自在临时仓库里的实际运行。
+- **步骤分三段**：开始之前、项目开头、每个功能，各段前一行小标题，不再另起卡片区。
+- **每步加“具体过程”**：在“AI 做什么 / 你做什么 / 什么时候停下”下面，用一条虚线隔开，按顺序列出 AI 实际执行的每个动作、运行的脚本、提交了什么，你要说的话标黄，内容依据 `swf/prompts/P1–P13.md`。第 01 步不再重复初始化，面板改为登记了材料的 `docs/inputs/README.md`；第 03 步面板多了 `.swf.local.md` 的“本机环境”核对结果。
+- 检查：浏览器 1920×1080 下逐步滚动，16 步的面板、页签、改动清单和步骤号都对应正确，无横向溢出、无脚本报错；窄屏下同样连续排列。
+
 ## 0.11.2
 
 来源：开发者在 1080p 屏幕上试用 0.11.1 的 `swf/flow.html`，反馈滑到最后一步时右侧文件面板的上半部分被顶出屏幕。只改这一页。

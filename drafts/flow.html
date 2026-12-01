@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SWF · AI 按步骤写代码，要你决定的事才来问你</title>
+<style>
+:root{
+  --ground:#f6f6f3;
+  --paper:#ffffff;
+  --ink:#16161a;
+  --ink-2:rgba(22,22,26,.62);
+  --ink-3:rgba(22,22,26,.42);
+  --line:rgba(22,22,26,.09);
+  --line-2:rgba(22,22,26,.14);
+  --mark:#ffe27a;
+  --mark-ink:#3b2f00;
+  --ok:#1d7a4c;
+  --sans:"Inter","Segoe UI Variable Text","Segoe UI","PingFang SC","Microsoft YaHei UI","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;
+  --mono:"JetBrains Mono","Cascadia Code","SF Mono",Consolas,"Microsoft YaHei UI",monospace;
+  --wrap:1240px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{background:var(--ground);color:var(--ink);font:16px/1.6 var(--sans);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+a{color:inherit;text-decoration:none}
+code,.mono{font-family:var(--mono);font-size:.92em}
+
+/* ---------- nav ---------- */
+.nav{position:relative;z-index:2;max-width:var(--wrap);margin:0 auto;height:68px;padding:0 32px;display:flex;align-items:center;gap:16px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;letter-spacing:-.01em}
+.brand-mark{width:22px;height:22px;border-radius:6px;background:var(--ink);position:relative}
+.brand-mark::after{content:"";position:absolute;left:5px;right:5px;bottom:5px;height:4px;border-radius:2px;background:var(--mark)}
+.ver{font:12px/1 var(--mono);color:var(--ink-3);padding:5px 8px;border:1px solid var(--line);border-radius:999px}
+.nav-links{margin-left:auto;display:flex;gap:28px;font-size:14px;color:var(--ink-2)}
+.nav-links a{transition:color .2s}
+.nav-links a:hover{color:var(--ink)}
+
+/* ---------- hero ---------- */
+.hero{position:relative;overflow:hidden;
+  background:
+    radial-gradient(900px 560px at 78% 34%,rgba(255,255,255,.95),rgba(255,255,255,0) 70%),
+    radial-gradient(700px 420px at 70% 92%,rgba(255,226,122,.16),rgba(255,226,122,0) 70%),
+    var(--ground)}
+.hero-inner{max-width:var(--wrap);margin:0 auto;padding:56px 32px 0;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:72px;align-items:center}
+.eyebrow{font-size:14px;color:var(--ink-2);display:flex;align-items:center;gap:10px}
+.eyebrow::before{content:"";width:18px;height:1px;background:var(--ink-3)}
+h1{margin-top:22px;font-size:56px;line-height:1.16;font-weight:500;letter-spacing:-.02em}
+h1 .hl{background:linear-gradient(transparent 62%,var(--mark) 62%,var(--mark) 92%,transparent 92%);padding:0 2px}
+.sub{margin-top:24px;max-width:500px;font-size:18px;line-height:1.7;color:var(--ink-2)}
+.actions{margin-top:36px;display:flex;flex-wrap:wrap;gap:12px}
+.btn{height:44px;padding:0 20px;border-radius:10px;display:inline-flex;align-items:center;gap:10px;font-size:15px;font-weight:500;transition:background .2s,border-color .2s,transform .2s}
+.btn small{font-size:13px;font-weight:400;opacity:.62}
+.btn-dark{background:var(--ink);color:#fff}
+.btn-dark:hover{background:#2c2c33}
+.btn-line{border:1px solid var(--line-2);background:rgba(255,255,255,.6)}
+.btn-line:hover{border-color:rgba(22,22,26,.3);background:#fff}
+.tools{margin-top:40px;font-size:13px;color:var(--ink-3);line-height:1.8}
+.tools b{font-weight:500;color:var(--ink-2)}
+
+/* ---------- session window ---------- */
+.stage{position:relative}
+.win{position:relative;background:var(--paper);border:1px solid var(--line);border-radius:14px;
+  box-shadow:0 1px 0 rgba(255,255,255,.8) inset,0 1px 2px rgba(20,20,30,.04),0 12px 32px -8px rgba(20,20,30,.10),0 40px 80px -32px rgba(20,20,30,.16);
+  overflow:hidden}
+.win-bar{height:48px;padding:0 16px 0 18px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);font-size:13px}
+.win-proj{font-family:var(--mono);color:var(--ink-2)}
+.branch{font:12px/1 var(--mono);padding:5px 9px 5px 8px;border-radius:999px;border:1px solid var(--line-2);color:var(--ink-2);display:inline-flex;align-items:center;gap:6px;transition:background .4s,color .4s,border-color .4s}
+.branch::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.55}
+.branch.feat{background:#16161a;border-color:#16161a;color:#fff}
+.win-feat{margin-left:auto;color:var(--ink-3)}
+.log{height:520px;overflow:hidden;padding:20px 22px 8px;display:flex;flex-direction:column;gap:14px}
+.log>.row{flex:none}
+.log{-webkit-mask-image:linear-gradient(transparent 0,#000 28px);mask-image:linear-gradient(transparent 0,#000 28px)}
+.row{font-size:14px;line-height:1.65;overflow-wrap:anywhere}
+.row.sys{font:12.5px/1.7 var(--mono);color:var(--ink-3)}
+.row.sys .cmd{color:var(--ink-2)}
+.row.sys b{font-weight:500;color:var(--ink)}
+.row.you{align-self:flex-end;max-width:70%;background:var(--mark);color:var(--mark-ink);padding:7px 14px;border-radius:12px 12px 4px 12px;font-weight:500}
+.row.ai{color:var(--ink);max-width:92%}
+.row.ai .px{font:12px/1 var(--mono);padding:3px 6px;border-radius:5px;background:rgba(22,22,26,.06);margin-right:6px;vertical-align:1px}
+.q{border:1px solid var(--line);border-radius:10px;padding:14px 16px;background:#fcfcfb}
+.q-h{font-size:12px;color:var(--ink-3);display:flex;justify-content:space-between}
+.q-t{margin-top:6px;font-weight:500}
+.q ol{list-style:none;margin-top:10px;display:grid;gap:6px;font-size:13.5px;color:var(--ink-2)}
+.q li{display:flex;gap:10px}
+.q li i{font-style:normal;font-family:var(--mono);font-size:12px;color:var(--ink-3);padding-top:2px}
+.q li.rec{color:var(--ink)}
+.q li.rec em{font-style:normal;font-size:12px;color:var(--ok);margin-left:6px}
+.ap{border:1px solid var(--line-2);border-radius:10px;overflow:hidden;font:12.5px/1.75 var(--mono)}
+.ap-h{padding:8px 14px;background:#f4f4f1;border-bottom:1px solid var(--line);color:var(--ink-2);display:flex;justify-content:space-between}
+.ap-b{padding:10px 14px;color:var(--ink-2)}
+.ap-b b{font-weight:500;color:var(--ink)}
+.ap-b .after{margin-top:6px;padding-top:6px;border-top:1px dashed var(--line-2);color:var(--ink)}
+.done{display:grid;gap:4px;font-size:13.5px}
+.done div{display:grid;grid-template-columns:16px 52px 1fr auto;gap:10px;align-items:baseline}
+.done .ck{color:var(--ok);font-weight:600}
+.done .p{font:12px/1 var(--mono);color:var(--ink-3)}
+.done .h{font:12px/1 var(--mono);color:var(--ink-3)}
+.stop{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:10px;background:#fffbea;border:1px solid rgba(214,170,0,.28)}
+.stop .tag{flex:none;font-size:12px;font-weight:500;color:var(--mark-ink);background:var(--mark);padding:2px 8px;border-radius:999px;margin-top:2px}
+.input{margin:6px 14px 14px;height:44px;border:1px solid var(--line-2);border-radius:10px;display:flex;align-items:center;padding:0 14px;font-size:14px;color:var(--ink-3)}
+.input .typed{color:var(--ink)}
+.input .caret{display:inline-block;width:1.5px;height:18px;background:var(--ink);margin-left:1px;animation:blink 1s steps(1) infinite;vertical-align:-3px}
+@keyframes blink{50%{opacity:0}}
+.input .send{margin-left:auto;font:12px/1 var(--mono);color:var(--ink-3)}
+.legend{margin-top:16px;font-size:13px;color:var(--ink-3);display:flex;gap:18px;justify-content:flex-end}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.legend .sw{width:10px;height:10px;border-radius:3px;background:var(--mark)}
+.legend .sw.ai{background:var(--paper);border:1px solid var(--line-2)}
+
+/* ---------- strip ---------- */
+.strip{max-width:var(--wrap);margin:72px auto 0;padding:0 32px 72px}
+.strip-h{display:flex;align-items:baseline;justify-content:space-between;gap:24px;margin-bottom:22px}
+.strip-h h2{font-size:15px;font-weight:500}
+.strip-h p{font-size:14px;color:var(--ink-3)}
+.track{position:relative;display:grid;grid-template-columns:1fr 1.15fr 1.45fr 1fr;border-top:1px solid var(--line-2)}
+.track::before{content:"";position:absolute;left:0;top:-1px;height:1px;width:var(--p,100%);background:var(--ink)}
+.seg{position:relative;padding:22px 28px 0 0}
+.seg::before{content:"";position:absolute;left:0;top:-4px;width:7px;height:7px;border-radius:50%;background:var(--ground);border:1.5px solid var(--ink)}
+.seg h3{font-size:17px;font-weight:600;letter-spacing:-.01em}
+.seg p{margin-top:6px;font-size:14px;line-height:1.65;color:var(--ink-2);max-width:280px}
+.who{margin-top:14px;display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:12.5px;line-height:1;padding:6px 9px;border-radius:6px}
+.chip.you{background:var(--mark);color:var(--mark-ink)}
+.chip.ai{border:1px solid var(--line-2);color:var(--ink-2)}
+.seg .once{font-size:12px;color:var(--ink-3);margin-left:8px;font-weight:400}
+
+.row.you.cmdline{font:12.5px/1.6 var(--mono);max-width:88%}
+.row.sys .ok{color:var(--ok)}
+.row.sys .h{color:var(--ink-2)}
+.files{border:1px solid var(--line);border-radius:10px;overflow:hidden;font-size:13px}
+.files div{display:grid;grid-template-columns:200px 1fr auto;gap:12px;align-items:baseline;padding:7px 14px;border-top:1px solid var(--line)}
+.files div:first-child{border-top:0}
+.files code{font-size:12.5px;color:var(--ink)}
+.files span{color:var(--ink-2)}
+.files em{font-style:normal;font-size:12px;color:var(--ink-3)}
+.replay{margin-left:10px;font:12px/1 var(--sans);color:var(--ink-3);background:none;border:1px solid var(--line);border-radius:6px;padding:5px 8px;cursor:pointer;transition:color .2s,border-color .2s}
+.branch[hidden]{display:none}
+.replay:hover{color:var(--ink);border-color:var(--line-2)}
+.js .log .row.files.show{display:block}
+/* ---------- motion gating ---------- */
+.js .log .row{display:none;opacity:0;transform:translateY(8px)}
+.js .log .row.show{display:block}
+.js .log .row.done.show{display:grid}
+.js .log .row.stop.show{display:flex}
+.js .log .row.you.show{display:block}
+.js .log .row.in{opacity:1;transform:none;transition:opacity .45s cubic-bezier(.2,.7,.2,1),transform .45s cubic-bezier(.2,.7,.2,1)}
+.js .rise{opacity:0;transform:translateY(12px)}
+.js .rise.in{opacity:1;transform:none;transition:opacity .7s cubic-bezier(.2,.7,.2,1),transform .7s cubic-bezier(.2,.7,.2,1)}
+@media (prefers-reduced-motion:reduce){
+  .js .log .row,.js .rise{opacity:1!important;transform:none!important;transition:none!important}
+  .input .caret{animation:none}
+}
+
+/* ---------- 1600+ ---------- */
+@media (min-width:1600px){
+  :root{--wrap:1360px}
+  h1{font-size:62px}
+  .log{height:560px}
+}
+/* ---------- narrow ---------- */
+@media (max-width:1080px){
+  .hero-inner{grid-template-columns:1fr;gap:48px}
+  .track{grid-template-columns:1fr 1fr;row-gap:28px}
+}
+@media (max-width:640px){
+  .nav-links{display:none}
+  .hero-inner{padding:32px 20px 0}
+  h1{font-size:38px}
+  .sub{font-size:16px}
+  .log{height:460px;padding:16px}
+  .strip{padding:0 20px 56px;margin-top:64px}
+  .strip-h{flex-direction:column;gap:4px}
+  .track{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<script>document.documentElement.classList.add('js')</script>
+
+<header class="nav">
+  <a class="brand" href="#top"><span class="brand-mark"></span>SWF</a>
+  <span class="ver">0.12.0</span>
+  <nav class="nav-links">
+    <a href="#why">解决什么问题</a>
+    <a href="#start">快速开始</a>
+    <a href="#flow">完整流程</a>
+    <a href="https://github.com/WANGXU-SU/super-intelligence-workflow">GitHub</a>
+  </nav>
+</header>
+
+<section class="hero" id="top">
+  <div class="hero-inner">
+    <div class="copy">
+      <p class="eyebrow rise">Super Intelligence Workflow</p>
+      <h1 class="rise">AI 按步骤写代码，<br><span class="hl">要你决定的事</span>才来问你</h1>
+      <p class="sub rise">给“单人或小团队 + AI”用的开发流程，装进你常用的 AI 编码工具。先定需求、技术方案和功能清单，再一个功能一个功能地起草、开发、审查、验证、合并。每一步都提交进 Git，换会话也能接着做。</p>
+      <div class="actions rise">
+        <a class="btn btn-dark" href="#why">第一次了解<small>它解决什么问题</small></a>
+        <a class="btn btn-line" href="#flow">已经装好<small>直接看流程</small></a>
+      </div>
+      <p class="tools rise"><b>可在这些工具里使用</b><br>Claude Code、Codex、Cursor、Gemini CLI、Copilot CLI 等十几种；不支持 Skill 的工具可以直接复制提示词。</p>
+    </div>
+
+    <div class="stage rise">
+      <div class="win" aria-label="一次会话的节选">
+        <div class="win-bar">
+          <span class="win-proj" id="proj">~/shop-api</span>
+          <span class="branch" id="branch" hidden>main</span>
+          <span class="win-feat" id="label">安装 SWF</span><button class="replay" id="replay" type="button">重播</button>
+        </div>
+        <div class="log" id="log">
+          <div class="row sys"># 第一次使用：在项目目录里打开你的 AI 编码工具</div>
+          <div class="row you" data-type>帮我安装 SWF：github.com/WANGXU-SU/super-intelligence-workflow</div>
+          <div class="row ai">我先读一下仓库 README 的“安装”一节。你现在用的是 Claude Code，按插件方式安装，每台电脑只要装一次。</div>
+          <div class="row sys"><span class="cmd">$ claude plugin marketplace add WANGXU-SU/super-intelligence-workflow</span><br><span class="ok">✓</span> 已添加插件市场 swf<br><span class="cmd">$ claude plugin install super-intelligence-workflow@swf</span><br><span class="ok">✓</span> 已安装 6 个 Skill（swf-1-session … swf-6-change）和会话启动钩子</div>
+          <div class="row ai">装好了。新开一个会话让 Skill 生效，然后问我“现在到哪了”，我来接入这个项目。</div>
+          <div class="row sys" data-branch="main" data-label="接入项目"># 新开一个会话</div>
+          <div class="row you" data-type>现在到哪了</div>
+          <div class="row ai"><span class="px">swf-1-session</span>这个项目还没接入 SWF，先运行接入脚本。</div>
+          <div class="row sys"><span class="cmd">$ sh swf-1-session/scripts/onboard.sh</span><br>onboard: <b>installed 0.12.0</b></div>
+          <div class="row ai">已自动接入 SWF 0.12.0，生成了这些文件：</div>
+          <div class="row files">
+            <div><code>AGENTS.md</code><span>常驻规则，每个会话自动加载</span><em>SWF</em></div>
+            <div><code>CLAUDE.md、GEMINI.md</code><span>转发到 AGENTS.md</span><em>SWF</em></div>
+            <div><code>swf/</code><span>脚本、提示词、提交钩子</span><em>SWF</em></div>
+            <div><code>docs/inputs/</code><span>放需求材料的地方</span><em>项目</em></div>
+            <div><code>scripts/project-checks.sh</code><span>项目红线检查，之后补内容</span><em>项目</em></div>
+            <div><code>.swf.local.md</code><span>本机配置，不入 Git</span><em>本机</em></div>
+          </div>
+          <div class="row q">
+            <div class="q-t">要提交这些文件吗？</div>
+            <ol><li class="rec"><i>1</i><span>提交<em>推荐：只提交这次生成的文件</em></span></li><li><i>2</i><span>我先看看</span></li></ol>
+          </div>
+          <div class="row you" data-type>提交</div>
+          <div class="row sys"><span class="h">a1f03c2</span> chore: 初始化工作流与项目目录<br><span class="cmd">$ sh swf/status.sh</span><br>summary: 阶段 A 准备材料｜尚无需求材料｜下一步：<b>把需求材料放进 docs/inputs/</b></div>
+          <div class="row stop"><span class="tag">轮到你</span><span>把需求说明、PRD、会议纪要等放进 docs/inputs/，放好后说“继续”。没有现成材料也可以直接说“继续”，我一题一题问你。</span></div>
+        </div>
+        <div class="input" id="input"><span class="typed" id="typed"></span><span class="caret"></span><span class="send">Enter</span></div>
+      </div>
+      <div class="legend"><span><i class="sw"></i>你说的话</span><span><i class="sw ai"></i>AI 连续完成</span></div>
+    </div>
+  </div>
+
+  <div class="strip" id="overview">
+    <div class="strip-h rise">
+      <h2>从安装到合并，一共四段</h2>
+      <p>黄色是需要你开口的地方，其余都由 AI 做完并提交</p>
+    </div>
+    <div class="track rise">
+      <div class="seg">
+        <h3>安装接入</h3>
+        <p>装一次插件，在项目里说“现在到哪了”，自动接入并初始化。</p>
+        <div class="who"><span class="chip you">选“提交”</span></div>
+      </div>
+      <div class="seg">
+        <h3>项目规划<span class="once">只做一次</span></h3>
+        <p>需求的待确认事项、技术方案、功能清单，三份文档在 main 上定稿。</p>
+        <div class="who"><span class="chip you">逐份审阅确认</span></div>
+      </div>
+      <div class="seg">
+        <h3>功能循环<span class="once">每个功能一轮</span></h3>
+        <p>起草功能文件，确认后拉出分支；开发、独立审查、实际验证，到验收报告为止中途不停。</p>
+        <div class="who"><span class="chip you">回答问题</span><span class="chip you">确认功能文件</span><span class="chip ai">P7 → P12 自动</span></div>
+      </div>
+      <div class="seg">
+        <h3>试用合并</h3>
+        <p>你照着步骤试用，通过后合并回 main，接着下一个功能。</p>
+        <div class="who"><span class="chip you">“通过，合并”</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+(function(){
+  var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var $ = function(id){return document.getElementById(id)};
+  var rises = [].slice.call(document.querySelectorAll('.rise'));
+  var log = $('log'), rows = [].slice.call(log.children);
+  var typed = $('typed'), branch = $('branch'), proj = $('proj'), label = $('label');
+
+  /* 每一行出现之后，窗口标题栏应处的状态 */
+  var st = {proj:'~/shop-api', branch:'', label:'安装 SWF'}, states = [];
+  rows.forEach(function(r){
+    var d = r.dataset;
+    if(d.proj) st.proj = d.proj;
+    if(d.branch) st.branch = d.branch;
+    if(d.label) st.label = d.label;
+    states.push({proj:st.proj, branch:st.branch, label:st.label});
+  });
+  function paint(i){
+    var s = states[i];
+    proj.textContent = s.proj;
+    branch.hidden = !s.branch;
+    if(s.branch){ branch.textContent = s.branch; branch.classList.toggle('feat', s.branch !== 'main') }
+    label.textContent = s.label;
+  }
+  function reveal(r){r.classList.add('show'); void r.offsetWidth; r.classList.add('in')}
+  function instant(r){r.classList.add('show','in')}
+  function hide(r){r.classList.remove('show','in')}
+
+  if(reduce || location.hash.indexOf('#still') === 0){
+    rises.forEach(function(e){e.classList.add('in')});
+    rows.forEach(instant); paint(rows.length-1); log.scrollTop = location.hash === '#still-top' ? 0 : log.scrollHeight;
+    return;
+  }
+  rises.forEach(function(e,i){setTimeout(function(){e.classList.add('in')},80+i*90)});
+
+  var gen = 0;
+  var wait = function(ms){return new Promise(function(r){setTimeout(r,ms)})};
+  function follow(){log.scrollTo({top:log.scrollHeight, behavior:'smooth'})}
+  async function type(text, my){
+    var step = Math.max(24, Math.min(130, 1400/text.length));
+    for(var i=1;i<=text.length;i++){ if(my!==gen) return; typed.textContent = text.slice(0,i); await wait(step) }
+    await wait(360); typed.textContent = '';
+  }
+  async function play(){
+    var my = ++gen; typed.textContent = '';
+    rows.forEach(hide); paint(0); log.scrollTop = 0;
+    await wait(700);
+    for(var i=0;i<rows.length;i++){
+      if(my!==gen) return;
+      var r = rows[i];
+      if(r.hasAttribute('data-type')){ await type(r.textContent.trim(), my); if(my!==gen) return }
+      reveal(r); paint(i); follow();
+      await wait(r.classList.contains('q') || r.classList.contains('files') ? 1700 : r.classList.contains('you') ? 450 : 950);
+    }
+  }
+  $('replay').addEventListener('click', play);
+  play();
+})();
+</script>
+</body>
+</html>
