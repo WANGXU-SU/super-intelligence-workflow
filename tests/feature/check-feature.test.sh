@@ -17,6 +17,10 @@ good
 expect_ok "规范的功能文件通过检查" chk F001
 expect_ok "通过时输出 ok 与验收标准条数" says "ok F001 通过机械检查（共 2 条验收标准）"
 
+good; sed -i 's/^- \[ \] AC1/- [X] AC1/; s/^- \[ \] T1/- [X] T1/' "$FF"
+chk F001
+expect_ok "大写 [X] 勾选的 AC 与任务同样识别" says "ok F001 通过机械检查（共 2 条验收标准）"
+
 good; sed -i 's/覆盖 AC1、AC2/覆盖 AC1/' "$FF"
 chk F001
 expect_ok "AC2 未被任务覆盖时报错" says "error AC2 没有对应的任务"

@@ -40,15 +40,15 @@ for h in 要做什么 验收标准 方案 任务 进度 变更记录; do
 done
 
 # 2. 验收标准：至少一条，编号不重复
-ACS=$(section 验收标准 | sed -n 's/^- \[[ x]\] \(AC[0-9][0-9]*\).*/\1/p')
+ACS=$(section 验收标准 | sed -n 's/^- \[[ xX]\] \(AC[0-9][0-9]*\).*/\1/p')
 if [ -z "$ACS" ]; then
   err "「验收标准」中没有 “- [ ] AC1 …” 格式的条目"
 else
   DUP=$(printf '%s\n' "$ACS" | sort | uniq -d | tr '\n' ' ')
   [ -z "$DUP" ] || err "验收标准编号重复：$DUP"
   # AC 写可观察的行为：版本号、源码文件路径属于“方案”（§4.6），写进 AC 后升级依赖就成了改 AC
-  AC_LINES=$(section 验收标准 | grep -E '^- \[[ x]\] AC[0-9]+' || true)
-  ac_ids() { sed -n 's/^- \[[ x]\] \(AC[0-9][0-9]*\).*/\1/p' | tr '\n' ' '; }
+  AC_LINES=$(section 验收标准 | grep -E '^- \[[ xX]\] AC[0-9]+' || true)
+  ac_ids() { sed -n 's/^- \[[ xX]\] \(AC[0-9][0-9]*\).*/\1/p' | tr '\n' ' '; }
   VER=$(printf '%s\n' "$AC_LINES" | LC_ALL=C grep -E '[0-9]+\.[0-9]+\.[0-9]+' | ac_ids || true)
   [ -z "$VER" ] || warn "以下验收标准写了版本号（版本写在“方案”里，AC 写可观察的行为）：$VER"
   PATHS=$(printf '%s\n' "$AC_LINES" | LC_ALL=C grep -E '[A-Za-z0-9_-]+\.(java|kt|ts|tsx|js|vue|py|go|cs|xml|ya?ml|properties|sql)([^A-Za-z0-9]|$)' | ac_ids || true)
@@ -58,11 +58,11 @@ else
 fi
 
 # 3. 任务：至少一条，每条写明验证方式
-TASKS=$(section 任务 | grep -E '^- \[[ x]\] T[0-9]+' || true)
+TASKS=$(section 任务 | grep -E '^- \[[ xX]\] T[0-9]+' || true)
 if [ -z "$TASKS" ]; then
   err "「任务」中没有 “- [ ] T1 …” 格式的条目"
 else
-  NOVERIFY=$(printf '%s\n' "$TASKS" | grep -v '验证' | sed -n 's/^- \[[ x]\] \(T[0-9][0-9]*\).*/\1/p' | tr '\n' ' ')
+  NOVERIFY=$(printf '%s\n' "$TASKS" | grep -v '验证' | sed -n 's/^- \[[ xX]\] \(T[0-9][0-9]*\).*/\1/p' | tr '\n' ' ')
   [ -z "$NOVERIFY" ] || err "以下任务没有写明验证方式：$NOVERIFY"
 fi
 

@@ -10,7 +10,7 @@ description: 【4 代码审查】SWF 工作流：对 feat/Fxxx 做独立的只�
 ## 开始前
 
 1. 项目根目录缺少 `AGENTS.md` 或 `swf/` 时，先运行同级 `swf-1-session` 的接入脚本 `<本 Skill 目录>/../swf-1-session/scripts/onboard.sh`，按 `swf-1-session`“开始前”第 1 条处理它的输出；输出 `blocked` 或 `failed` 时停止。
-2. 本会话还没读过 `AGENTS.md` 时，先完整读一遍（`CLAUDE.md` / `GEMINI.md` 已把它自动加载进上下文时不要再读）。上下文中已有以 `[SWF]` 开头的状态输出时直接使用，否则运行 `sh swf/status.sh`（Windows 的运行方式见 `AGENTS.md` §0 第 1 条）。
+2. 本会话还没读过 `AGENTS.md` 时，先完整读一遍（`CLAUDE.md` / `GEMINI.md` 已把它自动加载进上下文时不要再读）。然后按 `AGENTS.md` §0「Skill 的执行方式」执行：重新运行 `sh swf/status.sh` 取得当前状态（会话开始时的 `[SWF]` 输出只用于第一次判断），说明本次执行的 Px 与依据，按 `swf/prompts/Px.md` 执行，做完一步接着做下一步，只在确认节点停下。
 
 ## 选择子步骤
 
@@ -24,10 +24,6 @@ description: 【4 代码审查】SWF 工作流：对 feat/Fxxx 做独立的只�
 ## 审查方式
 
 按 `AGENTS.md` §3 与 `.swf.local.md` 的 `review_mode` 选择，不询问开发者：默认（`auto`）能派子代理时，把填好的 P10 提示词交给只读子代理执行，主会话同时按 `swf/prompts/P10.md`“审查期间并行跑自动化验证”运行全量验证，子代理带回的问题表与“AC 核对”表原样写入审查记录，不压缩成概括；不能派子代理（或设了 `same_session`）时在当前会话直接审查，切换为审查人视角，只依据 diff 与文档核对、只读不改代码；`new_session` 时附上填好的 P10 提示词请开发者另开会话。审查的具体检查项都在 `swf/prompts/P10.md`。
-
-## 执行方式
-
-按 `AGENTS.md` §0「Skill 的执行方式」：先说明本次执行的 Px 与判断依据，按 `swf/prompts/Px.md` 执行；做完一个子步骤，下一步无需开发者确认就接着做，遇到确认节点才停下给出下一步、等开发者选择。
 
 ## 必须停下
 

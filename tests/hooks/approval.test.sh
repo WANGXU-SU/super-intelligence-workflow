@@ -2,6 +2,8 @@
 # 开发者批准（swf/approve.sh）与提交钩子的确认权检查（AGENTS.md §1）
 . "$(dirname "$0")/../lib.sh"
 enter_new_repo
+# 测试的临时输出写在仓库根目录，不让它们弄脏工作区（approve.sh --merge 要求工作区干净）
+printf '.ap\n.local.bak\n.launched\n.fake-term\n' >> .git/info/exclude
 
 H() { git show "HEAD:$2" | sh swf/approval-hash.sh "$1"; }
 # 模拟 approve.sh 写出的一行批准记录并提交：appr <记录文件> <类型> <对象> <指纹或提交>
@@ -10,6 +12,11 @@ appr() {
   [ -f "$1" ] || printf '# 批准记录\n\n' > "$1"
   printf -- '- 2026-01-01 10:00 | %s | %s | %s | tester | 测试\n' "$2" "$3" "$4" >> "$1"
   git add "$1" && git commit -q -m "approve: $3 $2" >/dev/null 2>&1
+# 只追加并暂存一行批准记录、不提交（模拟 approve.sh 把批准和状态变更放进同一次提交）
+appr_stage() {
+  printf -- '- 2026-01-01 10:00 | %s | %s | %s | tester | 测试\n' "$2" "$3" "$4" >> "$1"
+  git add "$1"
+}
 }
 st() { sh swf/status.sh | grep -qx "$1"; }
 
@@ -96,12 +103,17 @@ git add "$FF"
 expect_fail "没有批准变更就改为已确认被拒" git commit -q -m "docs: F001 已确认"
 git reset -q --hard
 appr docs/approvals/F001.md change F001 "$(H feature "$FF")" || abort "批准记录提交失败"
-expect_ok "批准变更后 status 提示把待确认改为已确认" st "approval: 已批准"
+expect_ok "批准记录单独提交后 status 仍提示 approve --change（还有待确认的项）" sh -c "sh swf/status.sh | grep -q 'approve.sh F001 --change'"
 feature ' ' '前端生成，改用模板' '' '' '- 2026-01-02 方案变更：改用模板（已确认）'
 git add "$FF"
-expect_ok "批准变更后改为已确认放行" git commit -q -m "docs: F001 已确认"
+expect_fail "批准记录和改标记分两次提交被拒（只能由 approve.sh --change 在同一次提交里改）" git commit -q -m "docs: F001 已确认"
+git reset -q --hard
+appr_stage docs/approvals/F001.md change F001 "$(H feature "$FF")"
+feature ' ' '前端生成，改用模板' '' '' '- 2026-01-02 方案变更：改用模板（已确认）'
+git add "$FF"
+expect_ok "批准记录与改标记在同一次提交里放行" git commit -q -m "approve: F001 批准 1 条变更"
 
-# 6.1 只涉及任务的变更（不计入指纹，指纹与旧批准相同）：同样要先批准，靠批准与功能文件提交的先后判断
+# 6.1 只涉及任务的变更（不计入指纹，指纹与旧批准相同）：同样要在改标记的同一次提交里新增批准
 T2='- [ ] T2 补导出日志（覆盖 AC1；验证：单测）'
 CHG1='- 2026-01-02 方案变更：改用模板（已确认）'
 feature ' ' '前端生成，改用模板' "$T2" '' "$(printf '%s\n%s' "$CHG1" '- 2026-01-03 方案变更：增加 T2（待确认）')"
@@ -111,11 +123,10 @@ feature ' ' '前端生成，改用模板' "$T2" '' "$(printf '%s\n%s' "$CHG1" '-
 git add "$FF"
 expect_fail "只改任务的变更没批准就改为已确认被拒" git commit -q -m "docs: F001 已确认 T2"
 git reset -q --hard
-appr docs/approvals/F001.md change F001 "$(H feature "$FF")" || abort "批准记录提交失败"
-expect_ok "批准只改任务的变更后 status 显示已批准" st "approval: 已批准"
+appr_stage docs/approvals/F001.md change F001 "$(H feature "$FF")"
 feature ' ' '前端生成，改用模板' "$T2" '' "$(printf '%s\n%s' "$CHG1" '- 2026-01-03 方案变更：增加 T2（已确认）')"
 git add "$FF"
-expect_ok "批准只改任务的变更后改为已确认放行" git commit -q -m "docs: F001 已确认 T2"
+expect_ok "只改任务的变更与批准同一次提交后改为已确认放行" git commit -q -m "approve: F001 批准 1 条变更"
 CHG="$(printf '%s\n%s' "$CHG1" '- 2026-01-03 方案变更：增加 T2（已确认）')"
 
 # 7. 已完成：要有合并批准，且合并进来的正是批准的提交
@@ -164,6 +175,7 @@ expect_ok "批准过的功能从阻塞恢复为开发中放行" git commit -q -m
 F3=docs/features/F003-c.md
 printf '# F003 丙\n\n## 要做什么\n需求来源：第 5 章。导出报表。\n\n## 验收标准\n- [ ] AC1 点击导出后下载 xlsx 文件\n- [ ] AC2 没有数据时提示“暂无数据”\n\n## 方案\n- **导出接口**（ReportController）：生成 xlsx\n\n## 任务\n- [ ] T1 导出接口：先写测试再实现（覆盖 AC1、AC2；验证：单测）\n\n## 进度\n\n## 变更记录\n' > "$F3"
 printf '| F003 | 丙 | 待确认 | |\n' >> docs/backlog.md
+sed -i 's/| F004 | 丁 | 开发中 |/| F004 | 丁 | 阻塞 |/' docs/backlog.md
 git add -A && git commit -q --no-verify -m "docs: F003 待确认" || abort "提交失败"
 
 # 8. 窗口批准（approval: window）：AI 运行 approve.sh 时先做前置检查，再弹出独立窗口由开发者作答，结果交回给 AI
@@ -199,7 +211,10 @@ expect_ok "在 main 上确认变更被拒" sh -c "test $RC -eq 1 && grep -q '功
 git checkout -q -b feat/F003
 sh swf/approve.sh F003 > "$R/.ap" 2>&1; RC=$?
 expect_ok "在功能分支上确认功能文件被拒（应改用 --change）" sh -c "test $RC -eq 1 && grep -q -- '--change' '$R/.ap'"
-git checkout -q main && git branch -q -D feat/F003
+git checkout -q main
+sh swf/approve.sh F003 > "$R/.ap" 2>&1; RC=$?
+expect_ok "功能分支已存在时拒绝批准功能文件（批准后要从 main 拉出新分支）" sh -c "test $RC -eq 1 && grep -q '已经存在' '$R/.ap'"
+git branch -q -D feat/F003
 
 # 10. 对话确认（默认）：先预览待确认内容与版本码，开发者确认后用 --chat 记录；版本码对不上就拒绝
 HEAD0=$(git rev-parse HEAD)
@@ -222,6 +237,57 @@ sh swf/approve.sh F003 --chat "$CODE" "确认 F003 | 没问题" > "$R/.ap" 2>&1;
 expect_ok "版本码一致时记录批准并单独提交" sh -c "test $RC -eq 0 && git log -1 --format=%s | grep -q '^approve: F003'"
 expect_ok "批准记录写明对话确认与原话（| 换成全角）" grep -q '| feature | F003 | .* | 对话确认：确认 F003 ｜ 没问题$' docs/approvals/F003.md
 expect_ok "对话确认的记录与当前内容的指纹一致" sh -c "grep -q \"| \$(git show HEAD:$F3 | sh swf/approval-hash.sh feature) |\" docs/approvals/F003.md"
+expect_ok "批准功能文件时同一次提交把 backlog 改为开发中" sh -c "git show --name-only --format= HEAD | grep -qx docs/backlog.md && git show HEAD:docs/backlog.md | grep -q '| F003 | 丙 | 开发中 |'"
+expect_ok "批准功能文件后已拉出并切到 feat/F003" test "$(git symbolic-ref --short HEAD)" = feat/F003
+expect_ok "批准后工作区干净" test -z "$(git status --porcelain)"
+git checkout -q main
+
+# 11. approve.sh 在记录批准的同一次提交里完成状态变更：变更标记、合并（含 --record-only 与合并冲突）
+prog() { awk -v p="$2" '{ print } /^## 进度$/ { print p }' "$1" > "$1.tmp" && mv "$1.tmp" "$1"; }
+REPORT_LINES='- 任务：T1 完成
+- 代码审查：第 1 次，没有问题
+- 实际验证：第 1 次，全部通过
+- 验收报告：已提交，等待开发者确认'
+git checkout -q feat/F003
+sed -i 's/：生成 xlsx$/：用模板生成 xlsx/' "$F3"
+printf -- '- 2026-01-02 方案变更：改用模板生成（待确认）\n' >> "$F3"
+git add "$F3" && git commit -q -m "docs: F003 登记方案变更" || abort "提交失败"
+CODE=$(sh swf/approve.sh F003 --change | sed -n 's/^版本码：//p')
+sh swf/approve.sh F003 --change --chat "$CODE" "同意" > "$R/.ap" 2>&1; RC=$?
+expect_ok "确认变更：同一次提交里记录批准并把（待确认）改为（已确认）" sh -c "test $RC -eq 0 && git show --name-only --format= HEAD | grep -qx '$F3' && git show HEAD:$F3 | grep -q '改用模板生成（已确认）$'"
+expect_fail "确认变更后不再有待确认的项" sh -c "git show HEAD:$F3 | grep -q '（待确认）'"
+
+echo v1 > report.txt && git add report.txt && git commit -q -m "feat: F003 导出" || abort "提交失败"
+sed -i 's/^- \[ \] T1/- [x] T1/' "$F3" && prog "$F3" "$REPORT_LINES"
+git add "$F3" && git commit -q -m "docs: F003 实际验证与验收报告" || abort "提交失败"
+sh swf/approve.sh F001 --record-only > "$R/.ap" 2>&1; RC=$?
+expect_ok "--record-only 只用于 --merge（退出码 2）" test "$RC" -eq 2
+CODE=$(sh swf/approve.sh F003 --merge --record-only | sed -n 's/^版本码：//p')
+sh swf/approve.sh F003 --merge --record-only --chat "$CODE" "通过" > "$R/.ap" 2>&1; RC=$?
+expect_ok "--record-only：只记录合并批准，不合并、仍在功能分支" sh -c "test $RC -eq 0 && test \"\$(git symbolic-ref --short HEAD)\" = feat/F003 && git show main:docs/backlog.md | grep -q '| F003 | 丙 | 开发中 |' && grep -q '| merge | F003 |' docs/approvals/F003.md"
+CODE=$(sh swf/approve.sh F003 --merge | sed -n 's/^版本码：//p')
+sh swf/approve.sh F003 --merge --chat "$CODE" "通过，合并" > "$R/.ap" 2>&1; RC=$?
+expect_ok "确认合并：合并到 main、标为已完成、删除功能分支" sh -c "test $RC -eq 0 && test \"\$(git symbolic-ref --short HEAD)\" = main && git show HEAD:docs/backlog.md | grep -q '| F003 | 丙 | 已完成 |' && ! git rev-parse -q --verify refs/heads/feat/F003 >/dev/null"
+expect_ok "合并用的是 --no-ff 合并提交" sh -c "git log -1 --format=%P HEAD~1 | grep -q ' '"
+expect_ok "合并后工作区干净" test -z "$(git status --porcelain)"
+
+# 合并有冲突：撤销合并、留下批准记录，交给 AI 手动合并；手动合并后照常标为已完成
+sed -i 's/| F004 | 丁 | 阻塞 |/| F004 | 丁 | 开发中 |/' docs/backlog.md && git add docs/backlog.md && git commit -q -m "docs: F004 恢复" || abort "提交失败"
+git checkout -q -b feat/F004
+echo feat > conflict.txt && git add conflict.txt && git commit -q --no-verify -m "feat: F004 实现" || abort "提交失败"
+sed -i 's/^- \[ \] T1/- [x] T1/' "$F4" && prog "$F4" "$REPORT_LINES"
+git add "$F4" && git commit -q --no-verify -m "docs: F004 验收报告" || abort "提交失败"
+git checkout -q main && echo main > conflict.txt && git add conflict.txt && git commit -q --no-verify -m "chore: main 上的冲突改动" || abort "提交失败"
+git checkout -q feat/F004
+CODE=$(sh swf/approve.sh F004 --merge | sed -n 's/^版本码：//p')
+sh swf/approve.sh F004 --merge --chat "$CODE" "通过，合并" > "$R/.ap" 2>&1; RC=$?
+expect_ok "合并有冲突时撤销合并、说明手动步骤，批准记录留在功能分支上" sh -c "test $RC -eq 0 && grep -q '合并有冲突' '$R/.ap' && test -z \"\$(git status --porcelain)\" && git show main:docs/backlog.md | grep -q '| F004 | 丁 | 开发中 |' && git show feat/F004:docs/approvals/F004.md | grep -q '| merge | F004 |'"
+expect_ok "合并有冲突后 status 显示已批准合并" st "approval: 已批准合并"
+git checkout -q main
+git merge -q --no-ff -m "merge: F004" feat/F004 >/dev/null 2>&1
+echo feat > conflict.txt && git add conflict.txt && git commit -q --no-edit >/dev/null 2>&1 || abort "解决冲突失败"
+sed -i 's/| F004 | 丁 | 开发中 |/| F004 | 丁 | 已完成 |/' docs/backlog.md && git add docs/backlog.md
+expect_ok "手动解决冲突合并后标为已完成放行" git commit -q -m "docs: F004 已完成"
 
 # 9. 只改 docs/ 的提交不跑项目快速检查（快速检查失败不应让开发者的批准落空，登记记录也不必等构建工具）
 printf '#!/bin/sh\necho "quick check failed" >&2\nexit 1\n' > scripts/project-checks.sh

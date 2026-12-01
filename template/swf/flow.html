@@ -1360,7 +1360,7 @@ html.desktop-deck .step-pager {
         "运行 sh swf/approve.sh Fxxx，完整列出全部验收标准、方案要点和任务标题",
         "写明每条 AC 的验证方式（单元测试、冒烟测试或手工验证）",
         "单独列出需要你决定的项（如新增依赖、与技术方案不一致处），没有则写“无”",
-        "你确认后写入批准记录，将 backlog 改为“开发中”，从 main 拉出分支 feat/Fxxx"
+        "你确认后 approve.sh 写入批准记录，同一次提交把 backlog 改为“开发中”，再从 main 拉出分支 feat/Fxxx"
       ],
       me: [
         "核对摘要中的验收标准和方案，无异议回复“确认”",
@@ -1505,7 +1505,7 @@ html.desktop-deck .step-pager {
       needShort: ["第 11 步你已回复“通过，合并”", "确认后分支上未再改动代码"],
       outShort: ["main 合并提交 · 删除 feat/Fxxx", "backlog 状态 → 已完成"],
       ai: [
-        "记录合并批准；开发中产生的新工程约定同步写入 docs/project.md",
+        "approve.sh 记录合并批准后自动完成下面两步（合并有冲突时撤销合并，由 AI 解决冲突后手动完成）",
         "切回 main，执行 git merge --no-ff feat/Fxxx（保留完整合并节点，便于追溯和回滚）",
         "将 docs/backlog.md 中该功能改为“已完成”，删除功能分支",
         "汇报当前进度，提示清单中的下一个功能"
