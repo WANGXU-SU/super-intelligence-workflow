@@ -277,8 +277,62 @@ h1 .hl{background:linear-gradient(transparent 62%,var(--mark) 62%,var(--mark) 92
             <div><code>F005</code><span>下单与支付</span><em>依赖 F003、F004</em></div>
           </div>
           <div class="row you" data-type>确认</div>
-          <div class="row sys">已记下你的原话 → <b>backlog.md 已确认</b><br>summary: 阶段 E 功能开发｜功能 0/5 已完成｜下一步：<b>起草 F001 功能文件</b></div>
+          <div class="row sys">已记下你的原话 → <b>backlog.md 已确认</b><br>summary: 阶段 E 功能开发｜功能 0/5 已完成｜F001 工程脚手架（未开始）｜下一步：<b>起草 F001 功能文件（先核对前置依赖已完成）</b></div>
           <div class="row ai">需求、技术方案、功能清单三份文档都确认了，项目开头的工作就做完了。接着起草 F001 功能文件。</div>
+
+          <div class="row sys" data-label="功能循环 · F003"># F001、F002 按同样的流程做完，已合并到 main。下面看 F003 的一轮</div>
+          <div class="row you" data-type>继续</div>
+          <div class="row sys"><span class="cmd">$ sh swf/bin/status.sh</span><br>summary: 阶段 E 功能开发｜功能 2/5 已完成｜F003 用户登录（未开始）｜下一步：<b>起草 F003 功能文件（先核对前置依赖已完成）</b></div>
+          <div class="row ai"><span class="px">P5</span>读了需求 §3.2、project.md 和 F002 的注册代码。登录有 4 处需求没写清楚，一题一题问你。</div>
+          <div class="row q">
+            <div class="q-h"><span>第 1 / 4 题</span><span>需求 §3.2 只写了“防止暴力破解”</span></div>
+            <div class="q-t">连续输错密码几次后锁定？锁多久？</div>
+            <ol>
+              <li class="rec"><i>1</i><span>输错 5 次，锁定 15 分钟<em>推荐：常见做法，失败次数按技术方案存在 Redis</em></span></li>
+              <li><i>2</i><span>输错 3 次，锁定 30 分钟</span></li>
+              <li><i>3</i><span>我来定</span></li>
+            </ol>
+          </div>
+          <div class="row you" data-type>1</div>
+          <div class="row sys">第 2–4 题已逐题回答<br><span class="cmd">$ sh swf/bin/check-feature.sh F003</span><br>check: ok F003 通过机械检查（共 4 条验收标准）<br><span class="h">7c41e9a</span> docs: F003 起草功能文件</div>
+          <div class="row ai">功能文件写好了，backlog 里 F003 改为“待确认”。下面是 approve.sh 给出的待确认摘要，原样贴出：</div>
+          <div class="row ap">
+            <div class="ap-h"><span>待确认：F003 用户登录（提交 7c41e9a）</span><span>approve.sh F003</span></div>
+            <div class="ap-b">【验收标准】共 4 条<br>
+              &nbsp;&nbsp;<b>AC1</b> 手机号和密码正确时登录成功，返回有效期 2 小时的令牌<br>
+              &nbsp;&nbsp;<b>AC2</b> 密码错误时提示“手机号或密码错误”，不透露手机号是否注册过<br>
+              &nbsp;&nbsp;<b>AC3</b> 连续输错 5 次后锁定 15 分钟，期间密码正确也不能登录<br>
+              &nbsp;&nbsp;<b>AC4</b> 锁定期满后可以重新登录，失败次数从 0 算起<br>
+              【任务】共 3 个<br>
+              &nbsp;&nbsp;T1 登录接口与令牌签发　T2 失败计数与锁定　T3 冒烟测试补登录用例
+              <div class="after">批准后：脚本在同一次提交里把 backlog 中 F003 改为“开发中”，再从 main 拉出 feat/F003<br>版本码：3f9a0c1e</div>
+            </div>
+          </div>
+          <div class="row ai">需要你判断的一点：锁定按手机号算，不按 IP，换台电脑也是锁着的。确认，还是要改第几条？</div>
+          <div class="row you" data-type>确认</div>
+          <div class="row sys" data-branch="feat/F003"><span class="cmd">$ sh swf/bin/approve.sh F003 --chat 3f9a0c1e "确认"</span><br>已批准并提交：approve: F003 批准功能文件（4 条 AC）<br>已拉出并切换到 feat/F003<br>下一步：<b>按 P7 连续执行任务</b></div>
+          <div class="row ai"><span class="px">P7</span>接着连续做 3 个任务，每做完一个提交一次，只跑任务里写的验证：</div>
+          <div class="row done">
+            <div><span class="ck">✓</span><span class="p">T1</span><span>登录接口与令牌签发 · 测试 9 个通过</span><span class="h">e3b1f20</span></div>
+            <div><span class="ck">✓</span><span class="p">T2</span><span>失败计数与锁定 · 测试 7 个通过</span><span class="h">9a07c4d</span></div>
+            <div><span class="ck">✓</span><span class="p">T3</span><span>冒烟测试补登录用例 · 脚本跑通</span><span class="h">51d2e88</span></div>
+          </div>
+          <div class="row ai"><span class="px">P10</span>任务做完，派一个没看过编写过程的只读子代理审查，主会话同时跑全量验证。审查结论：</div>
+          <div class="row files short">
+            <div><code>必须改</code><span>锁定期间输对密码会把失败次数清零，锁定提前解除</span><em>AC3</em></div>
+            <div><code>AC 核对</code><span>4 条都找到了实现和对应的测试</span><em>4 / 4</em></div>
+          </div>
+          <div class="row ai"><span class="px">P11</span>先核实：写了复现测试，确实失败，这条成立。新增 T4 修复，只改一处判断，登记免复审。审查期间跑的全量验证因为改了代码作废，修完重跑。</div>
+          <div class="row sys"><span class="h">c08f6a1</span> fix(login): F003 锁定期间不清零失败次数（复现测试：先失败，修复后通过）</div>
+          <div class="row ai"><span class="px">P12</span>实际验证：按 project.md §4 跑全量验证和冒烟测试，再把服务启动起来，手工试一遍锁定和解锁。</div>
+          <div class="row files short">
+            <div><code>AC1</code><span>冒烟测试：登录成功，令牌 2 小时后过期</span><em>通过</em></div>
+            <div><code>AC2</code><span>冒烟测试：错误提示与未注册手机号相同</span><em>通过</em></div>
+            <div><code>AC3</code><span>冒烟测试 + 手工：第 6 次输对密码仍提示已锁定</span><em>通过</em></div>
+            <div><code>AC4</code><span>手工：等锁定期满后登录成功</span><em>通过</em></div>
+          </div>
+          <div class="row sys"><span class="h">4d2a9b7</span> docs: F003 实际验证与验收报告</div>
+          <div class="row stop"><span class="tag">轮到你</span><span>验收报告已提交，里面有试用步骤。照着用一用：没问题就说“通过，合并”；哪里不对直接告诉我，我登记成试用反馈再修。</span></div>
         </div>
         <div class="input" id="input"><span class="typed" id="typed"></span><span class="caret"></span><span class="send">Enter</span></div>
       </div>
@@ -368,7 +422,7 @@ h1 .hl{background:linear-gradient(transparent 62%,var(--mark) 62%,var(--mark) 92
       var r = rows[i];
       if(r.hasAttribute('data-type')){ await type(r.textContent.trim(), my); if(my!==gen) return }
       reveal(r); paint(i); follow();
-      await wait(r.classList.contains('q') || r.classList.contains('files') ? 1700 : r.classList.contains('you') ? 450 : 950);
+      await wait(r.classList.contains('q') || r.classList.contains('files') || r.classList.contains('ap') || r.classList.contains('done') ? 1700 : r.classList.contains('you') ? 450 : 950);
     }
   }
   $('replay').addEventListener('click', play);
