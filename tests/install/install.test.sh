@@ -94,18 +94,40 @@ sh "$INS" "$R/p2" --tools all > /dev/null 2>&1
 expect_ok "项目级全选：.claude/skills 与 .agents/skills 各 6 个" test "$(count "$R/p2/.claude/skills")" = 6 -a "$(count "$R/p2/.agents/skills")" = 6
 expect_ok "项目级全选：不重复生成 .cursor/skills 与 .github/skills" test ! -e "$R/p2/.cursor/skills" -a ! -e "$R/p2/.github/skills"
 
-# 7. 根目录入口文件：含自定义内容的 CLAUDE.md / GEMINI.md 不被覆盖；--force 先备份
+# 7. 入口文件：根目录只放 AGENTS.md，转发文件在 .claude/、.gemini/；改过的不被覆盖，--force 先备份
 P3="$R/p3"; mkdir -p "$P3" && (cd "$P3" && git init -q -b main)
-printf '# 我的团队约定\n- 接口统一返回 Result\n\n@AGENTS.md\n' > "$P3/CLAUDE.md"
-printf '# 只给 Gemini 的说明\n' > "$P3/GEMINI.md"
+printf '# 我的团队约定
+- 接口统一返回 Result
+
+@AGENTS.md
+' > "$P3/CLAUDE.md"
+printf '# 只给 Gemini 的说明
+' > "$P3/GEMINI.md"
 sh "$INS" "$P3" < /dev/null > /dev/null 2>&1
-expect_ok "含自定义内容且转发 AGENTS.md 的 CLAUDE.md 被保留" grep -q '接口统一返回 Result' "$P3/CLAUDE.md"
-expect_ok "未转发 AGENTS.md 的 GEMINI.md 也被保留" grep -q '只给 Gemini 的说明' "$P3/GEMINI.md"
+expect_ok "根目录含自定义内容且转发 AGENTS.md 的 CLAUDE.md 被保留" grep -q '接口统一返回 Result' "$P3/CLAUDE.md"
+expect_ok "根目录 CLAUDE.md 已转发时不再生成 .claude/CLAUDE.md" test ! -e "$P3/.claude/CLAUDE.md"
+expect_ok "根目录含自定义内容的 GEMINI.md 被保留" grep -q '只给 Gemini 的说明' "$P3/GEMINI.md"
+expect_ok "生成 .gemini/settings.json，同时加载 AGENTS.md 与 GEMINI.md" cmp -s "$P3/.gemini/settings.json" "$SRC/template/.gemini/settings.json"
 sh "$INS" "$P3" < /dev/null > /dev/null 2>&1
-expect_ok "重复安装后 CLAUDE.md 仍被保留" grep -q '接口统一返回 Result' "$P3/CLAUDE.md"
+expect_ok "重复安装后根目录 CLAUDE.md 仍被保留" grep -q '接口统一返回 Result' "$P3/CLAUDE.md"
+rm -f "$P3/CLAUDE.md"; mkdir -p "$P3/.claude" && printf '# 我自己的 Claude 说明
+' > "$P3/.claude/CLAUDE.md"
+sh "$INS" "$P3" < /dev/null > "$R/out" 2>&1
+expect_ok "未转发的 .claude/CLAUDE.md 被保留" grep -qx '# 我自己的 Claude 说明' "$P3/.claude/CLAUDE.md"
+expect_ok "未转发的 .claude/CLAUDE.md 给出提示" grep -q '跳过 .claude/CLAUDE.md' "$R/out"
 sh "$INS" "$P3" --force < /dev/null > /dev/null 2>&1
-expect_ok "--force 覆盖 CLAUDE.md 为模板" cmp -s "$P3/CLAUDE.md" "$SRC/template/CLAUDE.md"
-expect_ok "--force 覆盖前备份原 CLAUDE.md" grep -q '接口统一返回 Result' "$P3/CLAUDE.md.swf-bak"
+expect_ok "--force 覆盖 .claude/CLAUDE.md 为模板" cmp -s "$P3/.claude/CLAUDE.md" "$SRC/template/.claude/CLAUDE.md"
+expect_ok "--force 覆盖前备份原 .claude/CLAUDE.md" grep -q '我自己的 Claude 说明' "$P3/.claude/CLAUDE.md.swf-bak"
+# 0.13.1 之前的项目：根目录没改过的 CLAUDE.md / GEMINI.md 换成新位置
+P3B="$R/p3b"; mkdir -p "$P3B" && (cd "$P3B" && git init -q -b main)
+printf '%s
+
+@AGENTS.md
+' '本项目通用开发规范见 `AGENTS.md`，开始任何任务前须先完整阅读并严格遵守；项目级技术约定见 `docs/project.md`（阶段 C 生成，按需加载）。请勿在本文件内追加额外规范。' > "$P3B/CLAUDE.md"
+cp "$P3B/CLAUDE.md" "$P3B/GEMINI.md"
+sh "$INS" "$P3B" < /dev/null > /dev/null 2>&1
+expect_ok "旧版根目录转发文件被删掉" test ! -e "$P3B/CLAUDE.md" -a ! -e "$P3B/GEMINI.md"
+expect_ok "旧版项目升级后生成 .claude/CLAUDE.md 与 .gemini/settings.json" test -f "$P3B/.claude/CLAUDE.md" -a -f "$P3B/.gemini/settings.json"
 inst "$P3"
 expect_ok "已接入项目重复安装（升级）照常替换 swf/" test -f "$P3/swf/bin/status.sh" -a ! -e "$P3/swf.swf-bak"
 

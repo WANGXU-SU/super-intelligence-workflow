@@ -162,13 +162,20 @@ if [ "$IN_GIT" -eq 0 ] && [ -n "$(ls -A "$TARGET")" ]; then
   block "目标不是 Git 仓库且目录非空（$TARGET），请先确认这是项目根目录并执行 git init，或在空目录中使用"
 fi
 
+# 0.13.1 之前根目录的 CLAUDE.md / GEMINI.md：安装脚本会删掉没改过的那份，记下来告诉 AI 一并提交删除
+HAD_ROOT=""
+for f in CLAUDE.md GEMINI.md; do [ ! -f "$TARGET/$f" ] || HAD_ROOT="$HAD_ROOT $f"; done
 if ! sh "$SRC/install/install.sh" "$TARGET" >&2; then
   say "failed install/install.sh 执行失败，可能已有部分文件写入，详见上方输出"
   exit 1
 fi
-for f in CLAUDE.md GEMINI.md; do
-  if [ -f "$TARGET/$f" ] && ! is_swf_file "$TARGET/$f"; then
-    say "warn $f 已存在且未转发 AGENTS.md，已保留原文件；请在其中加一行 @AGENTS.md，否则对应工具新会话不会加载工作流规则"
-  fi
+if ! grep -qF '@../AGENTS.md' "$TARGET/.claude/CLAUDE.md" 2>/dev/null && ! grep -qF '@AGENTS.md' "$TARGET/CLAUDE.md" 2>/dev/null; then
+  say "warn .claude/CLAUDE.md 已存在且未转发 AGENTS.md，已保留原文件；请在其中加一行 @../AGENTS.md，否则 Claude Code 新会话不会加载工作流规则"
+fi
+if ! grep -qF 'AGENTS.md' "$TARGET/.gemini/settings.json" 2>/dev/null; then
+  say "warn .gemini/settings.json 已存在且没有加载 AGENTS.md，已保留原文件；请在 context.fileName 中加入 \"AGENTS.md\"，否则 Gemini CLI 新会话不会加载工作流规则"
+fi
+for f in $HAD_ROOT; do
+  [ -f "$TARGET/$f" ] || say "removed $f"
 done
 say "installed $(project_version)"

@@ -112,7 +112,8 @@ powershell -File install/install.ps1 <项目目录>
 macOS / Linux 用 `sh install/install.sh <项目目录>`。可选参数：
 
 - `--tools`：同时把 Skill 装到项目内各工具的目录（已经装过插件或用户级 Skill 时不需要，否则同一工具会读到两份）；
-- `--force`：覆盖已存在、但不是 SWF 生成的 `AGENTS.md` / `CLAUDE.md` / `GEMINI.md`（覆盖前备份为 `*.swf-bak`），以及替换不是 SWF 生成的 `swf/` 目录（先改名备份为 `swf.swf-bak/`）。不加时，含自定义内容的 `CLAUDE.md` / `GEMINI.md` 一律保留，只要其中有一行 `@AGENTS.md` 即可。
+- `--force`：覆盖已存在、但不是 SWF 生成的 `AGENTS.md` / `.claude/CLAUDE.md` / `.gemini/settings.json`（覆盖前备份为 `*.swf-bak`），以及替换不是 SWF 生成的 `swf/` 目录（先改名备份为 `swf.swf-bak/`）。不加时，`.claude/CLAUDE.md` 里有一行 `@../AGENTS.md`、`.gemini/settings.json` 里加载了 `AGENTS.md` 的，一律保留。
+- 0.13.1 之前转发文件放在根目录（`CLAUDE.md`、`GEMINI.md`）。升级时没改过的会被删掉，换成上面的新位置；改过的保留不动，其中根目录 `CLAUDE.md` 已有 `@AGENTS.md` 时不再生成 `.claude/CLAUDE.md`，免得加载两遍。
 
 升级时重复运行同一条命令：`swf/` 整体替换，`docs/`、`scripts/project-checks.sh`、`.swf.local.md` 不会被改动。
 
@@ -120,9 +121,9 @@ macOS / Linux 用 `sh install/install.sh <项目目录>`。可选参数：
 
 ## 自动接入与升级
 
-装好 Skill 后，在还没接入 SWF 的项目中调用任意一个 SWF Skill，都会先运行 `swf-1-session/scripts/onboard.sh` 自动接入：找到发布包（顺序为 `SWF_HOME` 环境变量 → Skill 附带的 `swf-dist/` → 插件或本仓库根目录 → `~/.swf`），复制 `AGENTS.md`、`CLAUDE.md`、`GEMINI.md`、`swf/`，再运行 `swf/bin/init.sh`。接入后 AI 会列出生成的文件，请你选择“提交”或“我先看看”，你选择之前不会提交。
+装好 Skill 后，在还没接入 SWF 的项目中调用任意一个 SWF Skill，都会先运行 `swf-1-session/scripts/onboard.sh` 自动接入：找到发布包（顺序为 `SWF_HOME` 环境变量 → Skill 附带的 `swf-dist/` → 插件或本仓库根目录 → `~/.swf`），复制 `AGENTS.md`、`.claude/CLAUDE.md`、`.gemini/settings.json`、`swf/`，再运行 `swf/bin/init.sh`。接入后 AI 会列出生成的文件，请你选择“提交”或“我先看看”，你选择之前不会提交。
 
-以下情况脚本会停止，不改动任何文件，交给开发者决定：已有不是 SWF 的 `AGENTS.md`；目标目录不是 Git 仓库且不为空；目标是用户主目录、磁盘根目录或 SWF 发布仓库本身；找不到发布包。已有不是 SWF 的 `CLAUDE.md` / `GEMINI.md` 时保留原文件，并提示补一行 `@AGENTS.md`。
+以下情况脚本会停止，不改动任何文件，交给开发者决定：已有不是 SWF 的 `AGENTS.md`；目标目录不是 Git 仓库且不为空；目标是用户主目录、磁盘根目录或 SWF 发布仓库本身；找不到发布包。已有不是 SWF 的 `.claude/CLAUDE.md` / `.gemini/settings.json` 时保留原文件，并提示怎样让它加载 `AGENTS.md`。
 
 **升级已接入的项目**：项目里的 `swf/`、`AGENTS.md` 是提交进项目仓库的副本，不会随本仓库自动变化。本仓库每次修改规则都会升版本号；项目里调用 `swf-1-session` 时，它发现版本落后会列出“升级后有什么不同”，并推荐“升级并提交”（只提交 SWF 自己的文件）。
 
@@ -171,7 +172,7 @@ macOS / Linux 用 `sh install/install.sh <项目目录>`。可选参数：
 
 | 路径 | 作用 | 是否装进项目 |
 |---|---|---|
-| `template/` | 复制到项目根目录的内容：`AGENTS.md`、`CLAUDE.md`、`GEMINI.md`、`swf/` | 是 |
+| `template/` | 复制到项目根目录的内容：`AGENTS.md`、`.claude/CLAUDE.md`、`.gemini/settings.json`、`swf/` | 是 |
 | `skills/` | 6 个 Skill（`swf-1-session` … `swf-6-change`），只写触发条件和“该读哪一节”，不重复规则 | 按安装方式分发 |
 | `.claude-plugin/`、`.codex-plugin/`、`.cursor-plugin/`、`.grok-plugin/`、`.agents/plugins/`、`.antigravity-plugin/`、`.devin-plugin/`、`.kimi-plugin/`、`gemini-extension.json` | 各工具的插件与市场清单 | 否（插件方式使用） |
 | `hooks/` | 插件的会话启动钩子（Claude Code 格式） | 否（插件方式使用） |

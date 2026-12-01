@@ -30,6 +30,17 @@ expect_ok "已有 .claude/settings.json 时不覆盖" sh -c "test \"\$(cat .clau
 expect_ok "已有 .claude/settings.json 但缺少规则时给出提示" grep -q 'permissions.deny' "$R/.init"
 git checkout -q -- .claude/settings.json
 
+# init.sh：.gitignore 忽略本机设置与安装备份；原文件末尾没有换行时不把规则接在最后一行后面
+expect_ok ".gitignore 忽略 Claude Code 本机设置" grep -Fqx '.claude/settings.local.json' .gitignore
+expect_ok ".gitignore 忽略安装备份" sh -c "grep -Fqx '*.swf-bak' .gitignore && grep -Fqx 'swf.swf-bak/' .gitignore"
+mkdir -p .claude && echo '{}' > .claude/settings.local.json && : > x.swf-bak
+expect_ok "本机设置与备份文件不出现在 git status 里" test -z "$(git status --porcelain -- .claude/settings.local.json x.swf-bak)"
+rm -f .claude/settings.local.json x.swf-bak
+printf 'target/' > .gitignore
+sh swf/bin/init.sh > /dev/null 2>&1
+expect_ok "末尾没有换行的 .gitignore 追加后原规则不被弄坏" sh -c "grep -Fqx 'target/' .gitignore && grep -Fqx 'spike/' .gitignore"
+git checkout -q -- .gitignore
+
 # init.sh：补 “* text=auto” 时不能盖掉项目原有的规则；在子目录运行也以仓库根目录为准
 printf '*.dat -text\n' > .gitattributes
 sh swf/bin/init.sh >/dev/null 2>&1
@@ -41,9 +52,12 @@ mkdir -p sub
 expect_ok "在子目录运行 init.sh 不会在子目录生成 docs/" test ! -e sub/docs
 expect_ok "在子目录运行 init.sh 不会在子目录生成 scripts/" test ! -e sub/scripts
 
-printf '# 我的说明\n' > GEMINI.md
 doc
-expect_ok "转发文件缺 @AGENTS.md 时提醒" says "warn  GEMINI.md 未转发 AGENTS.md"
+expect_ok "体检确认 .claude/CLAUDE.md 已转发" says "ok    .claude/CLAUDE.md 已转发 AGENTS.md"
+printf '{}\n' > .gemini/settings.json
+doc
+expect_ok ".gemini/settings.json 没加载 AGENTS.md 时提醒" says "warn  .gemini/settings.json 没有加载 AGENTS.md"
+git checkout -q -- .gemini/settings.json
 
 # project.md §4 引用的脚本必须存在（否则实际验证容易私自替换命令）
 [ -f docs/project.md ] && cp docs/project.md "$R/.project.bak"

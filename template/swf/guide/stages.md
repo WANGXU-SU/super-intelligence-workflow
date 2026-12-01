@@ -13,7 +13,7 @@
    - 创建 `docs/inputs/`、`docs/features/`、`scripts/`（以及可选的 `docs/standards/`、`docs/inputs/ui/exact/`、`docs/inputs/ui/reference/`），生成 `docs/inputs/README.md`，在空目录中放 `.gitkeep`；
    - 生成项目专属检查的骨架 `scripts/project-checks.sh`（纳入 Git）和个人配置 `.swf.local.md`（不入 Git）；
    - 没有 `.claude/settings.json` 时生成一份（纳入 Git），禁止 Claude Code 用编辑工具修改 `docs/approvals/`（`swf/guide/confirm.md` §9.5）；
-   - 在 `.gitignore` 中追加 `spike/` 与 `.swf.local.md`，在 `.gitattributes` 中写入 LF 换行规则；
+   - 在 `.gitignore` 中追加 `spike/`、`.swf.local.md`、`.claude/settings.local.json`、`*.swf-bak` 与 `swf.swf-bak/`（构建产物、IDE 文件随技术栈而定，由工程脚手架功能补齐），在 `.gitattributes` 中写入 LF 换行规则；
    - 启用提交钩子：`git config core.hooksPath swf/hooks`。
 2. 为脚本登记可执行权限（`git update-index --chmod=+x swf/hooks/pre-commit swf/hooks/commit-msg swf/bin/*.sh scripts/project-checks.sh`），然后告诉开发者生成了哪些文件，弹一个框：提交（推荐，提交说明为 `chore: 初始化工作流与项目目录`）/ 我先看看。由 `swf-1-session` 自动接入的项目同样这样处理。
 3. 告诉开发者接下来怎么做：

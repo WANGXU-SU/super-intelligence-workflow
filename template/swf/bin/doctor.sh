@@ -35,15 +35,23 @@ else
   err "缺少 AGENTS.md → 调用 swf-1-session 自动接入"
 fi
 
-for f in CLAUDE.md GEMINI.md; do
-  if [ ! -f "$f" ]; then
-    warn "缺少 $f → 对应工具不会自动加载 AGENTS.md；重跑安装即可生成"
-  elif grep -q '@AGENTS.md' "$f"; then
-    ok "$f 已转发 AGENTS.md"
-  else
-    warn "$f 未转发 AGENTS.md → 在其中加一行 @AGENTS.md"
-  fi
-done
+# 各工具的转发放在自己的目录里：Claude Code 读 .claude/CLAUDE.md（根目录 CLAUDE.md 转发了也算），Gemini CLI 按 .gemini/settings.json 读 AGENTS.md
+if grep -qF '@../AGENTS.md' .claude/CLAUDE.md 2>/dev/null; then
+  ok ".claude/CLAUDE.md 已转发 AGENTS.md"
+elif grep -qF '@AGENTS.md' CLAUDE.md 2>/dev/null; then
+  ok "根目录的 CLAUDE.md 已转发 AGENTS.md"
+elif [ -f .claude/CLAUDE.md ]; then
+  warn ".claude/CLAUDE.md 未转发 AGENTS.md → 在其中加一行 @../AGENTS.md"
+else
+  warn "缺少 .claude/CLAUDE.md → Claude Code 不会自动加载 AGENTS.md；重跑安装即可生成"
+fi
+if grep -qF 'AGENTS.md' .gemini/settings.json 2>/dev/null; then
+  ok ".gemini/settings.json 已加载 AGENTS.md"
+elif [ -f .gemini/settings.json ]; then
+  warn ".gemini/settings.json 没有加载 AGENTS.md → 在 context.fileName 中加入 \"AGENTS.md\""
+else
+  warn "缺少 .gemini/settings.json → Gemini CLI 不会自动加载 AGENTS.md；重跑安装即可生成"
+fi
 
 # 1.1 main 分支：核心文档、功能分支的起点与合并都以 main 为准
 CUR=$(git symbolic-ref --short HEAD 2>/dev/null || echo "")
@@ -79,7 +87,7 @@ fi
 for rule in '*.sh text eol=lf' 'swf/hooks/* text eol=lf'; do
   grep -Fqx "$rule" .gitattributes 2>/dev/null || warn ".gitattributes 缺少规则 \"$rule\" → 运行 sh swf/bin/init.sh 补齐"
 done
-for ign in 'spike/' '.swf.local.md'; do
+for ign in 'spike/' '.swf.local.md' '.claude/settings.local.json' '*.swf-bak' 'swf.swf-bak/'; do
   grep -Fqx "$ign" .gitignore 2>/dev/null || warn ".gitignore 缺少 \"$ign\" → 运行 sh swf/bin/init.sh 补齐"
 done
 

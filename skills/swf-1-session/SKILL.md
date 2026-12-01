@@ -9,20 +9,21 @@ description: 【1 会话开始与交接】SWF 工作流：新会话开始时查�
 
 ## 开始前（含自动接入）
 
-1. 项目根目录（Git 仓库根；不是 Git 仓库时为当前目录）缺少 `AGENTS.md` 或 `swf/` 时，运行本 Skill 目录下的接入脚本 `sh <本 Skill 目录>/scripts/onboard.sh`。Windows PowerShell 找不到 `sh` 时，改用 `powershell -NoProfile -File <本 Skill 目录>/scripts/sh.ps1 <本 Skill 目录>/scripts/onboard.sh`；不要用 `bash`，它可能指向 WSL。脚本会找到 SWF 发布包，复制 `AGENTS.md`、`CLAUDE.md`、`GEMINI.md`、`swf/` 并运行 `swf/bin/init.sh`。按输出中以 `onboard:` 开头的行处理：
-   - `installed <版本>`：告诉开发者“已自动接入 SWF（版本 x）”和生成了哪些文件，再弹一个框：提交（推荐）/ 我先看看。选提交时只提交这次生成的文件（`git add AGENTS.md CLAUDE.md GEMINI.md swf docs scripts .gitignore .gitattributes`，`init.sh` 新生成了 `.claude/settings.json` 时一并加上，提交说明 `chore: 初始化工作流与项目目录`）；开发者选择之前不提交。
+1. 项目根目录（Git 仓库根；不是 Git 仓库时为当前目录）缺少 `AGENTS.md` 或 `swf/` 时，运行本 Skill 目录下的接入脚本 `sh <本 Skill 目录>/scripts/onboard.sh`。Windows PowerShell 找不到 `sh` 时，改用 `powershell -NoProfile -File <本 Skill 目录>/scripts/sh.ps1 <本 Skill 目录>/scripts/onboard.sh`；不要用 `bash`，它可能指向 WSL。脚本会找到 SWF 发布包，复制 `AGENTS.md`、`.claude/CLAUDE.md`、`.gemini/settings.json`、`swf/` 并运行 `swf/bin/init.sh`。按输出中以 `onboard:` 开头的行处理：
+   - `installed <版本>`：告诉开发者“已自动接入 SWF（版本 x）”和生成了哪些文件，再弹一个框：提交（推荐）/ 我先看看。选提交时只提交这次生成的文件（`git add AGENTS.md .claude/CLAUDE.md .gemini/settings.json swf docs scripts .gitignore .gitattributes`，`init.sh` 新生成了 `.claude/settings.json` 时一并加上，提交说明 `chore: 初始化工作流与项目目录`）；开发者选择之前不提交。
    - `present`：已接入，继续。
    - `version-mismatch <项目版本> <发布包版本>`：发布包比项目新。把随后的 `change` 行整理成 3–5 条“升级后有什么不同”告诉开发者，再弹一个框：
-     - `upgrade-kind patch` 且 `branch main`：**升级并提交（推荐）** / 暂不升级。选升级时加 `--upgrade` 重跑脚本，成功后只提交 SWF 自己的文件（`git add swf AGENTS.md CLAUDE.md GEMINI.md .gitattributes .gitignore`，`init.sh` 新生成了 `.claude/settings.json` 时一并加上，提交说明 `chore: 升级 SWF 至 <版本>`），不夹带其他改动；
+     - `upgrade-kind patch` 且 `branch main`：**升级并提交（推荐）** / 暂不升级。选升级时加 `--upgrade` 重跑脚本，成功后只提交 SWF 自己的文件（`git add swf AGENTS.md .claude/CLAUDE.md .gemini/settings.json .gitattributes .gitignore`，`init.sh` 新生成了 `.claude/settings.json` 时一并加上；有 `removed <文件>` 行时，根目录的旧转发文件已被删掉，用 `git add -u -- <文件>` 一并提交这次删除，提交说明 `chore: 升级 SWF 至 <版本>`），不夹带其他改动；
      - `upgrade-kind minor` 或 `major`：同样推荐升级，并提醒开发者留意行为上的变化；
      - 当前不在 `main`：推荐“暂不升级，回到 main 后再升”，免得升级提交混进功能分支。
 
      不升级也可以照常继续。随后的 `backfill` 行是新版本新增、项目在已走过的阶段需要补做的步骤：升级提交后逐条告诉开发者（写明属于哪个版本、要做什么、是否适用于本项目），弹框“现在补做（推荐）/ 以后再说”；补做时按对应的指南执行，一次一项，不适用的说明理由后跳过。
      有进行中的功能分支（`feat/Fxxx`）时，提醒开发者：该分支上的 `swf/`、`AGENTS.md` 和提交钩子仍是旧版本，回到该分支后先执行 `git merge main`（提交 `merge: Fxxx 合并 main`）再继续。
    - `source-older <项目版本> <发布包版本>`：Skill 附带的发布包比项目旧。告诉开发者在 SWF 仓库重新运行 `install --user` 更新 Skill，然后照常继续；**不要**加 `--upgrade`（会被拒绝，以免降级）。
+   - `removed <文件>`：0.13.1 起各工具的转发文件放在自己的目录里（`.claude/CLAUDE.md`、`.gemini/settings.json`），根目录没改过的旧 `CLAUDE.md` / `GEMINI.md` 已删掉；告诉开发者一句即可。
    - `warn <说明>`：原样转告开发者。
    - `blocked <原因>` 或 `failed <说明>`：停止，原样转告原因，请开发者处理；已接入的项目可再运行 `sh swf/bin/doctor.sh`，按它的修复建议处理。**不要绕过**：不要手动复制文件，也不要改用 `--force`。唯一的例外是“找不到 SWF 发布包”：Skill 是用 `npx skills add` 这类只复制 `skills/` 的方式装的，弹框问开发者“下载发布包到 ~/.swf（推荐）/ 我自己处理”，同意后运行原因里给出的 `git clone` 命令，再重跑接入脚本。
-2. 本会话还没读过 `AGENTS.md` 时，先完整读一遍（`CLAUDE.md` / `GEMINI.md` 已把它自动加载进上下文时不要再读）。然后按 `AGENTS.md` §0「Skill 的执行方式」执行：重新运行 `sh swf/bin/status.sh` 取得当前状态（会话开始时的 `[SWF]` 输出只用于第一次判断），说明本次执行的 Px 与依据，按 `swf/prompts/Px.md` 执行，做完一步接着做下一步，只在确认节点停下。
+2. 本会话还没读过 `AGENTS.md` 时，先完整读一遍（工具已通过 `.claude/CLAUDE.md` 或 `.gemini/settings.json` 把它自动加载进上下文时不要再读）。然后按 `AGENTS.md` §0「Skill 的执行方式」执行：重新运行 `sh swf/bin/status.sh` 取得当前状态（会话开始时的 `[SWF]` 输出只用于第一次判断），说明本次执行的 Px 与依据，按 `swf/prompts/Px.md` 执行，做完一步接着做下一步，只在确认节点停下。
 
 ## 选择子步骤
 

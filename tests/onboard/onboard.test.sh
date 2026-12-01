@@ -94,11 +94,16 @@ run "$R/p4"
 expect_ok "已有非 SWF 的 AGENTS.md 被拒" says "blocked"
 expect_ok "原 AGENTS.md 未被改动" grep -qx '# 我自己的规则' "$R/p4/AGENTS.md"
 
-# 7. 已有非 SWF 的 CLAUDE.md：接入但给出 warn，原文件保留
+# 7. 根目录已有自己的 CLAUDE.md：保留原文件，照常生成 .claude/CLAUDE.md；.claude/CLAUDE.md 是别人的且未转发时给出 warn
 newgit "$R/p5" && echo '# 团队约定' > "$R/p5/CLAUDE.md"
 run "$R/p5"
-expect_ok "已有非 SWF 的 CLAUDE.md 时给出 warn" says "warn CLAUDE.md"
-expect_ok "原 CLAUDE.md 保留" grep -qx '# 团队约定' "$R/p5/CLAUDE.md"
+expect_ok "根目录原 CLAUDE.md 保留" grep -qx '# 团队约定' "$R/p5/CLAUDE.md"
+expect_ok "照常生成 .claude/CLAUDE.md" grep -qF '@../AGENTS.md' "$R/p5/.claude/CLAUDE.md"
+expect_fail "根目录 CLAUDE.md 不影响时不给 warn" says "warn"
+newgit "$R/p5b" && mkdir -p "$R/p5b/.claude" && echo '# 团队约定' > "$R/p5b/.claude/CLAUDE.md"
+run "$R/p5b"
+expect_ok "已有未转发的 .claude/CLAUDE.md 时给出 warn" says "warn .claude/CLAUDE.md"
+expect_ok "原 .claude/CLAUDE.md 保留" grep -qx '# 团队约定' "$R/p5b/.claude/CLAUDE.md"
 
 # 8. SWF 发布仓库本身、用户主目录：拒绝
 newgit "$R/p6" && mkdir -p "$R/p6/template/swf" "$R/p6/install" && : > "$R/p6/install/install.sh"

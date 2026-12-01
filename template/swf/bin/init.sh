@@ -118,9 +118,14 @@ for dir in $PROJECT_DIRS; do
   fi
 done
 
-# 7. 确保 .gitignore 包含 spike/ 与 .swf.local.md
+# 7. 确保 .gitignore 包含 SWF 自己产生、不该提交的文件：探索代码 spike/、本机配置 .swf.local.md、
+#    Claude Code 的本机设置 .claude/settings.local.json、安装 --force 留下的备份 *.swf-bak 与 swf.swf-bak/
+#    （构建产物、IDE 文件随技术栈而定，由工程脚手架功能补齐，这里不管）
 touch .gitignore
-for ign in 'spike/' '.swf.local.md'; do
+# 原文件末尾没有换行时先补一个，免得追加的规则接在最后一行后面
+[ ! -s .gitignore ] || [ -z "$(tail -c 1 .gitignore)" ] || printf '
+' >> .gitignore
+for ign in 'spike/' '.swf.local.md' '.claude/settings.local.json' '*.swf-bak' 'swf.swf-bak/'; do
   if ! grep -Fqx "$ign" .gitignore 2>/dev/null; then
     printf '%s\n' "$ign" >> .gitignore
     printf '[init] 已在 .gitignore 追加 %s\n' "$ign"

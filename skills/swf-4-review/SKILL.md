@@ -10,7 +10,7 @@ description: 【4 代码审查】SWF 工作流：对 feat/Fxxx 做独立的只�
 ## 开始前
 
 1. 项目根目录缺少 `AGENTS.md` 或 `swf/` 时，先运行同级 `swf-1-session` 的接入脚本 `<本 Skill 目录>/../swf-1-session/scripts/onboard.sh`，按 `swf-1-session`“开始前”第 1 条处理它的输出；输出 `blocked` 或 `failed` 时停止。
-2. 本会话还没读过 `AGENTS.md` 时，先完整读一遍（`CLAUDE.md` / `GEMINI.md` 已把它自动加载进上下文时不要再读）。然后按 `AGENTS.md` §0「Skill 的执行方式」执行：重新运行 `sh swf/bin/status.sh` 取得当前状态（会话开始时的 `[SWF]` 输出只用于第一次判断），说明本次执行的 Px 与依据，按 `swf/prompts/Px.md` 执行，做完一步接着做下一步，只在确认节点停下。
+2. 本会话还没读过 `AGENTS.md` 时，先完整读一遍（工具已通过 `.claude/CLAUDE.md` 或 `.gemini/settings.json` 把它自动加载进上下文时不要再读）。然后按 `AGENTS.md` §0「Skill 的执行方式」执行：重新运行 `sh swf/bin/status.sh` 取得当前状态（会话开始时的 `[SWF]` 输出只用于第一次判断），说明本次执行的 Px 与依据，按 `swf/prompts/Px.md` 执行，做完一步接着做下一步，只在确认节点停下。
 
 ## 选择子步骤
 

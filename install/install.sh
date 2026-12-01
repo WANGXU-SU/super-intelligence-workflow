@@ -244,15 +244,41 @@ fi
 cp -R "$SRC/template/swf" "$TARGET/swf"
 printf '[install] 已安装 swf/（版本 %s）\n' "$(cat "$SRC/VERSION")"
 
-# 3. 根目录入口文件：
-#    - 不存在则复制；
+# 3. 入口文件：根目录只放 AGENTS.md，各工具的转发放在自己的目录里
+#    （Claude Code 读 .claude/CLAUDE.md，Gemini CLI 按 .gemini/settings.json 读 AGENTS.md；Codex、Cursor、Copilot 直接读 AGENTS.md）
+#    - 不存在则复制；与模板一致时不动；
 #    - AGENTS.md 是 SWF 只读资产（含 SWF 标题）时整体更新；
-#    - CLAUDE.md / GEMINI.md 是薄转发文件，开发者可能追加了自己的内容，与模板不完全一致时一律保留；
+#    - .claude/CLAUDE.md、.gemini/settings.json 开发者可能改过，已经转发 AGENTS.md 的保留，否则跳过并提示；
 #    - --force 覆盖前先备份为 <文件名>.swf-bak。
+#    0.13.1 之前放在根目录的 CLAUDE.md / GEMINI.md：内容与旧模板完全一样的删掉（换成上面的新位置），改过的保留不动。
 same_content() { [ "$(LC_ALL=C tr -d '\r' < "$1")" = "$(LC_ALL=C tr -d '\r' < "$2")" ]; }
-for f in AGENTS.md CLAUDE.md GEMINI.md; do
+OLD_FWD='本项目通用开发规范见 `AGENTS.md`，开始任何任务前须先完整阅读并严格遵守；项目级技术约定见 `docs/project.md`（阶段 C 生成，按需加载）。请勿在本文件内追加额外规范。
+
+@AGENTS.md'
+ROOT_CLAUDE_FWD=""
+for f in CLAUDE.md GEMINI.md; do
   dst="$TARGET/$f"
+  [ -f "$dst" ] || continue
+  if [ "$(LC_ALL=C tr -d '\r' < "$dst")" = "$OLD_FWD" ]; then
+    rm -f "$dst"
+    printf '[install] 已删除根目录的旧转发文件 %s（改由 %s 加载 AGENTS.md）\n' "$f" "$([ "$f" = CLAUDE.md ] && echo .claude/CLAUDE.md || echo .gemini/settings.json)"
+  elif [ "$f" = CLAUDE.md ] && grep -q '@AGENTS.md' "$dst"; then
+    ROOT_CLAUDE_FWD=1
+    printf '[install] 保留根目录的 CLAUDE.md：含自定义内容，且已转发 AGENTS.md（不再生成 .claude/CLAUDE.md，免得加载两遍）\n'
+  else
+    printf '[install] 保留根目录的 %s：含自定义内容\n' "$f"
+  fi
+done
+for f in AGENTS.md .claude/CLAUDE.md .gemini/settings.json; do
+  [ "$f" != .claude/CLAUDE.md ] || [ -z "$ROOT_CLAUDE_FWD" ] || continue
+  dst="$TARGET/$f"
+  case "$f" in
+    AGENTS.md) mark='Super Intelligence Workflow'; how='手动合并' ;;
+    .claude/CLAUDE.md) mark='@../AGENTS.md'; how='在其中加一行 @../AGENTS.md' ;;
+    *) mark='AGENTS.md'; how='在 context.fileName 中加入 "AGENTS.md"' ;;
+  esac
   if [ ! -f "$dst" ]; then
+    mkdir -p "$(dirname "$dst")"
     cp "$SRC/template/$f" "$dst"
     printf '[install] 已生成 %s\n' "$f"
   elif same_content "$dst" "$SRC/template/$f"; then
@@ -261,13 +287,13 @@ for f in AGENTS.md CLAUDE.md GEMINI.md; do
     cp "$dst" "$dst.swf-bak"
     cp "$SRC/template/$f" "$dst"
     printf '[install] 已覆盖 %s（原文件备份为 %s.swf-bak）\n' "$f" "$f"
-  elif [ "$f" = "AGENTS.md" ] && grep -q 'Super Intelligence Workflow' "$dst"; then
+  elif [ "$f" = "AGENTS.md" ] && grep -q "$mark" "$dst"; then
     cp "$SRC/template/$f" "$dst"
     printf '[install] 已更新 %s\n' "$f"
-  elif [ "$f" != "AGENTS.md" ] && grep -q '@AGENTS.md' "$dst"; then
-    printf '[install] 保留 %s：含自定义内容，且已转发 AGENTS.md\n' "$f"
+  elif [ "$f" != "AGENTS.md" ] && grep -qF "$mark" "$dst"; then
+    printf '[install] 保留 %s：含自定义内容，且已加载 AGENTS.md\n' "$f"
   else
-    printf '[install] 跳过 %s：已存在且不是 SWF 生成的文件（需在其中加一行 @AGENTS.md 或手动合并；确需覆盖加 --force，会先备份）\n' "$f"
+    printf '[install] 跳过 %s：已存在且不是 SWF 生成的文件（需%s；确需覆盖加 --force，会先备份）\n' "$f" "$how"
   fi
 done
 

@@ -2,7 +2,7 @@
 
 SWF 是一套给“单人或小团队 + AI”用的阶段化开发流程：先把需求、技术方案、功能清单定下来，再一个功能一个功能地完成“起草 → 开发 → 审查 → 验证 → 验收”。流程的状态全部记在 Git 仓库的文档里，换会话、换人、换 AI 工具都能接着做；关键规则由 Git 钩子强制检查。
 
-本目录 `swf/` 与项目根目录的 [AGENTS.md](../AGENTS.md)、[CLAUDE.md](../CLAUDE.md)、`GEMINI.md` 是通用文件，升级时整体覆盖。项目自己的文件（`docs/`、`scripts/project-checks.sh`、`.swf.local.md`、`.claude/settings.json`）由 `sh swf/bin/init.sh` 生成在它们之外，升级不会动。
+本目录 `swf/`、项目根目录的 [AGENTS.md](../AGENTS.md)，以及各工具目录里的转发文件 [.claude/CLAUDE.md](../.claude/CLAUDE.md)（Claude Code）、`.gemini/settings.json`（Gemini CLI）是通用文件，升级时整体覆盖。根目录只放 `AGENTS.md` 一个规则文件，Codex、Cursor、Copilot 等工具直接读它。项目自己的文件（`docs/`、`scripts/project-checks.sh`、`.swf.local.md`、`.claude/settings.json`）由 `sh swf/bin/init.sh` 生成在它们之外，升级不会动。
 
 ## 文件一览
 

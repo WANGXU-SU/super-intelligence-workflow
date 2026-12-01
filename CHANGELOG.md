@@ -1,5 +1,15 @@
 # 更新记录
 
+## 0.13.1
+
+来源：开发者看接入后的项目，觉得根目录 md 太多、很乱，要求各工具的转发文件放进各自的配置目录，根目录只留一个 AGENTS.md。
+
+- **转发文件挪进工具目录**：Claude Code 的转发文件从根目录的 `CLAUDE.md` 移到 `.claude/CLAUDE.md`，内容改为 `@../AGENTS.md`（导入路径从这个文件所在的目录算起）。Gemini CLI 不再用 `GEMINI.md` 转发，改为生成 `.gemini/settings.json`，用 `context.fileName` 让它直接读 `AGENTS.md`，项目里另有 `GEMINI.md` 也照样读。Codex、Cursor、Copilot 本来就直接读根目录的 `AGENTS.md`，不受影响。接入后根目录只剩 `AGENTS.md` 和本机配置 `.swf.local.md`。
+- **升级时自动换位置**：根目录的 `CLAUDE.md` / `GEMINI.md` 与旧模板完全一样的，升级时删掉，换成上面的新文件；改过的保留不动。根目录 `CLAUDE.md` 已经有 `@AGENTS.md` 的，不再生成 `.claude/CLAUDE.md`，免得规则加载两遍。接入脚本删掉旧文件时输出 `removed <文件>`，`swf-1-session` 据此把删除一并提交。
+- **已有的工具配置不覆盖**：项目里已有 `.claude/CLAUDE.md` 或 `.gemini/settings.json` 时，加载了 `AGENTS.md` 的保留；没加载的跳过并提示怎么补，加 `--force` 才会先备份再覆盖。`doctor.sh` 改为检查这两个新位置。
+- **`.gitignore` 多忽略几类本机文件**：`init.sh` 除了 `spike/`、`.swf.local.md`，还加上 Claude Code 的本机设置 `.claude/settings.local.json`（记着这台电脑上允许过的命令），以及安装加 `--force` 留下的备份 `*.swf-bak`、`swf.swf-bak/`，免得 `git add -A` 时混进提交。原 `.gitignore` 末尾没有换行时先补一个，不再把新规则接在最后一行后面。`doctor.sh` 同样检查这几条。构建产物、IDE 文件随技术栈而定，仍由工程脚手架功能补齐。已接入的项目升级时自动补上。
+- 测试：体检测试检查新增的忽略规则确实生效，以及末尾没有换行的 `.gitignore` 追加后原规则不被弄坏；安装测试覆盖根目录自定义文件保留、`.claude/CLAUDE.md` 未转发时跳过和 `--force` 覆盖、旧版根目录转发文件升级后换位置；接入测试和体检测试按新位置改写。
+
 ## 0.13.0
 
 来源：开发者在测试项目里看到设计图、标准目录都没生成，要加参数再跑一次才有；`swf/` 里 25 个文件平铺在一层，分不清哪些给人看、哪些是脚本。

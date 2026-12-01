@@ -1,6 +1,6 @@
 # AGENTS.md — Super Intelligence Workflow（SWF）通用 AI 开发工作流
 
-> 本文件是常驻规则，对参与开发的人和 AI 编码工具都有约束力，与具体业务无关。接入方式：把 `AGENTS.md`、`CLAUDE.md`、`GEMINI.md` 与 `swf/` 放到项目根目录（或调用 `swf-1-session` 自动接入）。不会自动加载 `AGENTS.md` 的工具，仿照 `CLAUDE.md` 放一个转发文件即可。
+> 本文件是常驻规则，对参与开发的人和 AI 编码工具都有约束力，与具体业务无关。接入方式：把 `AGENTS.md`、`.claude/CLAUDE.md`、`.gemini/settings.json` 与 `swf/` 放到项目根目录（或调用 `swf-1-session` 自动接入）。根目录只放本文件；Claude Code 通过 `.claude/CLAUDE.md`、Gemini CLI 通过 `.gemini/settings.json` 加载它，其他不会自动加载 `AGENTS.md` 的工具，在它自己的配置目录里仿照放一个转发文件即可。
 > **适用范围**：单人或小团队与 AI 串行开发。`main` 启用了分支保护时，合并（P13，`approve.sh --merge --record-only`）与小修复（P16）改为提 PR / MR。
 > **文档分工**：本文件只放必须常驻的规则与路由摘要，每条规则只在一处写。各步骤的具体做法在 `swf/prompts/Px.md`（一个提示词一个文件，只读当前那一份）；细则按章放在 `swf/guide/`（索引见 `swf/guide/README.md`）；给人看的流程总览见 `swf/README.md`。
 
@@ -39,7 +39,7 @@
 
 ## 1. 目录、状态与分支
 
-- **目录边界**：`AGENTS.md`、`CLAUDE.md`、`GEMINI.md` 与 `swf/` 是通用只读文件，升级时会整体覆盖，不要在其中写入项目或个人内容。项目文件在它们之外（`docs/`、`scripts/project-checks.sh`、`.swf.local.md` 等，清单见 `swf/README.md`）；`docs/approvals/` 只由 `swf/bin/approve.sh` 写入。探索代码放 `spike/`，不入 Git。
+- **目录边界**：`AGENTS.md`、`.claude/CLAUDE.md`、`.gemini/settings.json` 与 `swf/` 是通用只读文件，升级时会整体覆盖，不要在其中写入项目或个人内容。项目文件在它们之外（`docs/`、`scripts/project-checks.sh`、`.swf.local.md` 等，清单见 `swf/README.md`）；`docs/approvals/` 只由 `swf/bin/approve.sh` 写入。探索代码放 `spike/`，不入 Git。
 - **状态与确认权**：三份核心文档的前 10 行内必须有单独一行 `状态：草稿` 或 `状态：已确认`。功能状态只记录在 `main` 的 `docs/backlog.md` 中。**只有开发者有确认权**；AI 修改状态须经开发者明确同意，并单独提交（下面四类关键确认由 `approve.sh` 在批准记录的同一次提交里改）。
 - **四类关键确认要经 `sh swf/bin/approve.sh` 留下批准记录**（附内容指纹，状态变更由脚本在同一次提交里完成，不要手工改）：① 核心文档从“草稿”改为“已确认”；② 功能文件确认（“待确认”改为“开发中”）；③ 变更记录中的“（待确认）”改为“（已确认）”；④ 试用通过后合并（改为“已完成”）。
   - **做法**（细则与窗口批准 `approval: window` 见 `swf/guide/confirm.md` §9.5）：在请开发者确认的那条回复里运行 `sh swf/bin/approve.sh <对象>`，把输出的待确认摘要**原样**放进正文；开发者明确确认后运行 `… --chat <版本码> "<开发者的原话>"` 记录，脚本同时完成对应的状态变更（`swf/guide/confirm.md` §9.5 的表），再按脚本输出的“下一步”继续。只回复“继续”“好”或提了意见都不算确认；给开发者看过之后内容又改了，要重新给开发者看。
