@@ -53,7 +53,7 @@ if [ ! -f docs/inputs/README.md ]; then
 
 ## 设计图放 docs/inputs/ui/（可选，有前端界面时建）
 
-- `docs/inputs/ui/exact/`：**1:1 严格还原**（高保真定稿：布局、间距、配色与交互元素严格对齐，建议带功能编号命名如 `F003-login.png`）。
+- `docs/inputs/ui/exact/`：**1:1 严格还原**（高保真定稿：布局、间距、配色与交互元素都与设计图一致，建议带功能编号命名如 `F003-login.png`）。
 - `docs/inputs/ui/reference/`：**风格还原**（仅提取配色、字体、圆角与视觉语言，内容与布局按需求文档调整）。
 - 线上设计稿（Figma / 蓝湖等）或大体积源文件（`.fig` / `.psd`）不入 Git，直接在下方“材料说明”登记链接并注明“1:1 还原”或“风格参考”。
 
@@ -174,6 +174,6 @@ fi
 
 # 9. 启用通用提交钩子
 git config core.hooksPath swf/hooks
-chmod +x swf/hooks/pre-commit swf/hooks/commit-msg swf/init.sh swf/status.sh swf/check-feature.sh swf/export-questions.sh swf/doctor.sh swf/version.sh swf/approve.sh swf/approval-hash.sh scripts/project-checks.sh 2>/dev/null || true
+chmod +x swf/hooks/pre-commit swf/hooks/commit-msg swf/init.sh swf/status.sh swf/check-feature.sh swf/export-questions.sh swf/doctor.sh swf/version.sh swf/approve.sh swf/approval-hash.sh swf/guide.sh scripts/project-checks.sh 2>/dev/null || true
 printf '[init] 已启用提交钩子：core.hooksPath = swf/hooks\n'
 printf '[init] 初始化完成。\n'

@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/skills/swf-1-session/scripts/session-start.sh\""
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/skills/swf-1-session/scripts/session-start.sh\" 2>/dev/null || true"
           }
         ]
       }

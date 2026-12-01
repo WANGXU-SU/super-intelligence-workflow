@@ -91,6 +91,23 @@ expect_fail "登记实际验证时夹带代码被拒" git commit -q -m "feat: F0
 git reset -q app.txt && rm -f app.txt
 expect_ok "只登记实际验证放行" git commit -q -m "docs: F001 第 1 次实际验证"
 
+# status.sh 按“代码审查 / 实际验证 / 已处理审查”行的后半句判断下一步：新追加的这三类行必须用固定写法
+vocab() { git checkout -q -- "$FF"; edit "/^- 实际验证：第 1 次，全部通过/a $1"; }
+for bad in '- 代码审查：第 2 次，无问题' '- 实际验证：第 2 次,全部通过' '- 实际验证：第 2 次，全部验证通过' '- 已处理审查：第 2 次，已修复（只改了注释）'; do
+  vocab "$bad"
+  expect_fail "进度行写法不对被拒：$bad" git commit -q -m "docs: F001 进度"
+  git reset -q --hard
+done
+for good in '- 代码审查：第 2 次，有 1 条必须改、2 条建议改' '- 实际验证：第 2 次，全部通过（AC1 开发者接受为遗留）' '- 实际验证：第 2 次，AC1 无法验证（缺测试数据），等待开发者决定' '- 已处理审查：第 2 次，已修复（免复审：只改了注释）'; do
+  vocab "$good"
+  expect_ok "固定写法的进度行放行：$good" git commit -q -m "docs: F001 进度"
+  git reset -q --hard HEAD~1
+done
+vocab '- 代码审查：第 2 次，无问题' && git commit -q --no-verify -m "docs: F001 旧版本写的进度" || abort "提交失败"
+edit '/^- 代码审查：第 2 次，无问题/a - 任务：T3 完成'
+expect_ok "已提交的旧写法不再检查，只查新追加的行" git commit -q -m "docs: F001 T3"
+git reset -q --hard HEAD~2
+
 # 撤回已提交的记录仍被 AGENTS.md §1 禁止，但 0.6.0 起钩子不再查 reflog，改由 status.sh 的 dropped_records 提醒（见 tests/status）
 git reset -q --hard HEAD~1
 edit '/^- 任务：T2 完成/a - 实际验证：第 1 次，中断（后端中途退出）'

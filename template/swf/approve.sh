@@ -1,6 +1,11 @@
 #!/bin/sh
-# 开发者批准：四类关键确认（AGENTS.md §1）在这里生成附内容指纹的批准记录，写入 docs/approvals/ 并单独提交；
-# 提交钩子只认这些记录。
+# 开发者批准：四类关键确认（AGENTS.md §1）在这里生成附内容指纹的批准记录，写入 docs/approvals/，
+# 并在同一次提交里完成批准带来的状态变更；提交钩子只认这些记录。
+#   核心文档：状态行“草稿”改为“已确认”
+#   功能文件：backlog 中“待确认”改为“开发中”，提交后从 main 拉出并切到 feat/Fxxx
+#   --change：功能文件变更记录中的“（待确认）”改为“（已确认）”
+#   --merge：批准记录提交在功能分支上，然后切回 main、merge --no-ff、backlog 改为“已完成”并提交、删除功能分支
+#            （合并有冲突时撤销合并、留下批准记录，交给 AI 手动合并；main 有分支保护要提 PR 时加 --record-only，只记录批准）
 #
 # 两种批准方式（.swf.local.md 中的 approval 项，默认 chat）：
 #   chat（对话确认）：
@@ -14,7 +19,7 @@
 # 用法：
 #   sh swf/approve.sh Fxxx                确认功能文件（P6 之前，在 main 上）
 #   sh swf/approve.sh Fxxx --change       确认变更记录中“（待确认）”的项（功能分支上）
-#   sh swf/approve.sh Fxxx --merge        试用通过，批准合并（功能分支上，验收报告之后）
+#   sh swf/approve.sh Fxxx --merge        试用通过，批准合并（功能分支上，验收报告之后）；加 --record-only 只记录批准、不合并
 #   sh swf/approve.sh docs/project.md     确认核心文档（open-questions / project / backlog，在 main 上）
 #   加 --chat <版本码> "<原话>"：对话确认时记录批准
 #   加 --window：用窗口批准；加 --here：窗口批准但不弹窗口，在当前终端作答（开发者自己运行时）
@@ -26,26 +31,30 @@
 
 set -eu
 cd "$(dirname "$0")/.." || exit 1
+NL='
+'
 
 # 在批准窗口里运行时，把结论同时写给等待中的 AI 一侧
 report() { [ -z "${SWF_APPROVE_RESULT:-}" ] || printf '%s\n' "$1" >> "$SWF_APPROVE_RESULT"; }
 die() { printf 'approve: %s\n' "$1" >&2; report "$1"; exit "${2:-1}"; }
 
 TARGET=${1:-}
-MODE=""; HERE=0; FORCE_WIN=0; CHAT=0; CODE=""; QUOTE=""
+MODE=""; HERE=0; FORCE_WIN=0; CHAT=0; CODE=""; QUOTE=""; RO=""
 [ "$#" -gt 0 ] && shift
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --change|--merge) [ -z "$MODE" ] || die "--change 与 --merge 只能选一个" 2; MODE=$1 ;;
+    --record-only) RO=--record-only ;;
     --here) HERE=1 ;;
     --window) FORCE_WIN=1 ;;
     --chat)
       [ "$#" -ge 3 ] || die "用法：… --chat <版本码> \"<开发者的原话>\"" 2
       CHAT=1; CODE=$2; QUOTE=$3; shift 2 ;;
-    *) die "未知参数：$1（可用 --change、--merge、--chat、--window、--here）" 2 ;;
+    *) die "未知参数：$1（可用 --change、--merge、--record-only、--chat、--window、--here）" 2 ;;
   esac
   shift
 done
+[ -z "$RO" ] || [ "$MODE" = "--merge" ] || die "--record-only 只用于 --merge（main 有分支保护、要提 PR / MR 合并时）" 2
 case "$TARGET" in
   docs/open-questions.md|docs/project.md|docs/backlog.md) [ -z "$MODE" ] || die "核心文档不需要 $MODE" 2 ;;
   F[0-9]*) case "$TARGET" in *[!A-Za-z0-9]*) die "功能编号不合法：$TARGET" 2 ;; esac ;;
@@ -95,7 +104,8 @@ git rev-parse --verify -q HEAD >/dev/null || die "仓库还没有任何提交"
 BRANCH=$(git symbolic-ref --short HEAD 2>/dev/null || echo "")
 WHO=$(git config user.name 2>/dev/null || echo "未知")
 NOW=$(date '+%Y-%m-%d %H:%M')
-CMD_TEXT="sh swf/approve.sh $TARGET${MODE:+ $MODE}"
+ARGS="$TARGET${MODE:+ $MODE}${RO:+ $RO}"
+CMD_TEXT="sh swf/approve.sh $ARGS"
 SHORT=$(git rev-parse --short HEAD)
 
 sec() { awk -v h="## $1" '$0 == h { f = 1; next } /^## / { f = 0 } f'; }
@@ -178,7 +188,7 @@ need_terminal() {
     printf 'printf "pid=%%s\\n" "$$" >> %s\n' "$(sq "$res")"
     printf 'cd %s || exit 1\n' "$(sq "$(pwd)")"
     printf 'printf "==== SWF 批准窗口：%%s ====\\n这是 AI 为你打开的批准窗口。请阅读后作答，AI 无法在这里替你回答。\\n\\n" %s\n' "$(sq "$CMD_TEXT")"
-    printf 'SWF_APPROVE_IN_WINDOW=1 SWF_APPROVE_RESULT=%s sh swf/approve.sh %s\n' "$(sq "$res")" "$TARGET${MODE:+ $MODE}"
+    printf 'SWF_APPROVE_IN_WINDOW=1 SWF_APPROVE_RESULT=%s sh swf/approve.sh %s\n' "$(sq "$res")" "$ARGS"
     printf 'rc=$?\nprintf "rc=%%s\\n" "$rc" >> %s\n' "$(sq "$res")"
     printf 'if [ "$rc" -eq 0 ]; then printf "\\n窗口 3 秒后自动关闭。\\n"; sleep 3; else printf "\\n按回车关闭窗口。"; read _ < /dev/tty || true; fi\n'
     printf 'rm -f "$0"\n'
@@ -192,7 +202,9 @@ need_terminal() {
         msg=$(grep -vE '^(pid|rc)=' "$res" | sed 's/^已批准并提交：//' || true)
         rm -f "$res"
         if [ "$rc" = "0" ]; then
-          printf '\n开发者已在窗口中批准：%s\n下一步：%s\n' "$msg" "$NEXT_AFTER"
+          printf '\n开发者已在窗口中批准：%s\n' "$msg"
+          # 窗口里的那次运行已经做完状态变更，并把实际的下一步（如合并有冲突）写在结论里
+          case "$msg" in *下一步：*) ;; *) printf '下一步：%s\n' "$NEXT_AFTER" ;; esac
           exit 0
         fi
         printf '\n开发者没有批准（窗口中的结果）：\n%s\n' "${msg:-（没有说明）}" >&2
@@ -209,7 +221,7 @@ need_terminal() {
     INLINE=1
     return 0
   fi
-  die "没能弹出批准窗口（例如在 SSH、无图形界面或 AI 工具的后台终端中）。可以改用对话确认（.swf.local.md 中 approval: chat），或请开发者在自己的终端运行：$CMD_TEXT --here（Windows PowerShell：powershell -NoProfile -File swf/sh.ps1 swf/approve.sh $TARGET${MODE:+ $MODE} --here）" 3
+  die "没能弹出批准窗口（例如在 SSH、无图形界面或 AI 工具的后台终端中）。可以改用对话确认（.swf.local.md 中 approval: chat），或请开发者在自己的终端运行：$CMD_TEXT --here（Windows PowerShell：powershell -NoProfile -File swf/sh.ps1 swf/approve.sh $ARGS --here）" 3
 }
 
 WAIT=${SWF_APPROVE_WAIT:-590}
@@ -234,25 +246,57 @@ wait_window() {
   done
 }
 
-# 追加一行批准记录并只提交这个文件（不带上暂存区里的其他改动）；提交失败时撤回这次写入
+# ---- 批准带来的状态变更（在工作区里改，和批准记录一起提交；改之前这些文件都已确认与 HEAD 一致）----
+# 用临时文件改写，逐行保留原有的换行符（CRLF 的行只改 \r 之前的内容）
+rewrite() { f=$1; shift; awk "$@" "$f" > "$f.swf-tmp" && mv "$f.swf-tmp" "$f"; }
+# 核心文档：前 10 行里的“状态：草稿”改为“状态：已确认”
+set_doc_confirmed() {
+  rewrite "$1" 'NR <= 10 && !d { l = $0; sub(/\r$/, "", l); if (l == "状态：草稿") { sub(/状态：草稿/, "状态：已确认"); d = 1 } } { print }'
+}
+# backlog：某个功能的状态从 from 改为 to（按表头找“编号”“状态”两列，只改首个含这两列的表格；用 | 重新拼行，其余字符不动）
+set_backlog_state() {
+  rewrite docs/backlog.md -F'|' -v OFS='|' -v t="$1" -v from="$2" -v to="$3" '
+    function trim(s) { gsub(/^[ \t\r]+|[ \t\r]+$/, "", s); return s }
+    {
+      if (in_table) {
+        if ($0 !~ /^\|/) in_table = 0
+        else if (!done && $0 !~ /^\|[ \t:-]+\|/ && trim($idcol) == t && trim($scol) == from) { sub(from, to, $scol); done = 1 }
+      } else if (!found && $0 ~ /^\|/) {
+        idcol = 0; scol = 0
+        for (i = 2; i < NF; i++) { h = trim($i); if (h == "编号") idcol = i; if (h == "状态") scol = i }
+        if (idcol > 0 && scol > 0) { in_table = 1; found = 1 }
+      }
+      print
+    }'
+}
+# 功能文件：“## 变更记录”一节中的“（待确认）”全部改为“（已确认）”
+mark_changes_confirmed() {
+  rewrite "$1" '{ l = $0; sub(/[ \t\r]+$/, "", l) } l ~ /^## / { f = (l == "## 变更记录") } f { gsub(/（待确认）/, "（已确认）") } { print }'
+}
+
+# 追加一行批准记录，连同 APPLY 改好的状态文件（STATE_FILE）一起提交，不带上暂存区里的其他改动；
+# 提交失败时撤回这次写入和状态改动
 record() {
   file=$1; line=$2; msg=$3
   mkdir -p docs/approvals
   existed=0
   if git cat-file -e "HEAD:$file" 2>/dev/null; then existed=1; clean_or_die "$file"; fi
+  if [ -n "$STATE_FILE" ]; then
+    $APPLY
+    if git diff --quiet HEAD -- "$STATE_FILE"; then
+      die "没能在 $STATE_FILE 中完成状态变更（内容和预期的不一样），没有写批准记录；请把情况告诉 AI"
+    fi
+  fi
   if [ ! -f "$file" ]; then
     printf '# 批准记录\n\n由 swf/approve.sh 根据开发者的确认生成，只追加，不手工修改（AGENTS.md §1）。\n格式：时间 | 类型 | 对象 | 内容指纹或提交 | 批准人 | 说明\n\n' > "$file"
   fi
   printf '%s\n' "$line" >> "$file"
-  git add -- "$file"
-  if git commit -q --only -m "$msg" -- "$file"; then
+  # shellcheck disable=SC2086
+  git add -- "$file" $STATE_FILE
+  # shellcheck disable=SC2086
+  if git commit -q --only -m "$msg" -- "$file" $STATE_FILE; then
     printf '\n已批准并提交：%s\n' "$msg"
     report "已批准并提交：$msg"
-    if [ -n "${SWF_APPROVE_IN_WINDOW:-}" ]; then
-      printf 'AI 会接着做下一步。\n'
-    elif [ "$CHAT" -eq 0 ]; then
-      printf '回到 AI 会话说“继续”，由它接着做下一步。\n'
-    fi
   else
     if [ "$existed" -eq 1 ]; then
       git checkout -q HEAD -- "$file"
@@ -260,11 +304,50 @@ record() {
       git rm -q --cached -f -- "$file" >/dev/null 2>&1 || true
       rm -f "$file"
     fi
-    die "批准记录提交失败（见上方钩子输出），已撤回这次写入，没有留下批准记录。请把情况告诉 AI 处理后重新运行"
+    [ -z "$STATE_FILE" ] || git checkout -q HEAD -- "$STATE_FILE"
+    die "批准记录提交失败（见上方钩子输出），已撤回这次写入和状态改动，没有留下批准记录。请把情况告诉 AI 处理后重新运行"
   fi
 }
 
-# 前置检查都通过、摘要（SUMMARY）准备好之后调用：
+# 批准提交之后的动作：功能文件批准后拉出功能分支
+after_feature() {
+  if git checkout -q -b "feat/$FID"; then
+    printf '已拉出并切换到 feat/%s\n' "$FID"
+  else
+    NEXT_AFTER="批准与 backlog 已提交，但没能拉出 feat/$FID：检查原因后在 main 上执行 git checkout -b feat/$FID，再按 P7 连续执行任务"
+  fi
+}
+# 合并批准后：切回 main、merge --no-ff、backlog 改为“已完成”并提交、删除功能分支；哪一步失败就停下，交给 AI 手动完成
+after_merge() {
+  [ -z "$RO" ] || return 0
+  manual="在 main 上执行 git merge --no-ff feat/$FID（有冲突就解决并提交），把 docs/backlog.md 中 $FID 改为“已完成”并提交，再删除 feat/$FID"
+  if ! git checkout -q main; then
+    NEXT_AFTER="批准已记录在 feat/$FID 上，但没能切到 main：$manual"; return 0
+  fi
+  if ! git merge -q --no-ff -m "merge: $FID 合并到 main" "feat/$FID"; then
+    git merge --abort >/dev/null 2>&1 || true
+    NEXT_AFTER="批准已记录在 feat/$FID 上；合并有冲突，已撤销这次合并：$manual"; return 0
+  fi
+  set_backlog_state "$FID" 开发中 已完成
+  if git diff --quiet -- docs/backlog.md; then
+    NEXT_AFTER="已合并到 main，但 docs/backlog.md 中 $FID 不是“开发中”，没有自动改状态：核对后改为“已完成”并提交，再删除 feat/$FID"; return 0
+  fi
+  if ! git commit -q --only -m "docs: $FID 已完成" -- docs/backlog.md; then
+    git checkout -q HEAD -- docs/backlog.md
+    NEXT_AFTER="已合并到 main，但把 $FID 标为“已完成”的提交失败（见上方钩子输出）：处理后改为“已完成”并提交，再删除 feat/$FID"; return 0
+  fi
+  git branch -q -d "feat/$FID" || NEXT_AFTER="已合并并标为“已完成”，但没能删除 feat/$FID：确认它已合并后执行 git branch -d feat/$FID"
+}
+
+# 记录之后：做批准带来的后续动作（AFTER），再告诉 AI 下一步（窗口里运行时同时写给等待中的 AI 一侧）
+done_next() {
+  [ -z "$AFTER" ] || $AFTER
+  printf '下一步：%s\n' "$NEXT_AFTER"
+  report "下一步：$NEXT_AFTER"
+  exit 0
+}
+
+# 前置检查都通过、摘要（SUMMARY）准备好之后调用（APPLY / STATE_FILE / AFTER / NEXT_AFTER 由各对象事先设好）：
 #   finish <记录文件> <类型> <对象> <指纹或提交> <窗口里的提问> <窗口批准时的说明> <提交说明>
 finish() {
   code_now=$(printf '%.8s' "$4")
@@ -273,22 +356,26 @@ finish() {
       printf '%s\n\n版本码：%s\n\n' "$SUMMARY" "$code_now"
       printf '（给 AI）把上面“待确认”的内容原样放进回复正文，请开发者确认。开发者在之后的回复中明确表示确认（如“确认”“批准”）后，运行：\n'
       printf '  %s --chat %s "<开发者的原话>"\n' "$CMD_TEXT" "$code_now"
-      printf '开发者没有明确确认（包括只回复“继续”“好”）时不要运行；内容改过就重新运行本命令，给开发者看新的版本。\n'
+      printf '脚本会在记录批准的同时完成上面“批准后”列出的状态变更，不要再手工修改。开发者没有明确确认（包括只回复“继续”“好”）时不要运行；内容改过就重新运行本命令，给开发者看新的版本。\n'
       exit 0
     fi
     [ "$CODE" = "$code_now" ] || die "版本码不符（当前内容是 $code_now，传入的是 ${CODE:-空}）：内容在给开发者看过之后改过，重新运行 $CMD_TEXT 给开发者看最新的内容"
     q=$(printf '%s' "$QUOTE" | tr '\r\n' '  ' | sed 's/|/｜/g; s/^[[:space:]]*//; s/[[:space:]]*$//')
     [ -n "$q" ] || die "缺少开发者的原话：--chat 后面要带上开发者确认时说的话" 2
     record "$1" "- $NOW | $2 | $3 | $4 | $WHO | 对话确认：$q" "$7"
-    printf '下一步：%s\n' "$NEXT_AFTER"
-    exit 0
+    done_next
   fi
   need_terminal
   printf '%s\n\n' "$SUMMARY"
   yes_no "$5" || die "未批准：把意见告诉 AI，修改并提交后重新运行本命令"
   record "$1" "- $NOW | $2 | $3 | $4 | $WHO | $6" "$7"
+  if [ -z "${SWF_APPROVE_IN_WINDOW:-}" ]; then
+    printf '回到 AI 会话说“继续”，由它接着做下一步。\n'
+  fi
+  done_next
 }
 
+APPLY=""; STATE_FILE=""; AFTER=""
 case "$TARGET" in
   docs/*)
     # ---- 核心文档 ----
@@ -297,10 +384,11 @@ case "$TARGET" in
     clean_or_die "$TARGET"
     CONTENT=$(git show "HEAD:$TARGET" | LC_ALL=C tr -d '\r')
     printf '%s\n' "$CONTENT" | head -n 10 | grep -qx '状态：草稿' || die "$TARGET 不是草稿状态，不需要确认"
-    NEXT_AFTER="把 $TARGET 的状态改为“已确认”并单独提交，然后按 sh swf/status.sh 继续"
+    STATE_FILE=$TARGET; APPLY="set_doc_confirmed $TARGET"
+    NEXT_AFTER="$TARGET 已改为“已确认”（与批准记录同一次提交），按 sh swf/status.sh 继续"
     HASH=$(printf '%s\n' "$CONTENT" | sh swf/approval-hash.sh doc)
     OUTLINE=$(printf '%s\n' "$CONTENT" | grep -E '^##+ ' | head -n 20 | indent)
-    SUMMARY=$(printf '==== 待确认：%s（提交 %s，共 %s 行）====\n批准后状态改为“已确认”。各节：\n%s' \
+    SUMMARY=$(printf '==== 待确认：%s（提交 %s，共 %s 行）====\n批准后：脚本在同一次提交里把状态改为“已确认”。各节：\n%s' \
       "$TARGET" "$SHORT" "$(printf '%s\n' "$CONTENT" | grep -c .)" "${OUTLINE:-  （没有分节）}")
     finish docs/approvals/docs.md doc "$TARGET" "$HASH" "批准 $TARGET 这一版" "确认 $TARGET" "approve: 确认 $TARGET"
     ;;
@@ -318,20 +406,39 @@ case "$TARGET" in
         [ "$BRANCH" = "main" ] || die "功能文件在 main 上确认（P6 之前），当前分支：${BRANCH:-分离的 HEAD}；功能分支上确认变更用 $CMD_TEXT --change"
         BST=$(backlog_state "$FID")
         [ "$BST" = "待确认" ] || die "docs/backlog.md 中 $FID 的状态是“${BST:-（没有这个功能）}”，不是“待确认”：先按 P5 写完功能文件、把 backlog 改为“待确认”并提交，再请开发者确认"
-        ACS=$(printf '%s\n' "$CONTENT" | sec 验收标准 | grep -E '^- \[[ xX]\] AC[0-9]+' || true)
-        [ -n "$ACS" ] || die "功能文件里没有 “- [ ] AC1 …” 格式的验收标准"
-        N=$(printf '%s\n' "$ACS" | grep -c .)
-        TASKS=$(printf '%s\n' "$CONTENT" | sec 任务 | grep -E '^- \[[ xX]\] T[0-9]+' || true)
-        NT=$(printf '%s\n' "$TASKS" | grep -c . || true)
-        PLAN=$(printf '%s\n' "$CONTENT" | sec 方案)
-        PLAN_TOP=$(printf '%s\n' "$PLAN" | grep -E '^(- |[0-9]+\. |### )' | head -n 12 | head_cut | indent)
-        WHAT=$(printf '%s\n' "$CONTENT" | sec 要做什么 | grep -v '^[[:space:]]*$' | head -n 3 | indent)
-        NEXT_AFTER="在 main 上把 docs/backlog.md 中 $FID 的状态改为“开发中”并提交，拉出 feat/$FID（P6），然后按 P7 连续执行任务"
+        clean_or_die docs/backlog.md
+        ! git rev-parse -q --verify "refs/heads/feat/$FID" >/dev/null || die "分支 feat/$FID 已经存在：批准后要从 main 拉出新的功能分支，先请开发者确认这个旧分支怎么处理（删除或改名）"
+        STATE_FILE=docs/backlog.md; APPLY="set_backlog_state $FID 待确认 开发中"; AFTER=after_feature
+        NEXT_AFTER="backlog 中 $FID 已改为“开发中”（与批准记录同一次提交），已在 feat/$FID 上：按 P7 连续执行任务"
         HASH=$(printf '%s\n' "$CONTENT" | sh swf/approval-hash.sh feature)
-        SUMMARY=$(printf '==== 待确认：%s（%s，提交 %s）====\n【要做什么】\n%s\n【验收标准】共 %s 条\n%s\n【方案要点】（共 %s 行，完整内容见 %s）\n%s\n【任务】共 %s 个\n%s' \
-          "${TITLE:-$FID}" "$F" "$SHORT" "${WHAT:-  （空）}" "$N" "$(printf '%s\n' "$ACS" | sed 's/^- \[[ xX]\] //' | indent)" \
-          "$(printf '%s\n' "$PLAN" | grep -c .)" "$F" "${PLAN_TOP:-  （方案没有分条，见文件）}" \
-          "$NT" "$(printf '%s\n' "$TASKS" | sed 's/^- \[[ xX]\] //' | head_cut | indent)")
+        # 摘要用一个 awk 读一遍功能文件生成（少起进程）：第一行是 AC 条数，其余是摘要；没有 AC 时只输出 0。
+        #   要做什么：非空行的前 3 行；验收标准：全部 AC 原文；方案要点：以“- ”“1. ”“### ”开头的前 12 行（截到第一个“：（；。”之前）；
+        #   任务：全部任务标题（同样截断）
+        FSUM=$(printf '%s\n' "$CONTENT" | awk -v fid="$FID" -v f="$F" -v short="$SHORT" '
+          function cut(s,   p, i, j, n, d) {
+            p = length(s) + 1; n = split("：|（|；|。", d, "|")
+            for (i = 1; i <= n; i++) { j = index(s, d[i]); if (j > 1 && j < p) p = j }
+            return substr(s, 1, p - 1)
+          }
+          !title && /^# / { title = substr($0, 3) }
+          /^## / { sec = $0; next }
+          sec == "## 要做什么" && $0 !~ /^[[:space:]]*$/ && nw < 3 { what = what "\n  " $0; nw++ }
+          sec == "## 验收标准" && /^- \[[ xX]\] AC[0-9]+/ { l = $0; sub(/^- \[[ xX]\] /, "", l); acs = acs "\n  " l; na++ }
+          sec == "## 方案" {
+            if ($0 != "") npl++
+            if (/^(- |[0-9]+\. |### )/ && np < 12) { plan = plan "\n  " cut($0); np++ }
+          }
+          sec == "## 任务" && /^- \[[ xX]\] T[0-9]+/ { l = $0; sub(/^- \[[ xX]\] /, "", l); tasks = tasks "\n  " cut(l); nt++ }
+          END {
+            print na + 0
+            if (!na) exit
+            printf "==== 待确认：%s（%s，提交 %s）====\n【要做什么】%s\n【验收标准】共 %d 条%s\n【方案要点】（共 %d 行，完整内容见 %s）%s\n【任务】共 %d 个%s\n批准后：脚本在同一次提交里把 backlog 中 %s 改为“开发中”，再从 main 拉出 feat/%s",
+              (title != "" ? title : fid), f, short, (what != "" ? what : "\n  （空）"), na, acs,
+              npl, f, (plan != "" ? plan : "\n  （方案没有分条，见文件）"), nt, (tasks != "" ? tasks : "\n  "), fid, fid
+          }')
+        N=${FSUM%%"$NL"*}
+        [ "$N" -gt 0 ] || die "功能文件里没有 “- [ ] AC1 …” 格式的验收标准"
+        SUMMARY=${FSUM#*"$NL"}
         finish "$AF" feature "$FID" "$HASH" "批准 $N 条 AC 与方案、任务" "批准 AC（共 $N 条）与方案、任务" "approve: $FID 批准功能文件（$N 条 AC）"
         ;;
       --change)
@@ -340,7 +447,8 @@ case "$TARGET" in
         PEND=$(printf '%s\n' "$CONTENT" | sec 变更记录 | grep '（待确认）' || true)
         [ -n "$PEND" ] || die "$F 的变更记录中没有“（待确认）”的项"
         N=$(printf '%s\n' "$PEND" | grep -c .)
-        NEXT_AFTER="把 $F 变更记录中这 $N 条的“（待确认）”改为“（已确认）”并提交，再按 sh swf/status.sh 继续"
+        STATE_FILE=$F; APPLY="mark_changes_confirmed $F"
+        NEXT_AFTER="$F 变更记录中这 $N 条已改为“（已确认）”（与批准记录同一次提交），按 sh swf/status.sh 继续开发"
         HASH=$(printf '%s\n' "$CONTENT" | sh swf/approval-hash.sh feature)
         DIFF=""
         LAST_APPROVE=$(git log -1 --format=%H -- "$AF" 2>/dev/null || true)
@@ -350,7 +458,7 @@ case "$TARGET" in
           DIFF=$(printf '\n上次批准（%s）以来功能文件的改动（共 %s 行，最多显示 20 行）：\n%s' \
             "$(git rev-parse --short "$LAST_APPROVE")" "$DN" "$(printf '%s\n' "$DL" | head -n 20 | indent)")
         fi
-        SUMMARY=$(printf '==== 待确认：%s 的 %s 条变更（提交 %s）====\n%s%s' "${TITLE:-$FID}" "$N" "$SHORT" "$(printf '%s\n' "$PEND" | indent)" "$DIFF")
+        SUMMARY=$(printf '==== 待确认：%s 的 %s 条变更（提交 %s）====\n%s%s\n批准后：脚本在同一次提交里把这 %s 条的“（待确认）”改为“（已确认）”' "${TITLE:-$FID}" "$N" "$SHORT" "$(printf '%s\n' "$PEND" | indent)" "$DIFF" "$N")
         finish "$AF" change "$FID" "$HASH" "批准以上 $N 条变更" "批准 $N 条待确认的变更" "approve: $FID 批准 $N 条变更"
         ;;
       --merge)
@@ -363,10 +471,17 @@ case "$TARGET" in
         esac
         [ -z "$(git status --porcelain)" ] || die "工作区有未提交的改动，先让 AI 提交后再批准合并"
         C=$(git rev-parse HEAD)
-        NEXT_AFTER="切回 main，git merge --no-ff feat/$FID，把 docs/backlog.md 中 $FID 改为“已完成”并提交，删除 feat/$FID（P13）"
+        if [ -n "$RO" ]; then
+          AFTER_TEXT="只记录批准（--record-only），不合并"
+          NEXT_AFTER="批准已记录在 feat/$FID 上：按分支保护的要求提 PR / MR 合并 feat/$FID，合并进 main 后再把 docs/backlog.md 中 $FID 改为“已完成”并提交"
+        else
+          AFTER_TEXT="切回 main，git merge --no-ff feat/$FID，把 backlog 中 $FID 改为“已完成”并提交，删除 feat/$FID"
+          AFTER=after_merge
+          NEXT_AFTER="已合并到 main（merge --no-ff），$FID 已标为“已完成”，feat/$FID 已删除：按 sh swf/status.sh 继续"
+        fi
         REPORT=$(printf '%s\n' "$CONTENT" | sec 验收报告 | awk '/^### /{ buf = "" } { buf = buf $0 "\n" } END { printf "%s", buf }' | grep -v '^[[:space:]]*$' | head -n 15 | indent)
-        SUMMARY=$(printf '==== 待确认：试用通过，合并 %s 到 main（%s，提交 %s）====\n最近一次验收报告（最多显示 15 行）：\n%s' \
-          "${TITLE:-$FID}" "feat/$FID" "$SHORT" "${REPORT:-  （没有验收报告）}")
+        SUMMARY=$(printf '==== 待确认：试用通过，合并 %s 到 main（%s，提交 %s）====\n最近一次验收报告（最多显示 15 行）：\n%s\n批准后：脚本把批准记录提交在 feat/%s 上，然后%s' \
+          "${TITLE:-$FID}" "feat/$FID" "$SHORT" "${REPORT:-  （没有验收报告）}" "$FID" "$AFTER_TEXT")
         finish "$AF" merge "$FID" "$C" "已试用通过，批准合并" "试用通过，批准合并" "approve: $FID 试用通过，批准合并"
         ;;
     esac

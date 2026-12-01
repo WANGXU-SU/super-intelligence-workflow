@@ -11,14 +11,15 @@
 
 ## 快速开始
 
-1. **安装 Skill（一次即可）**：在本仓库目录下运行
+1. **安装（每个工具一次）**：在你用的 AI 工具里装 SWF 插件，例如 Claude Code：
 
-   ```powershell
-   powershell -File install/install.ps1 --user --link
+   ```
+   /plugin marketplace add WANGXU-SU/super-intelligence-workflow
+   /plugin install super-intelligence-workflow@swf
    ```
 
-   终端里会让你选择要装到哪些工具（可以选全部）。`--link` 把 Skill 链接到本仓库，以后修改本仓库，所有工具立即生效。
-2. **在项目里开始**：在项目目录中打开任意一个 AI 工具，调用 `swf-1-session`，或直接说“现在到哪了”。项目还没接入 SWF 时，它会自动接入（复制规则文件并初始化），然后告诉你当前进度和下一步。
+   Codex、Copilot CLI、Cursor、Grok、Gemini CLI、Qwen Code 等十几种工具的命令见下面的[安装](#安装)；没有插件机制的工具也有通用方式。
+2. **在项目里开始**：在项目目录中打开 AI 工具，调用 `swf-1-session`，或直接说“现在到哪了”。项目还没接入 SWF 时，它会自动接入（复制规则文件并初始化），然后告诉你当前进度和下一步。
 3. **往下推进**：之后说“继续”，或按 AI 给出的选项点选即可。功能批准后，AI 会一路执行任务、审查、验证，做到验收报告，中途只在需要你决定的地方停下。
 
 ## Skill 清单
@@ -36,20 +37,62 @@
 
 > 0.4.0 起 `swf-2-bootstrap` 改名为 `swf-2-plan`，`swf-5-ship` 改名为 `swf-5-deliver`。重新运行一次安装脚本即可，旧名字的 Skill 会被自动清理。
 
-## 安装方式
+## 安装
 
-### 用户级安装（推荐）
+### 用插件装（推荐）
+
+在你用的 AI 工具里运行对应的命令，6 个 Skill 一起装好，以后由工具负责更新。只装一种：同一个工具既装插件又用脚本装，会读到两份 Skill。用好几个工具时，每个工具各装一次。
+
+| 工具 | 安装命令 | 更新 |
+|---|---|---|
+| Claude Code | `/plugin marketplace add WANGXU-SU/super-intelligence-workflow`<br>`/plugin install super-intelligence-workflow@swf` | `claude plugin update super-intelligence-workflow@swf`，或在 `/plugin` 里打开这个市场的自动更新 |
+| Codex | `codex plugin marketplace add WANGXU-SU/super-intelligence-workflow`<br>`codex plugin add super-intelligence-workflow@swf` | 在 `/plugins` 里更新 |
+| GitHub Copilot CLI | `copilot plugin marketplace add WANGXU-SU/super-intelligence-workflow`<br>`copilot plugin install super-intelligence-workflow@swf` | `copilot plugin update super-intelligence-workflow` |
+| Cursor | 在 Agent 对话里 `/add-plugin`，或在插件设置里从 GitHub 仓库导入 `https://github.com/WANGXU-SU/super-intelligence-workflow` | 插件设置里更新 |
+| Grok Build | `grok plugin marketplace add WANGXU-SU/super-intelligence-workflow`<br>`grok plugin install super-intelligence-workflow --trust` | `grok plugin update super-intelligence-workflow` |
+| Gemini CLI | `gemini extensions install https://github.com/WANGXU-SU/super-intelligence-workflow` | `gemini extensions update super-intelligence-workflow` |
+| Qwen Code | `qwen extensions install WANGXU-SU/super-intelligence-workflow` | `qwen extensions update super-intelligence-workflow` |
+| Antigravity CLI | `agy plugin install https://github.com/WANGXU-SU/super-intelligence-workflow` | 重新运行安装命令 |
+| Devin CLI | `devin plugins install WANGXU-SU/super-intelligence-workflow` | `devin plugins update super-intelligence-workflow` |
+| Factory Droid | `droid plugin marketplace add https://github.com/WANGXU-SU/super-intelligence-workflow`<br>`droid plugin install super-intelligence-workflow@swf` | 插件管理里更新 |
+| Kimi Code | 在对话里 `/plugins install https://github.com/WANGXU-SU/super-intelligence-workflow` | 插件管理里更新 |
+
+插件会把整个仓库装下来，里面有完整的发布包，`swf-1-session` 第一次在项目里用时能直接接入。Claude Code 的插件还自带会话启动钩子。
+
+这些命令按各工具官方文档和 [obra/superpowers](https://github.com/obra/superpowers) 的做法整理，还没有逐个工具实际装过。哪个工具装不上，请提 issue，并先改用下面的通用方式。
+
+### 其他工具：通用方式
+
+没有插件机制的工具（OpenCode、Cline、Roo Code、Kilo Code、Kiro、Amp、Windsurf、Pi、Goose 等），任选一种：
+
+- **[`npx skills`](https://github.com/vercel-labs/skills)**（要 Node.js 22.20 以上）：`npx skills add WANGXU-SU/super-intelligence-workflow -g -a <工具名>`，例如 `-a opencode`、`-a cline`；省略 `-a` 时会让你选。Amp 也可以用它自带的 `amp skill add WANGXU-SU/super-intelligence-workflow --global`。
+  这两种方式只复制 `skills/`，不带发布包。第一次在项目里接入时，AI 会提示下载发布包到 `~/.swf`（`git clone --depth 1 https://github.com/WANGXU-SU/super-intelligence-workflow.git ~/.swf`），你同意后它再继续。
+- **克隆仓库后用脚本装到 `~/.agents/skills`**：OpenCode、Roo Code、Kilo Code、Kiro、Amp、Qwen Code、Gemini CLI、Codex 都会读这个目录。
+
+  ```powershell
+  git clone https://github.com/WANGXU-SU/super-intelligence-workflow.git D:\tools\super-intelligence-workflow
+  ```
+  ```powershell
+  powershell -File D:\tools\super-intelligence-workflow\install\install.ps1 --user --tools codex
+  ```
+
+  macOS / Linux 用 `sh install/install.sh --user --tools codex`。`--tools codex` 的效果就是装到 `~/.agents/skills`。
+
+### 开发 SWF 本身：链接安装
+
+修改本仓库、想马上在各个工具里试时，用链接模式，改完不用发版、不用重装：
 
 ```powershell
 powershell -File install/install.ps1 --user --link
 ```
 
 - `--user`：装到用户目录，所有项目都能用。不带 `--tools` 时在终端中选择工具（可以选全部）；也可以直接指定，如 `--tools all` 或 `--tools claude,codex`。
-- `--link`（推荐）：把各 Skill 目录链接到本仓库的 `skills/`（Windows 用目录联接，不需要管理员权限），**之后修改本仓库对所有工具立即生效**，不用重装。代价是本仓库移动或删除后链接会失效，重新运行一次安装即可。
+- `--link`：把各 Skill 目录链接到本仓库的 `skills/`（Windows 用目录联接，不需要管理员权限），之后修改本仓库对所有工具立即生效。代价是本仓库移动或删除后链接会失效，重新运行一次安装即可。
 - 不加 `--link` 时为复制，并在 `swf-1-session/swf-dist/` 中附带一份发布包；修改本仓库后需要重新安装。
 - 停用：`powershell -File install/install.ps1 --uninstall --user`。只删除各工具目录中 SWF 自己的 Skill（链接只删链接本身），已接入项目中的文件不动；配置过会话启动钩子的，按提示从 `~/.claude/settings.json` 中删除。
+- 同时装了插件的工具，先卸载插件，否则会读到两份。
 
-各工具读取的 Skill 目录有重叠，安装时只装必要的目录，避免同一个工具读到两份：
+脚本按工具决定装到哪个目录，各工具读取的目录有重叠，只装必要的：
 
 | 目录（用户级 `~/…`，项目级相同的相对路径） | 读取它的工具 | 什么时候安装 |
 |---|---|---|
@@ -58,9 +101,7 @@ powershell -File install/install.ps1 --user --link
 | `.cursor/skills` | Cursor | 选了 `cursor`，且没选 `claude` |
 | `~/.copilot/skills`（项目级为 `.github/skills`） | Copilot CLI | 选了 `copilot`，且没选 `claude`、`codex`、`gemini` |
 
-Gemini CLI 的 Agent Skills 如果还没启用，需要在它的设置中打开。全选时，Copilot CLI 会从 `.claude/skills` 和 `.agents/skills` 两处读到同名的 Skill，它怎样处理同名尚未核实；只用 Copilot 时，可以单独 `--tools copilot`。
-
-### 安装到某个项目
+### 只给某个项目装
 
 在本仓库目录下运行（目标目录须是 Git 仓库或空目录）：
 
@@ -70,7 +111,7 @@ powershell -File install/install.ps1 <项目目录>
 
 macOS / Linux 用 `sh install/install.sh <项目目录>`。可选参数：
 
-- `--tools`：同时把 Skill 装到项目内各工具的目录（已经做了用户级安装时不需要，否则同一工具会读到两份）；
+- `--tools`：同时把 Skill 装到项目内各工具的目录（已经装过插件或用户级 Skill 时不需要，否则同一工具会读到两份）；
 - `--with-standards`：生成 `docs/standards/`，用于存放行业标准、协议；
 - `--with-ui`：生成 `docs/inputs/ui/exact/` 与 `docs/inputs/ui/reference/`，用于存放设计图；
 - `--force`：覆盖已存在、但不是 SWF 生成的 `AGENTS.md` / `CLAUDE.md` / `GEMINI.md`（覆盖前备份为 `*.swf-bak`），以及替换不是 SWF 生成的 `swf/` 目录（先改名备份为 `swf.swf-bak/`）。不加时，含自定义内容的 `CLAUDE.md` / `GEMINI.md` 一律保留，只要其中有一行 `@AGENTS.md` 即可。
@@ -79,18 +120,9 @@ macOS / Linux 用 `sh install/install.sh <项目目录>`。可选参数：
 
 以下情况安装脚本会停止，不改动任何文件：目标目录不是 Git 仓库且不为空；目标是用户主目录、磁盘根目录或 SWF 发布仓库本身；已有 `swf/` 但不是 SWF 生成的（缺少 `swf/VERSION` 或 `swf/status.sh`），且没加 `--force`，或加了 `--force` 但 `swf.swf-bak` 已存在。
 
-### 插件方式（Claude Code）
-
-```
-/plugin marketplace add <本仓库的 Git 地址或本地路径>
-/plugin install super-intelligence-workflow@swf
-```
-
-插件包含完整的发布包和会话启动钩子，`swf-1-session` 可以直接自动接入项目。
-
 ## 自动接入与升级
 
-用户级或插件方式安装 Skill 后，在还没接入 SWF 的项目中调用任意一个 SWF Skill，都会先运行 `swf-1-session/scripts/onboard.sh` 自动接入：找到发布包（顺序为 `SWF_HOME` 环境变量 → Skill 附带的 `swf-dist/` → 插件或本仓库根目录），复制 `AGENTS.md`、`CLAUDE.md`、`GEMINI.md`、`swf/`，再运行 `swf/init.sh`。接入后 AI 会列出生成的文件，请你选择“提交”或“我先看看”，你选择之前不会提交。
+装好 Skill 后，在还没接入 SWF 的项目中调用任意一个 SWF Skill，都会先运行 `swf-1-session/scripts/onboard.sh` 自动接入：找到发布包（顺序为 `SWF_HOME` 环境变量 → Skill 附带的 `swf-dist/` → 插件或本仓库根目录 → `~/.swf`），复制 `AGENTS.md`、`CLAUDE.md`、`GEMINI.md`、`swf/`，再运行 `swf/init.sh`。接入后 AI 会列出生成的文件，请你选择“提交”或“我先看看”，你选择之前不会提交。
 
 以下情况脚本会停止，不改动任何文件，交给开发者决定：已有不是 SWF 的 `AGENTS.md`；目标目录不是 Git 仓库且不为空；目标是用户主目录、磁盘根目录或 SWF 发布仓库本身；找不到发布包。已有不是 SWF 的 `CLAUDE.md` / `GEMINI.md` 时保留原文件，并提示补一行 `@AGENTS.md`。
 
@@ -104,18 +136,19 @@ macOS / Linux 用 `sh install/install.sh <项目目录>`。可选参数：
 |---|---|
 | `sh swf/status.sh` | 查看阶段、下一步和一行进度（只读） |
 | `sh swf/doctor.sh` | 一键体检：接入文件、转发文件、`main` 分支、提交钩子、换行符、配套文件、各工具的 Skill 与版本、会话启动钩子，逐项给出修复办法；有必须处理的问题时退出码为 1 |
-| `sh swf/approve.sh …` | 记录四类关键确认（核心文档、功能文件、待确认的变更、试用后合并）的批准，附内容指纹：默认对话确认，AI 先运行它生成待确认内容的摘要给你看，你在对话里确认后再记下你的原话；也可以在 `.swf.local.md` 设成窗口批准（更严格）。提交钩子只认它写下的批准记录（`swf/guide/confirm.md` §9.5） |
+| `sh swf/approve.sh …` | 记录四类关键确认（核心文档、功能文件、待确认的变更、试用后合并）的批准，附内容指纹：默认对话确认，AI 先运行它生成待确认内容的摘要给你看，你在对话里确认后再记下你的原话，并在同一次提交里完成对应的状态变更（功能文件批准后拉出功能分支，合并批准后合并回 `main`）；也可以在 `.swf.local.md` 设成窗口批准（更严格）。提交钩子只认它写下的批准记录（`swf/guide/confirm.md` §9.5） |
 | `sh swf/version.sh` | 快速查看版本：项目版本、各工具 Skill 附带的发布包版本、是否需要升级；项目落后时列出升级后的变化 |
 | `sh swf/check-feature.sh Fxxx` | 功能文件写完后的开发前文档检查（只读） |
+| `sh swf/guide.sh 4.8` | 只输出配套手册中的一节（只读），不必读完整个文件 |
 | `sh swf/export-questions.sh` | 把“待答复”的事项导出成可直接发给需求方的清单 |
 | `sh swf/init.sh` | 初始化或补齐项目文件、启用钩子（可重复运行）；没有 `.claude/settings.json` 时生成一份，禁止 Claude Code 用编辑工具修改 `docs/approvals/` |
 
-## 会话启动钩子（Claude Code，可选）
+## 会话启动钩子（可选）
 
 `skills/swf-1-session/scripts/session-start.sh` 在会话开始时自动运行项目的 `swf/status.sh`，把阶段、下一步和进度作为上下文交给 AI，不必再依赖 AI 记得先运行它。没有接入 SWF 的目录不输出任何内容，也不会阻断会话。
 
-- **插件方式安装**：已通过插件的 `hooks/hooks.json` 自动启用。
-- **用户级安装**：在 `~/.claude/settings.json` 中加入下面的配置（路径按实际的 Skill 目录调整）：
+- **Claude Code 用插件安装**：已通过插件的 `hooks/hooks.json` 自动启用。
+- **Claude Code 用脚本安装**：在 `~/.claude/settings.json` 中加入下面的配置（路径按实际的 Skill 目录调整）：
 
 ```json
 {
@@ -127,7 +160,7 @@ macOS / Linux 用 `sh install/install.sh <项目目录>`。可选参数：
 }
 ```
 
-其他工具没有对应的机制，仍由 AI 按 `AGENTS.md` §0 在会话开始时运行。
+其他工具不依赖这个钩子：AI 按 `AGENTS.md` §0 在会话开始时自己运行 `status.sh`，效果一样。
 
 ## 在不同工具中提问
 
@@ -142,8 +175,10 @@ macOS / Linux 用 `sh install/install.sh <项目目录>`。可选参数：
 |---|---|---|
 | `template/` | 复制到项目根目录的内容：`AGENTS.md`、`CLAUDE.md`、`GEMINI.md`、`swf/` | 是 |
 | `skills/` | 6 个 Skill（`swf-1-session` … `swf-6-change`），只写触发条件和“该读哪一节”，不重复规则 | 按安装方式分发 |
-| `hooks/`、`.claude-plugin/` | Claude Code 插件的会话钩子与插件清单 | 否（插件方式使用） |
+| `.claude-plugin/`、`.codex-plugin/`、`.cursor-plugin/`、`.grok-plugin/`、`.agents/plugins/`、`.antigravity-plugin/`、`.devin-plugin/`、`.kimi-plugin/`、`gemini-extension.json` | 各工具的插件与市场清单 | 否（插件方式使用） |
+| `hooks/` | 插件的会话启动钩子（Claude Code 格式） | 否（插件方式使用） |
 | `install/` | 安装、升级与停用脚本 | 否 |
+| `scripts/` | 维护脚本，如 `bump-version.sh` 升版本号 | 否 |
 | `tests/` | 在隔离的临时仓库中运行的测试 | 否 |
 | `examples/` | 示例项目（待补） | 否 |
 
@@ -152,14 +187,17 @@ macOS / Linux 用 `sh install/install.sh <项目目录>`。可选参数：
 ## 开发
 
 ```sh
-sh tests/run.sh                  # 全部测试，各测试文件并行运行
-sh tests/run.sh approval status  # 只跑文件名含这些关键字的测试
-SWF_TEST_SERIAL=1 sh tests/run.sh  # 逐个串行运行（排查问题时）
+sh tests/run.sh --changed       # 只跑和改动有关的测试（和 HEAD 比，含未提交、未跟踪的文件）
+sh tests/run.sh --changed main  # 比较起点改为 main，即功能分支上的全部改动
+sh tests/run.sh                 # 全部测试，各测试文件并行运行
+sh tests/run.sh approval status # 只跑文件名含这些关键字的测试
+SWF_TEST_LIST_ONLY=1 sh tests/run.sh --changed  # 只列出会跑哪些测试，不运行
+SWF_TEST_SERIAL=1 sh tests/run.sh               # 逐个串行运行（排查问题时）
 ```
 
-平时改了哪部分就只跑相关的测试文件，发版前再跑全部。改了流程（谁在哪一步出手、哪里停下）时，同步改 `template/swf/flow.html` 里的步骤说明。
+平时用 `--changed`，发版前再跑全部。`--changed` 按 `tests/run.sh` 里的对应表选测试：只改了页面、草稿、插件清单时只做版本检查；改了规则文档或 Skill 说明时跑 install、doctor 两个测试（约 40 秒，全部测试约 4 分钟）；改了某个脚本时跑用到它的测试；改了安装脚本、`init.sh` 或测试公共文件，或者遇到表里没有的脚本时，跑全部。新增脚本或测试时，记得在对应表里补一行。改了流程（谁在哪一步出手、哪里停下）时，同步改 `template/swf/flow.html` 里的步骤说明。
 
-每次修改都要升版本号：同时修改 `VERSION`、`template/swf/VERSION` 和 `.claude-plugin/plugin.json`（`tests/check-version.sh` 会校验三者一致），并在 `CHANGELOG.md` 中新增一节。
+每次修改都要升版本号：运行 `sh scripts/bump-version.sh x.y.z`，它同时修改 `VERSION`、`template/swf/VERSION` 和各工具插件清单里的版本号，并用 `tests/check-version.sh` 校验一致；再在 `CHANGELOG.md` 中新增一节。插件方式安装的用户从 GitHub 的 main 分支拉取，改动推送到 main 后他们才能更新到。
 
 **规则要能退场**：
 

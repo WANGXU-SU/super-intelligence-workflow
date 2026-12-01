@@ -10,7 +10,7 @@ description: 【2 项目规划】SWF 工作流阶段 B–D：梳理需求并起�
 ## 开始前
 
 1. 项目根目录缺少 `AGENTS.md` 或 `swf/` 时，先运行同级 `swf-1-session` 的接入脚本 `<本 Skill 目录>/../swf-1-session/scripts/onboard.sh`，按 `swf-1-session`“开始前”第 1 条处理它的输出；输出 `blocked` 或 `failed` 时停止。
-2. 本会话还没读过 `AGENTS.md` 时，先完整读一遍（`CLAUDE.md` / `GEMINI.md` 已把它自动加载进上下文时不要再读）。上下文中已有以 `[SWF]` 开头的状态输出时直接使用，否则运行 `sh swf/status.sh`（Windows 的运行方式见 `AGENTS.md` §0 第 1 条）。
+2. 本会话还没读过 `AGENTS.md` 时，先完整读一遍（`CLAUDE.md` / `GEMINI.md` 已把它自动加载进上下文时不要再读）。然后按 `AGENTS.md` §0「Skill 的执行方式」执行：重新运行 `sh swf/status.sh` 取得当前状态（会话开始时的 `[SWF]` 输出只用于第一次判断），说明本次执行的 Px 与依据，按 `swf/prompts/Px.md` 执行，做完一步接着做下一步，只在确认节点停下。
 
 ## 选择子步骤
 
@@ -33,14 +33,10 @@ description: 【2 项目规划】SWF 工作流阶段 B–D：梳理需求并起�
 
 **梳理需求（P1）**（`swf/guide/stages.md` §3.2）：读完材料直接起草 open-questions，不在起草前单独停下确认理解；对需求的理解和补充事项放到审阅的第 0 项。没有现成材料、通过访谈整理出 `requirements.md` 时，写完后按 §9.2 C 确认。
 
-## 执行方式
-
-按 `AGENTS.md` §0「Skill 的执行方式」：先说明本次执行的 Px 与判断依据，按 `swf/prompts/Px.md` 执行；做完一个子步骤，下一步无需开发者确认就接着做，遇到确认节点才停下给出下一步、等开发者选择。
-
 ## 必须停下
 
 - 每份草稿提交后停下，等开发者审阅；不要一口气从 P1 做到 P3。
-- 状态从“草稿”改为“已确认”：开发者在对话中确认后，按 `AGENTS.md` §1 运行 `sh swf/approve.sh docs/xxx.md`；脚本输出“已批准”后，再改状态并单独提交。
+- 状态从“草稿”改为“已确认”：开发者在对话中确认后，按 `AGENTS.md` §1 用 `sh swf/approve.sh docs/xxx.md --chat …` 记录批准，脚本在同一次提交里改状态；不要手工改状态。
 - 需要提问时按 `AGENTS.md` §2、§3 一题一题地问，不臆测业务规则。
 - 技术方案（P2）：按 `swf/guide/stages.md` §3.3，以已确认的 open-questions（结论与临时方案）为基础，分后端 / 前端 / 基础设施整体给出细化方案（每个能力一行、写精确版本；关键组件逐项核查仍在维护、使用稳定版、无未修复高危漏洞、满足性能与约束，并写明核查来源，其余能力合成短表），交开发者整体审阅，只调整开发者点名的项；**不得跳过审阅直接定稿**。
 
