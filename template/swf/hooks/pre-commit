@@ -197,7 +197,7 @@ $BAD_PROG"
   fi
 
   # 5.1b status.sh 按“代码审查 / 实际验证 / 已处理审查”三类行的后半句判断下一步，写法稍有不同就会走错，
-  #      所以这次新追加的这三类行必须用固定写法（swf/guide/feature.md §4.1）；已提交的旧行不再检查（记录只追加，改不了）。
+  #      所以这次新追加的这三类行必须用固定写法（swf/prompts/P10.md–P12.md）；已提交的旧行不再检查（记录只追加，改不了）。
   #      合并提交不查：带进来的是功能分支上早已提交过的行（可能是旧版本写的）
   BAD_WORD=""
   [ "$IN_MERGE" -eq 1 ] || BAD_WORD=$(git diff --cached --no-color --no-ext-diff -U0 -- "$ffile" | LC_ALL=C tr -d '\r' | awk '
@@ -211,7 +211,7 @@ $BAD_PROG"
   if [ -n "$BAD_WORD" ]; then
     fail "$ffile 新追加的进度行写法不对，status.sh 会据此走错下一步：
 $BAD_WORD
-  → 只能用这些写法（swf/guide/feature.md §4.1）：
+  → 只能用这些写法（swf/prompts/P10.md–P12.md）：
     代码审查：第 N 次，没有问题 ｜ 代码审查：第 N 次，有 x 条必须改、y 条建议改
     实际验证：第 N 次，全部通过 ｜ 第 N 次，全部通过（ACx 开发者接受为遗留）｜ 第 N 次，中断（原因）｜ 第 N 次，ACx 不通过 / 无法验证 / 只在替代环境验证……（以 AC 编号开头）
     已处理审查：第 N 次，新增 Tx… ｜ 第 N 次，无需改代码 ｜ 第 N 次，已修复（……免复审：理由）"
@@ -279,7 +279,7 @@ EOF
         ;;
       *)
         # 5.7 main 上不改开发中或已完成的功能的“要做什么 / 验收标准 / 方案”：
-        #     开发中的改动在功能分支上登记变更并批准（swf/guide/feature.md §4.2），已完成的按小修复、返工或新功能处理
+        #     开发中的改动在功能分支上登记变更并批准（swf/prompts/P15.md），已完成的按小修复、返工或新功能处理
         if [ "$IN_MERGE" -eq 0 ]; then
           FID_M=$(basename "$ffile" | sed 's/^\(F[0-9][0-9]*\).*/\1/')
           BST_M=$(git show :docs/backlog.md 2>/dev/null | LC_ALL=C tr -d '\r' | awk -F'|' -v t="$FID_M" '
@@ -373,13 +373,13 @@ doc_state() { awk '{ gsub(/\r/, "") } NR > 10 { exit } $0 == "状态：草稿" {
 for doc in docs/open-questions.md docs/project.md docs/backlog.md; do
   in_list "$doc" "$STAGED_ALL" || continue
   # 已确认的核心文档不能改回草稿，也不能删除：改回草稿后，backlog 的状态流转不再核对批准，再确认时摘要也只列各节标题。
-  # 需要修改已确认的文档时，按 swf/guide/feature.md §4.2 经开发者同意后修改，状态保持“已确认”
+  # 需要修改已确认的文档时，按 swf/prompts/P15.md 经开发者同意后修改，状态保持“已确认”
   if [ "$HAS_HEAD" -eq 1 ] && [ "$(git show "HEAD:$doc" 2>/dev/null | doc_state)" = "已确认" ]; then
     if ! git cat-file -e ":$doc" 2>/dev/null; then
       fail "不能删除已确认的 $doc（AGENTS.md §1）"
       continue
     elif [ "$(git show ":$doc" | doc_state)" != "已确认" ]; then
-      fail "$doc 已确认，不能改回草稿（AGENTS.md §1）→ 需要修改时按 swf/guide/feature.md §4.2 列出要改的内容、经开发者同意后修改并单独提交，状态保持“已确认”"
+      fail "$doc 已确认，不能改回草稿（AGENTS.md §1）→ 需要修改时按 swf/prompts/P15.md 列出要改的内容、经开发者同意后修改并单独提交，状态保持“已确认”"
       continue
     fi
   fi
@@ -457,7 +457,7 @@ if in_list docs/backlog.md "$STAGED_FILES" && [ "$(git show :docs/backlog.md | d
           fail "docs/backlog.md 把 $bid 改为“开发中”，但找不到已暂存或已提交的 docs/features/$bid-*.md"
         elif [ "$(appr_last "docs/approvals/$bid.md" 'feature|change')" != "$(staged_hash feature "$bf")" ]; then
           if [ "$ost" = "阻塞" ]; then
-            fail "docs/backlog.md 把 $bid 从“阻塞”改为“开发中”，但开发者没有批准过当前的功能文件（AGENTS.md §1）→ 阻塞前还是设计中 / 待确认的，先恢复为阻塞前的状态（swf/guide/feature.md §4.3），审阅并运行 sh swf/bin/approve.sh $bid 记录批准（脚本会改为开发中）；AI 不得替开发者确认"
+            fail "docs/backlog.md 把 $bid 从“阻塞”改为“开发中”，但开发者没有批准过当前的功能文件（AGENTS.md §1）→ 阻塞前还是设计中 / 待确认的，先恢复为阻塞前的状态（swf/prompts/P9.md），审阅并运行 sh swf/bin/approve.sh $bid 记录批准（脚本会改为开发中）；AI 不得替开发者确认"
           else
             fail "docs/backlog.md 把 $bid 改为“开发中”，但开发者还没有批准当前的功能文件（AGENTS.md §1）→ 运行 sh swf/bin/approve.sh $bid 把待确认内容给开发者看，开发者确认后用 --chat 记录批准，脚本会在同一次提交里改状态（不要手工改）；批准后功能文件又改过的，要重新批准；AI 不得替开发者确认"
           fi

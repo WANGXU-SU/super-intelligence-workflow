@@ -36,10 +36,9 @@ pick_tests() {
       # 各工具的入口文件：接入、安装与体检都会检查
       template/.claude/CLAUDE.md|template/.gemini/settings.json|template/AGENTS.md) echo onboard; echo install; echo doctor ;;
       # 测试里直接读取的文档
-      template/swf/guide/feature.md) echo pre-commit; echo install; echo doctor ;;
       template/swf/prompts/P12.md) echo status; echo install; echo doctor ;;
       # 规则、提示词、Skill 说明：install 与 doctor 检查文件齐全和互相引用
-      template/*.md|template/swf/*.md|template/swf/guide/*|template/swf/prompts/*|skills/*/SKILL.md|README.md|CHANGELOG.md) echo install; echo doctor ;;
+      template/*.md|template/swf/*.md|template/swf/guide/*|template/swf/prompts/*|skills/*/SKILL.md|skills/*/references/*|README.md|CHANGELOG.md) echo install; echo doctor ;;
       # 只给人看的页面、草稿、示例、版本号与插件清单（版本号已由 check-version.sh 检查）
       template/swf/flow.html|drafts/*|examples/*|VERSION|template/swf/VERSION|LICENSE|.gitignore|.gitattributes) ;;
       .*-plugin/*|.agents/*|gemini-extension.json|hooks/hooks.json|scripts/bump-version.sh) ;;

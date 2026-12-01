@@ -81,7 +81,7 @@ sed '/^（子代理执行）/d' "$FC" > "$FC.tmp" && mv "$FC.tmp" "$FC" && git a
 expect_fail "删除以“（”开头的验证记录被拒" git commit -q -m "docs: F001 删验证记录"
 git reset -q --hard
 FD=docs/features/F001-d.md
-printf '# F001 丁\n\n## 问题\n无\n\n## 审查记录\n（代码审查时追加，格式见 swf/guide/feature.md §4.1）\n' > "$FD" && git add "$FD" && git commit -q -m "docs: F001 丁" || abort "提交失败"
+printf '# F001 丁\n\n## 问题\n无\n\n## 审查记录\n（代码审查时追加问题表与“AC 核对”表）\n' > "$FD" && git add "$FD" && git commit -q -m "docs: F001 丁" || abort "提交失败"
 printf '# F001 丁\n\n## 问题\n- 驱动缺失\n\n## 审查记录\n### 第 1 次审查（2026-01-02，审查到提交 abc1234）\n没有问题。\n' > "$FD" && git add "$FD"
 expect_ok "替换“无”与模板占位说明放行" git commit -q -m "docs: F001 丁 填写"
 

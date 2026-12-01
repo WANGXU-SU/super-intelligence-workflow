@@ -93,21 +93,21 @@ expect_ok "§4 没有一键启动命令时提醒" says "warn  docs/project.md §
 rm -f scripts/smoke-test.ps1 scripts/start.sh
 if [ -f "$R/.project.bak" ]; then mv "$R/.project.bak" docs/project.md; else rm -f docs/project.md; fi
 
-# guide 拆分：索引列出的文件都存在，仓库内不再有指向旧 guide.md 章节的引用
-for f in stages feature templates hooks confirm routing; do
+# guide 拆分：索引列出的文件都存在，仓库内不再有指向旧 guide.md 或已退休手册的引用
+for f in hooks confirm routing; do
   expect_ok "guide/$f.md 存在且被索引引用" sh -c "test -f swf/guide/$f.md && grep -q 'guide/$f.md' swf/guide/README.md"
 done
 expect_fail "仓库内没有残留的 guide.md §x 引用" sh -c "grep -rnE 'guide\.md\`? ?§|[^/]guide §' '$ROOT/template' '$ROOT/skills' '$ROOT/README.md'"
 # guide.sh 只输出一节：到下一个同级标题为止，代码块里的 # 行不算标题
-sh swf/bin/guide.sh 4.8 > "$R/.g" 2>&1
-expect_ok "guide.sh 输出指定的一节" sh -c "head -n 2 '$R/.g' | grep -q '^### 4.8 ' && ! grep -q '^## 6\\.' '$R/.g'"
-sh swf/bin/guide.sh §6 > "$R/.g" 2>&1
-expect_ok "guide.sh 接受 § 前缀，代码块里的 ## 不截断章节" sh -c "grep -q '^## 6\\. ' '$R/.g' && grep -q '^## 变更记录' '$R/.g'"
+sh swf/bin/guide.sh 9.4 > "$R/.g" 2>&1
+expect_ok "guide.sh 输出指定的一节" sh -c "head -n 2 '$R/.g' | grep -q '^### 9.4 ' && ! grep -q '^### 9\\.5 ' '$R/.g'"
+sh swf/bin/guide.sh §10 > "$R/.g" 2>&1
+expect_ok "guide.sh 接受 § 前缀并输出整章" sh -c "grep -q '^## 10\\. ' '$R/.g' && grep -q '开发中细分路由' '$R/.g'"
 expect_fail "guide.sh 找不到的章节返回失败" sh swf/bin/guide.sh 99
-expect_fail "guide.sh 4.10 不会当成 4.1（章节号按文字比较）" sh swf/bin/guide.sh 4.10
+expect_fail "guide.sh 9.40 不会当成 9.4（章节号按文字比较）" sh swf/bin/guide.sh 9.40
 expect_fail "guide.sh 参数不对时返回失败" sh swf/bin/guide.sh abc
 mv swf/guide "$R/.guide.bak"
-sh swf/bin/guide.sh 4.8 > "$R/.g" 2>&1; RC=$?
+sh swf/bin/guide.sh 9.5 > "$R/.g" 2>&1; RC=$?
 expect_ok "swf/guide/ 不存在时 guide.sh 说明原因、不泄漏 awk 报错" sh -c "test $RC -eq 1 && grep -q '找不到 swf/guide/' '$R/.g' && ! grep -qi 'awk' '$R/.g'"
 mv "$R/.guide.bak" swf/guide
 # 提示词拆分：P0–P17 各一个文件且都在索引里，仓库内不再有指向旧 prompts.md 某一节的引用

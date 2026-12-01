@@ -1,5 +1,22 @@
 # 更新记录
 
+## 0.15.0
+
+来源：优化 SWF 规则与流程文档的上下文占用；按“给 AI 看的高密度规则体”与“给人看的流程说明”彻底分工，并把规则读取链路拍平为最多两层，同时经 Gemini Flash-Lite（31 项）与 Codex CLI 下 DeepSeek-V4.1-Flash 低思考档（10 项）压力测试及 Claude 代码审查逐项核实修正。
+
+- **AI 规则层总重约减半（182.3 KB → 88.6 KB，-51.4%）**：
+  - **常驻 `AGENTS.md` 从 20.57 KB 减至 13.01 KB（-36.8%）**：保留 `§0`–`§5` 与 `§2` 第 1–7 条全部章节锚点；将 `pre-commit` 拦截明细迁至 `swf/guide/hooks.md §8`，将其他不自动加载 `AGENTS.md` 工具的转发说明补入 `swf/README.md`；明确标注 `swf/README.md` 与 `swf/flow.html` 仅给人看、AI 不读（不排除项目自己的 `README.md`）。
+  - **针对入门与低思考模型加固薄弱点**：`AGENTS.md` §1 改用正向确认白名单（明确“继续/好/差不多/直接弄”不算确认，展示摘要后改过内容哪怕小笔误也须重跑 `approve.sh` 重给看）；§2 新增 4 行高危误区反制表，并在输出语言红线中明文隔离规则文件的简短写法与对外交流/项目文档的平实简体中文要求（禁止复读开发者提问中的禁用词）；§3 明确说“够了”停下前须逐条列出未问题目的默认处理请确认；§4 将“返工功能即使只改测试也禁止免复审”和“验证期间改代码或配置须先新增任务并走复审、严禁与验证记录同次提交”独立加粗。
+- **6 个 `SKILL.md` 瘦身（27.26 KB → 10.6 KB，-61%）与按需加载**：
+  - 将 `swf-1-session` 中 `onboard.sh` 仅在首次接入、升级或报错时才会用到的处理细则抽离到 `skills/swf-1-session/references/onboard.md`，日常输出 `present` 时不进上下文；6 个 Skill 仅保留接入检查、子步骤路由与专属停下点，去掉跨层复述。
+- **拍平为严格两层，退休 3 份手册（`swf/guide/` 从 88.2 KB 减至 13.7 KB，-84%）**：
+  - 原先 `swf/guide/stages.md`、`feature.md`、`templates.md` 以及 `confirm.md` §9.2–§9.3 中与单步提示词 1 对 1 对应的操作细则、模板与进度行固定写法，压缩后直接内联进对应 `swf/prompts/P0–P17.md`（执行某一步只需读这一份终端文件，不再跳第 3 层；无 Skill 工具直接复制代码块也同样自包含；只读审查子代理单读 `P10.md` 即可完成审查）。
+  - `swf/guide/` 仅保留 4 份跨步骤按需参考文件：`hooks.md`（§8）、`confirm.md`（§9.4 弹框工具差异与 §9.5 `approve.sh` 细则）、`routing.md`（§10 人工路由规则）与 `local.example.md`。
+- **运行时上下文优化**：
+  - 精简 `swf/bin/status.sh` 中 9 处高频 `next_hint` 的重复文字，同时保留“先运行 `approve.sh` 给开发者看摘要，确认后再用 `--chat` 记录批准”的完整顺序；同步更新 `status.sh`、`pre-commit`、`guide.sh`、`check-feature.sh` 等脚本中指向已退休手册的提示与注释（检查逻辑不变）。
+  - 在 `swf/guide/local.example.md`、`AGENTS.md` §3 和 `swf/prompts/P7.md` 新增可选配置 `task_executor: inline | subagent`（默认 `inline` 保持原有行为；开启 `subagent` 后可按单任务派独立干净上下文的子代理执行，缓解复杂功能长循环的上下文膨胀）。
+- **测试与验证**：同步更新 `tests/doctor/doctor.test.sh`、`tests/hooks/pre-commit.test.sh`、`tests/run.sh`（补充 `skills/*/references/*` 映射）及 `README.md`、`swf/README.md`、`swf/flow.html`；全量 8 套测试 429 项与 `check-version.sh` 全部通过。
+
 ## 0.14.4
 
 来源：复查 0.14.3 新加的检查时发现的边界问题。

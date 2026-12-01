@@ -124,7 +124,7 @@ if [ -f docs/project.md ]; then
   elif [ -n "$SCRIPTS" ]; then
     ok "docs/project.md §4 引用的脚本都存在"
   fi
-  # 4.2 §4 要有一键启动整个系统的命令（swf/guide/stages.md §3.3）：没有它，冒烟测试与手工验证只能临时起停服务，验证容易中途中断
+  # 4.2 §4 要有一键启动整个系统的命令（swf/prompts/P2.md）：没有它，冒烟测试与手工验证只能临时起停服务，验证容易中途中断
   S4=$(LC_ALL=C tr -d '\r' < docs/project.md | awk '/^```/ { fc = !fc } !fc && /^## 4(\.|、|．| )/ { f = 1; next } !fc && /^## / { f = 0 } f')
   if [ -n "$S4" ]; then
     if printf '%s\n' "$S4" | grep -Eq '^[-*] +(\*\*)?(一键)?启动'; then

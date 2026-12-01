@@ -496,7 +496,7 @@ case "$TARGET" in
         REV=$REV_A
         if [ -n "$REV_B" ] && { [ -z "$REV" ] || git merge-base --is-ancestor "$REV" "$REV_B" 2>/dev/null; }; then REV=$REV_B; fi
         [ -n "$REV" ] || die "$F 里没有代码审查的记录，不能批准合并（先按 P10 审查）"
-        # 返工要整份复审、不能登记免复审（swf/guide/feature.md §4.7，与 status.sh 的路由一致）：最近一次“返工：”之后必须有“代码审查：”
+        # 返工要整份复审、不能登记免复审（swf/prompts/P17.md，与 status.sh 的路由一致）：最近一次“返工：”之后必须有“代码审查：”
         REWORK_UNREVIEWED=$(printf '%s\n' "$CONTENT" | sec 进度 | awk '/^- 返工：/ { rw = NR } /^- 代码审查：/ { rv = NR } END { print (rw > 0 && rv < rw) ? 1 : 0 }')
         [ "$REWORK_UNREVIEWED" = 0 ] || die "最近一次登记返工之后还没有做过代码审查（返工不能登记免复审），不能批准合并 → 按 P10 复审，重新核对整份方案，再验证、出验收报告"
         AFTER_REV=$(own_changes "$REV" HEAD | tr '\n' ' ')

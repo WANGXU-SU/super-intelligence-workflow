@@ -2,7 +2,7 @@
 
 SWF 是一套给“单人或小团队 + AI”用的阶段化开发流程：先把需求、技术方案、功能清单定下来，再一个功能一个功能地完成“起草 → 开发 → 审查 → 验证 → 验收”。流程的状态全部记在 Git 仓库的文档里，换会话、换人、换 AI 工具都能接着做；关键规则由 Git 钩子强制检查。
 
-本目录 `swf/`、项目根目录的 [AGENTS.md](../AGENTS.md)，以及各工具目录里的转发文件 [.claude/CLAUDE.md](../.claude/CLAUDE.md)（Claude Code）、`.gemini/settings.json`（Gemini CLI）是通用文件，升级时整体覆盖。根目录只放 `AGENTS.md` 一个规则文件，Codex、Cursor、Copilot 等工具直接读它。项目自己的文件（`docs/`、`scripts/project-checks.sh`、`.swf.local.md`、`.claude/settings.json`）由 `sh swf/bin/init.sh` 生成在它们之外，升级不会动。
+本目录 `swf/`、项目根目录的 [AGENTS.md](../AGENTS.md)，以及各工具目录里的转发文件 [.claude/CLAUDE.md](../.claude/CLAUDE.md)（Claude Code）、`.gemini/settings.json`（Gemini CLI）是通用文件，升级时整体覆盖。根目录只放 `AGENTS.md` 一个规则文件，Codex、Cursor、Copilot 等工具直接读它；其他不会自动加载 `AGENTS.md` 的工具，在它自己的配置目录里仿照放一个转发文件即可。项目自己的文件（`docs/`、`scripts/project-checks.sh`、`.swf.local.md`、`.claude/settings.json`）由 `sh swf/bin/init.sh` 生成在它们之外，升级不会动。
 
 ## 文件一览
 
@@ -35,7 +35,7 @@ swf/
 | [bin/init.sh](bin/init.sh) | 初始化脚本 | 接入时自动运行；新克隆仓库后也运行一次，生成项目目录并启用钩子（可重复运行） |
 | [bin/doctor.sh](bin/doctor.sh) | 一键体检（只读） | 出现异常、换电脑或换工具后运行，逐项给出修复办法 |
 | [bin/version.sh](bin/version.sh) | 查看版本（只读） | 想知道项目和各工具 Skill 的版本、是否需要升级时运行 |
-| [bin/guide.sh](bin/guide.sh) | 只输出手册中的一节（只读） | 只需要某一节时运行，如 `sh swf/bin/guide.sh 4.8` |
+| [bin/guide.sh](bin/guide.sh) | 只输出按需参考手册中的一节（只读） | 只需要某一节时运行，如 `sh swf/bin/guide.sh 9.5` |
 | [bin/check-feature.sh](bin/check-feature.sh) | 开发前文档检查（只读） | 功能文件写完、开发者确认（P6）之前运行：`sh swf/bin/check-feature.sh Fxxx` |
 | [bin/export-questions.sh](bin/export-questions.sh) | 导出待需求方答复的清单（只读） | 要把待确认事项发给需求方时运行 |
 | [bin/approval-hash.sh](bin/approval-hash.sh) | 计算内容指纹（只读） | 由批准、钩子和进度检查调用，不用手动运行 |
@@ -49,7 +49,7 @@ swf/
 | [hooks/pre-commit](hooks/pre-commit) | 提交前检查钩子 | 每次提交自动运行，并调用项目的 `scripts/project-checks.sh`（只改 `docs/` 的提交不调用） |
 | [hooks/commit-msg](hooks/commit-msg) | 提交说明检查钩子 | 在 `feat/Fxxx` 上提交时，要求提交说明包含 `Fxxx` |
 | [prompts/](prompts/) | P0–P17 各一个文件，索引是 [prompts/README.md](prompts/README.md) | 平时由 AI 自动选用；不支持 Skill 的工具复制使用（只读当前那一份） |
-| [guide/](guide/) | 细则手册，索引是 [guide/README.md](guide/README.md)：`stages.md`（§3 阶段 A–D）、`feature.md`（§4 阶段 E 细则、§6 功能文件模板）、`templates.md`（§7 核心文档模板）、`hooks.md`（§8 钩子规范）、`confirm.md`（§9 确认引导）、`routing.md`（§10 路由规则） | 先看索引，再只读需要的那一份 |
+| [guide/](guide/) | 按需参考手册，索引是 [guide/README.md](guide/README.md)：`hooks.md`（§8 钩子规范与 `pre-commit` 拦截明细）、`confirm.md`（§9.4–§9.5 弹框差异与 `approve.sh` 细则）、`routing.md`（§10 人工路由规则）；各步骤细则与模板已内联到对应 `prompts/Px.md` | 仅遇对应少见场景时用 `guide.sh` 按节读取 |
 | [guide/local.example.md](guide/local.example.md) | 个人配置的模板 | `init.sh` 据此生成 `.swf.local.md`（不入 Git） |
 
 ## 常用术语

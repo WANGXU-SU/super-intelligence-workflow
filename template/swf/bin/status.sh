@@ -110,9 +110,9 @@ doc_next() {
         printf 'approval: 已批准\n'
         next_step swf-2-plan P4 "开发者已批准 $2：把状态改为“已确认”并单独提交"
       elif [ "$2" = docs/project.md ]; then
-        next_step swf-2-plan P4 "在回复正文中完整列出 docs/project.md 的全部方案表（含编码规范）与本机环境核对表，末尾用编号文字选项（不弹框）请开发者整体采用或指出要调整的项；最后运行 $APPROVE_CMD $2 把待确认内容的摘要给开发者看，开发者确认后用 --chat 记录批准，脚本会在同一次提交里把状态改为“已确认”（swf/guide/confirm.md §9.5）"
+        next_step swf-2-plan P4 "按 P4 整体审阅 docs/project.md（正文重列全部方案表与本机环境核对表，禁弹窗）；最后先运行 $APPROVE_CMD $2 给开发者看摘要，确认后再用 --chat 记录批准"
       else
-        next_step swf-2-plan P4 "带开发者审阅 $2 草稿，或直接确认 / 提出修改意见；最后运行 $APPROVE_CMD $2 把待确认内容的摘要给开发者看，开发者确认后用 --chat 记录批准，脚本会在同一次提交里把状态改为“已确认”（swf/guide/confirm.md §9.5）"
+        next_step swf-2-plan P4 "按 P4 审阅 $2 草稿；最后先运行 $APPROVE_CMD $2 给开发者看摘要，确认后再用 --chat 记录批准"
       fi ;;
     *) next_step swf-2-plan P4 "$2 的前 10 行缺少状态行，补上后再确认或修改" ;;
   esac
@@ -317,12 +317,12 @@ EOF
           next_step swf-3-feature P6 "开发者已批准 $FID 的功能文件：把 backlog 改为“开发中”并提交，拉出 feat/$FID，然后连续执行任务"
         else
           if [ -n "$PA" ]; then printf 'approval: 批准后又有改动\n'; else printf 'approval: 未批准\n'; fi
-          next_step swf-3-feature P6 "完成开发前文档检查后，带开发者审阅 $FID 功能文件；最后运行 $APPROVE_CMD $FID 把待确认内容的摘要给开发者看，开发者确认后用 --chat 记录批准（脚本会把 backlog 改为“开发中”并拉出 feat/$FID），再连续执行任务"
+          next_step swf-3-feature P6 "完成检查后按 P5 一次审阅 $FID：先运行 $APPROVE_CMD $FID 给开发者看摘要，确认后再用 --chat 记录批准建分支并连续执行 P7"
         fi
         ;;
       未开始)
         if [ -n "$S4_MISSING" ]; then
-          next_step swf-3-feature P5 "起草 $FID 功能文件（先核对前置依赖已完成）；注意 docs/project.md §4 引用的脚本不存在（$S4_MISSING）：下一个起草的应是补齐它们的功能（swf/guide/stages.md §3.4），$FID 不是这一项时先请开发者决定调整 backlog 顺序或修改 §4"
+          next_step swf-3-feature P5 "起草 $FID 功能文件（先核对前置依赖已完成）；注意 docs/project.md §4 引用的脚本不存在（$S4_MISSING）：下一个起草的应是补齐它们的功能（swf/prompts/P3.md），$FID 不是这一项时先请开发者决定调整 backlog 顺序或修改 §4"
         else
           next_step swf-3-feature P5 "起草 $FID 功能文件（它依赖的功能都已完成）"
         fi
@@ -346,7 +346,7 @@ EOF
 
     if [ "$st" = "开发中" ]; then
       FBRANCH="feat/$FID"
-      # 返工（swf/guide/feature.md §4.7）：backlog 备注中“返工第 N 次”的最大 N
+      # 返工（swf/prompts/P17.md）：backlog 备注中“返工第 N 次”的最大 N
       REWORK_N=$(printf '%s\n' "$FNOTE" | LC_ALL=C awk '{
         s = $0
         while (match(s, /返工第[ \t]*[0-9]+/)) {
@@ -386,7 +386,7 @@ EOF
           END {
             gsub(/'\''/, "'\''\\'\'''\''", last)
             printf "PENDING_CHANGE=%d\nUNCHECKED=%d\nCHECKED=%d\nHAS_REVIEW=%d\nREWORK_DONE=%d\nINTR=%d\nLAST_PROG='\''%s'\''\n", pc, un, ck, rv, rw, intr, last
-            # 最近一次返工登记之后还没有过代码审查：返工要整份复审，不能登记免复审（swf/guide/feature.md §4.7）
+            # 最近一次返工登记之后还没有过代码审查：返工要整份复审，不能登记免复审（swf/prompts/P17.md）
             printf "REWORK_UNREVIEWED=%d\n", (rw > 0 && rvat < rwat)
           }')"
         SUMMARY="$SUMMARY，任务 $CHECKED/$((CHECKED + UNCHECKED))"
@@ -441,10 +441,10 @@ EOF
         # “开发中”细分路由（swf/guide/routing.md §10，顺序命中）
         if [ "$REWORK_N" -gt "$REWORK_DONE" ]; then
           # backlog 已重开返工，功能文件还停在上一轮（最后一行可能是“验收报告”），不能按旧进度提示合并
-          next_step swf-6-change P17 "$FID 已在 backlog 重开返工第 $REWORK_N 次，功能文件还没登记：在 $FBRANCH 上登记返工（swf/guide/feature.md §4.7 第 4 步）"
+          next_step swf-6-change P17 "$FID 已在 backlog 重开返工第 $REWORK_N 次，功能文件还没登记：在 $FBRANCH 上登记返工（swf/prompts/P17.md 返工第 3 步）"
         elif [ "$PENDING_CHANGE" -gt 0 ]; then
           # approve.sh --change 在记录批准的同一次提交里改标记，所以还有“（待确认）”就是还没批准
-          next_step swf-3-feature - "请开发者确认 $FID 变更记录中“待确认”的项：逐条讨论、运行 $APPROVE_CMD $FID --change 把待确认的变更给开发者看，开发者确认后用 --chat 记录批准（脚本会在同一次提交里把“（待确认）”改为“（已确认）”，不要手工改），批准前不继续开发"
+          next_step swf-3-feature - "先逐条确认 $FID 变更记录中“待确认”项：先运行 $APPROVE_CMD $FID --change 给开发者看摘要，确认后再用 --chat 记录批准（批准前不继续开发）"
         elif [ "$UNCHECKED" -gt 0 ]; then
           next_step swf-3-feature P7 "连续执行 $FID 未完成的任务（新会话先核对接续）"
         elif [ -n "$CODE_AFTER_REVIEW" ] && case "$LAST_PROG" in "- 代码审查："*没有问题*|"- 已处理审查："*|"- 实际验证："*|"- 验收报告："*) true ;; *) false ;; esac; then
@@ -453,9 +453,9 @@ EOF
           case "$LAST_PROG" in
             "- 任务："*)
               if [ "$HAS_REVIEW" -eq 0 ]; then
-                next_step swf-4-review P10 "对 $FID 做初审（能派子代理就交给只读子代理，否则在当前会话按只读视角审查）"
+                next_step swf-4-review P10 "对 $FID 做 P10 初审（按 AGENTS.md §3 选审查方式）"
               elif [ "$REWORK_UNREVIEWED" -eq 1 ]; then
-                next_step swf-4-review P10 "对 $FID 做返工后的复审：范围从登记返工的提交算起，并重新核对整份方案；返工不能登记免复审（swf/guide/feature.md §4.7）"
+                next_step swf-4-review P10 "对 $FID 做返工后的复审：范围从登记返工的提交算起，并重新核对整份方案；返工不能登记免复审（swf/prompts/P17.md）"
               else
                 # 审查之后改了哪些文件：全部是测试与验证脚本时提示可登记免复审（AGENTS.md §4，AI 仍要看一眼 diff 确认）
                 FIX_FILES=""
@@ -463,10 +463,10 @@ EOF
                 NON_TEST=$(printf '%s\n' "$FIX_FILES" | grep -v '^$' | grep -Ev "$TEST_PATH_RE" || true)
                 if [ -n "$FIX_FILES" ] && [ -z "$NON_TEST" ]; then
                   printf 'fix_scope: 只改测试与验证脚本（%s）\n' "$(printf '%s\n' "$FIX_FILES" | tr '\n' ' ' | sed 's/ *$//')"
-                  next_step swf-4-review P11 "$FID 审查之后只改了测试与验证脚本：看一眼 diff 确认没有业务代码和配置后，登记免复审（AGENTS.md §4），再做实际验证；有疑问就复审"
+                  next_step swf-4-review P11 "核对 diff 确认 $FID 仅改测试/验证脚本后，按 P11 登记免复审再做 P12（有疑问则复审）"
                 else
                   [ -z "$FIX_FILES" ] || printf 'fix_scope: 含业务代码或配置（%s）\n' "$(printf '%s\n' "$NON_TEST" | head -n 5 | tr '\n' ' ' | sed 's/ *$//')"
-                  next_step swf-4-review P10 "对 $FID 做复审（只审新改动；只改一处逻辑且补了复现测试、已自查的，可按 AGENTS.md §4 登记免复审）"
+                  next_step swf-4-review P10 "对 $FID 做 P10 复审（符合 AGENTS.md §4 免复审条件可走 P11）"
                 fi
               fi
               ;;
@@ -482,7 +482,7 @@ EOF
               ;;
             "- 代码审查："*) next_step swf-4-review P11 "逐条核实并处理 $FID 的审查结论" ;;
             "- 实际验证："*"，全部通过"|"- 实际验证："*"，全部通过（"*) next_step swf-5-deliver P13 "$FID 实际验证全部通过：出验收报告" ;;
-            "- 实际验证："*) reverify_ac; next_step swf-5-deliver P12 "$FID 的实际验证还有未决项：无法验证或只在替代环境验证的项，先请开发者决定补齐条件还是接受为遗留；不通过的项先新增修复任务；都处理完之前不出验收报告" ;;
+            "- 实际验证："*) reverify_ac; next_step swf-5-deliver P12 "$FID 实际验证还有未决项：缺条件/替代环境请开发者决定，不通过加任务，处理完前不出报告" ;;
             "- 验收报告："*)
               MC=$(appr_from "$AFC" merge)
               TIP=$(git rev-parse -q --verify "$FBRANCH" 2>/dev/null || true)
@@ -490,18 +490,18 @@ EOF
                 printf 'approval: 已批准合并\n'
                 next_step swf-5-deliver P13 "开发者已批准合并 $FID：用 merge --no-ff 合回 main，标为“已完成”，删除功能分支"
               else
-                next_step swf-5-deliver P13 "等开发者试用 $FID：开发者说试用通过后，在 $FBRANCH 上运行 $APPROVE_CMD $FID --merge 把待确认内容给开发者看，开发者确认后用 --chat 记录批准（脚本会合并到 main、标为“已完成”并删除功能分支；main 有分支保护时加 --record-only，再提 PR / MR）；试用发现问题时登记试用反馈（swf/guide/feature.md §4.8）"
+                next_step swf-5-deliver P13 "等开发者试用 $FID：试用通过后先运行 $APPROVE_CMD $FID --merge 给开发者看摘要，确认后再用 --chat 记录批准并合并（分支保护加 --record-only）；发现问题走 P13 试用反馈"
               fi
               ;;
-            "- 试用反馈："*) next_step swf-5-deliver P13 "为 $FID 的试用反馈逐条核实并拟定修复任务，请开发者确认（swf/guide/feature.md §4.8）" ;;
-            "- 返工："*) next_step swf-6-change P17 "$FID 已登记返工：拟定修复任务和要取消勾选的 AC，先在回复正文中请开发者确认，确认后再写进功能文件并提交（P17 返工第 4–5 步，swf/guide/feature.md §4.7）" ;;
+            "- 试用反馈："*) next_step swf-5-deliver P13 "为 $FID 的试用反馈逐条核实并拟定修复任务，请开发者确认（swf/prompts/P13.md）" ;;
+            "- 返工："*) next_step swf-6-change P17 "$FID 已登记返工：拟定修复任务和要取消勾选的 AC，先在回复正文中请开发者确认，确认后再写进功能文件并提交（swf/prompts/P17.md 返工第 4–5 步）" ;;
             *) next_step swf-1-session P8 "从 $FID 的进度判断不出下一步，先核对接续" ;;
           esac
         fi
       else
         printf 'feature_file: 未在分支 %s 找到 docs/features/%s-*.md\n' "$FBRANCH" "$FID"
         if [ "$REWORK_N" -gt 0 ] && ! git rev-parse --verify -q "refs/heads/$FBRANCH" >/dev/null; then
-          next_step swf-6-change P17 "$FID 已在 backlog 重开返工第 $REWORK_N 次：从 main 拉出 $FBRANCH 并登记返工（swf/guide/feature.md §4.7 第 3–4 步）"
+          next_step swf-6-change P17 "$FID 已在 backlog 重开返工第 $REWORK_N 次：从 main 拉出 $FBRANCH 并登记返工（swf/prompts/P17.md 返工第 3 步）"
         else
           next_step swf-1-session P8 "核对 $FID：功能分支上找不到功能文件"
         fi

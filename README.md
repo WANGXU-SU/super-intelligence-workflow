@@ -138,7 +138,7 @@ macOS / Linux 用 `sh install/install.sh <项目目录>`。可选参数：
 | `sh swf/bin/approve.sh …` | 记录四类关键确认（核心文档、功能文件、待确认的变更、试用后合并）的批准，附内容指纹：默认对话确认，AI 先运行它生成待确认内容的摘要给你看，你在对话里确认后再记下你的原话，并在同一次提交里完成对应的状态变更（功能文件批准后拉出功能分支，合并批准后合并回 `main`）；也可以在 `.swf.local.md` 设成窗口批准（更严格）。提交钩子只认它写下的批准记录（`swf/guide/confirm.md` §9.5） |
 | `sh swf/bin/version.sh` | 快速查看版本：项目版本、各工具 Skill 附带的发布包版本、是否需要升级；项目落后时列出升级后的变化 |
 | `sh swf/bin/check-feature.sh Fxxx` | 功能文件写完后的开发前文档检查（只读） |
-| `sh swf/bin/guide.sh 4.8` | 只输出配套手册中的一节（只读），不必读完整个文件 |
+| `sh swf/bin/guide.sh 9.5` | 只输出按需参考手册中的一节（只读），不必读完整个文件 |
 | `sh swf/bin/export-questions.sh` | 把“待答复”的事项导出成可直接发给需求方的清单 |
 | `sh swf/bin/init.sh` | 初始化或补齐项目文件、启用钩子（可重复运行）；没有 `.claude/settings.json` 时生成一份，禁止 Claude Code 用编辑工具修改 `docs/approvals/` |
 
