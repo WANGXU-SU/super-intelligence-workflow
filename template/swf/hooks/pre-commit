@@ -181,7 +181,7 @@ $BAD_PROG"
   #      所以这次新追加的这三类行必须用固定写法（swf/guide/feature.md §4.1）；已提交的旧行不再检查（记录只追加，改不了）。
   #      合并提交不查：带进来的是功能分支上早已提交过的行（可能是旧版本写的）
   BAD_WORD=""
-  [ "$IN_MERGE" -eq 1 ] || BAD_WORD=$(git diff --cached -U0 -- "$ffile" | LC_ALL=C tr -d '\r' | awk '
+  [ "$IN_MERGE" -eq 1 ] || BAD_WORD=$(git diff --cached --no-color --no-ext-diff -U0 -- "$ffile" | LC_ALL=C tr -d '\r' | awk '
     /^\+- (代码审查|实际验证|已处理审查)：/ {
       l = substr($0, 2)
       if (l ~ /^- 代码审查：第 [0-9]+ 次，(没有问题|有 )/) next
@@ -200,11 +200,15 @@ $BAD_WORD
 
   # 5.2 记录只追加（AGENTS.md §1）：与上一次提交相比，原有的记录不能删除或改写。
   #     这次暂存的改动里功能文件一行都没删（numstat 的删除数为 0）时，原有的行都还在、顺序也不变，不可能违反，直接跳过：
-  #     登记进度、审查与验证记录的提交大多是这种纯追加，逐节比对在 Windows 上要多花两秒左右
+  #     登记进度、审查与验证记录的提交大多是这种纯追加，逐节比对在 Windows 上要多花两秒左右。
+  #     但新增的行里有 “## ” 标题时不能跳过：插一个标题会把后面原有的记录划到别的节里，按节解析时就看不到了
   if [ "$HAS_HEAD" -eq 1 ] && [ "$IN_MERGE" -eq 0 ] && git cat-file -e "HEAD:$ffile" 2>/dev/null; then
     OLD_CONTENT=$(git show "HEAD:$ffile" | LC_ALL=C tr -d '\r')
-    DELS=$(git diff --cached --numstat -- "$ffile" | awk '{ print $2; exit }')
-    [ "$DELS" = "0" ] || for sec in 进度 审查记录 验证记录 实际验证 验收报告 问题 变更记录; do
+    PURE_ADD=$(git diff --cached --no-color --no-ext-diff -U0 -- "$ffile" | LC_ALL=C tr -d '\r' | awk '
+      /^@@/ { h = 1; next }
+      h && (/^-/ || /^\+##+ /) { bad = 1 }
+      END { print (bad ? 0 : 1) }')
+    [ "$PURE_ADD" = "1" ] || for sec in 进度 审查记录 验证记录 实际验证 验收报告 问题 变更记录; do
       printf '%s\n' "$OLD_CONTENT" | fsec "$sec" | rec_norm > "$TMP_OLD"
       printf '%s\n' "$NEW_CONTENT" | fsec "$sec" | rec_norm > "$TMP_NEW"
       LOST=$(lost_line "$TMP_OLD" "$TMP_NEW")
@@ -261,7 +265,7 @@ $BAD_WORD
 
   # 5.4 登记“实际验证”或“验收报告”的提交里不能夹带代码：验证之前改了代码，要先建任务、走复审。
   #     合并提交不查：解决冲突后提交的合并，会把功能分支上已有的验证记录和代码一起带进来
-  if [ "$IN_MERGE" -eq 0 ] && [ -n "$NON_DOCS" ] && git diff --cached -- "$ffile" | LC_ALL=C tr -d '\r' | grep -Eq '^\+- (实际验证|验收报告)：'; then
+  if [ "$IN_MERGE" -eq 0 ] && [ -n "$NON_DOCS" ] && git diff --cached --no-color --no-ext-diff -- "$ffile" | LC_ALL=C tr -d '\r' | grep -Eq '^\+- (实际验证|验收报告)：'; then
     fail "$ffile 登记了实际验证或验收报告，同一次提交里却还有 docs/ 以外的改动：
 $NON_DOCS
   → 验证中需要改代码或配置时，先新增修复任务并提交，再走复审（P10），然后重新验证"

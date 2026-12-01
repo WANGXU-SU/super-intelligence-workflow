@@ -22,7 +22,7 @@ for f in swf/guide/*.md; do
       lvl = index($0, " ") - 1
       num = $2; sub(/\.$/, "", num)
       if (on && lvl <= on) exit
-      if (!on && num == n) on = lvl
+      if (!on && (num "") == (n "")) on = lvl
     }
     on { print }')
   if [ -n "$OUT" ]; then

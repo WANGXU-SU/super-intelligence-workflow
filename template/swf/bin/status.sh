@@ -232,7 +232,7 @@ reverify_ac() {
     return 0
   fi
   UNCHK=$(printf '%s\n' "$FCONTENT" | awk '/^## 验收标准/{f=1;next} /^## /{f=0} f && /^- \[ \] AC[0-9]+/' | grep -oE '^- \[ \] AC[0-9]+' | grep -oE 'AC[0-9]+' || true)
-  NEWT=$(git diff -U100000 "$LASTV" "$FBRANCH" -- "$FFILE" 2>/dev/null | LC_ALL=C tr -d '\r' | awk '/^[+ ]## /{t=(index($0, "## 任务") == 2)} t && /^\+- \[[ xX]\] T[0-9]+/' | grep -oE 'AC[0-9]+' || true)
+  NEWT=$(git diff --no-color --no-ext-diff -U100000 "$LASTV" "$FBRANCH" -- "$FFILE" 2>/dev/null | LC_ALL=C tr -d '\r' | awk '/^[+ ]## /{t=(index($0, "## 任务") == 2)} t && /^\+- \[[ xX]\] T[0-9]+/' | grep -oE 'AC[0-9]+' || true)
   RV=$(printf '%s\n%s\n' "$UNCHK" "$NEWT" | grep -v '^$' | sed 's/^AC//' | sort -n -u | sed 's/^/AC/' | tr '\n' ' ' | sed 's/ *$//')
   printf 'reverify_ac: %s\n' "${RV:-无（自动化验证整套重跑即可）}"
   REVERIFY_NOTE="（重新验证：自动化验证整套重跑，手工验证只重做 ${RV:-（无）}，其余沿用上次证据）"
@@ -376,7 +376,7 @@ EOF
               # shellcheck disable=SC2086
               KEPT_IDS=" $(git log --no-merges -p $KEPT_RANGE 2>/dev/null | git patch-id --stable 2>/dev/null | cut -d' ' -f1 | tr '\n' ' ')"
             fi
-            pid=$(git show "$c" 2>/dev/null | git patch-id --stable 2>/dev/null | cut -d' ' -f1)
+            pid=$(git show --no-color --no-ext-diff "$c" 2>/dev/null | git patch-id --stable 2>/dev/null | cut -d' ' -f1)
             if [ -n "$pid" ]; then
               case "$KEPT_IDS" in *" $pid "*) continue ;; esac
             fi

@@ -1,5 +1,19 @@
 # 更新记录
 
+## 0.13.2
+
+来源：用 Gemini 做的一次代码审查，逐条对照代码核实后修复成立的问题。
+
+- **窗口批准不能再被环境变量改回对话确认**：原来 `approve.sh` 先读环境变量 `SWF_APPROVAL_MODE`，读不到才看 `.swf.local.md`，所以开发者设了 `approval: window`，传 `SWF_APPROVAL_MODE=chat` 就能改回 `--chat` 记录批准。现在以 `.swf.local.md` 为准，环境变量只能改成更严的 `window`。
+- **提交钩子的两处检查不会再被绕过**：
+  - 钩子和 `status.sh` 解析 diff 时加上 `--no-color --no-ext-diff`。原来用户把 `color.diff` 设成 `always` 或配了外部 diff 工具时，输出里会带颜色码，进度行格式、“记录只追加”、“验证提交不夹带代码”这几项检查会悄悄失效。
+  - “记录只追加”检查原来遇到一行都没删的提交就直接跳过；在“进度”中间插一行 `## 标题`，后面原有的记录在按节解析时就不属于“进度”了，`status.sh` 判断下一步也会读错。现在新增的行里有 `##` 标题时照常逐节比对。
+- **Codex 插件市场清单**：`.agents/plugins/marketplace.json` 的来源改为 `{"source": "local", "path": "./"}`。按 Codex 文档，`url` 类型是 Git 仓库地址用的，原来的写法解析不了，Codex 会跳过这个插件。
+- **`guide.sh` 按文字比较章节号**：原来按数字比较，`guide.sh 4.10` 会返回 4.1 节。
+- **断链与漏改的路径**：`swf/guide/README.md` 里的链接多了一层 `guide/`，全部打不开；旧版 `swf/flow.html` 的页脚链接、脚本路径、目录树和接入时的模拟输出还是 0.13.0 之前的样子（根目录 `CLAUDE.md`、`GEMINI.md`，脚本不在 `bin/` 下），Qwen Code 也错归到了 `.claude-plugin/`；`README.md` 里 `sh.ps1` 的用法漏了 `bin/`；会话启动钩子的提示改为 `.claude/CLAUDE.md`。
+- **测试**：批准测试里的 `appr()` 缺一个右括号，`appr_stage()` 被定义在它里面，导致 `appr()` 不论提交成败都返回成功；补上后原有用例照样全部通过。新增用例：环境变量不能把窗口批准改回对话确认、可以改严；在进度中间插标题被拒；开了 `color.diff=always` 时删进度行仍被拒；`guide.sh 4.10` 不会返回 4.1。
+- 审查里“Claude Code 只禁止了 Edit、没禁止 Write”一条没有改：按 Claude Code 文档，`Edit(...)` 规则对所有改文件的内置工具都生效。
+
 ## 0.13.1
 
 来源：开发者看接入后的项目，觉得根目录 md 太多、很乱，要求各工具的转发文件放进各自的配置目录，根目录只留一个 AGENTS.md。

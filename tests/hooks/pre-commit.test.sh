@@ -56,6 +56,14 @@ edit 's/^- 本地用内存数据库代替 PostgreSQL$/- 本地用内存数据库
 expect_ok "问题标已解决、待确认改为已确认、替换占位说明都放行" git commit -q -m "docs: F001 更新记录"
 edit '/^- 代码审查：第 1 次/a - 任务：T2 完成'
 expect_ok "追加进度行放行" git commit -q -m "docs: F001 追加进度"
+edit '/^只追加，不修改$/a ## 临时'
+expect_fail "在进度中间插入标题（把原有记录划出进度一节）被拒" git commit -q -m "docs: F001 插标题"
+git reset -q --hard
+git config color.diff always
+edit '/^- 代码审查：第 1 次/d'
+expect_fail "开了 color.diff=always 时删除进度行仍被拒" git commit -q -m "docs: F001 删进度"
+git reset -q --hard
+git config --unset color.diff
 
 # 旧版模板留下的示例行与说明句可以替换为真实内容
 FC=docs/features/F001-c.md

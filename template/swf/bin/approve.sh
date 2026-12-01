@@ -25,7 +25,7 @@
 #   加 --window：用窗口批准；加 --here：窗口批准但不弹窗口，在当前终端作答（开发者自己运行时）
 # Windows PowerShell：powershell -NoProfile -File swf/bin/sh.ps1 swf/bin/approve.sh F003
 #
-# 环境变量：SWF_APPROVAL_MODE=chat|window 覆盖 .swf.local.md；SWF_APPROVE_WINDOW=off 窗口批准时不弹窗口（同 --here）；
+# 环境变量：SWF_APPROVAL_MODE=window 改用窗口批准（只能改严：.swf.local.md 设了 window 时，设成 chat 也无效）；SWF_APPROVE_WINDOW=off 窗口批准时不弹窗口（同 --here）；
 #   SWF_APPROVE_TERMINAL 自定义打开窗口的命令前缀（脚本执行 “$SWF_APPROVE_TERMINAL sh <窗口脚本>”）；
 #   SWF_APPROVE_WAIT 最长等待秒数（默认 590）。
 
@@ -61,11 +61,13 @@ case "$TARGET" in
   *) die "用法：sh swf/bin/approve.sh Fxxx [--change|--merge] | docs/open-questions.md | docs/project.md | docs/backlog.md（可加 --chat <版本码> \"<原话>\"、--window、--here）" 2 ;;
 esac
 
-# 批准方式：chat（默认）或 window
-APPROVAL=${SWF_APPROVAL_MODE:-}
-if [ -z "$APPROVAL" ] && [ -f .swf.local.md ]; then
+# 批准方式：chat（默认）或 window。以 .swf.local.md 为准；环境变量 SWF_APPROVAL_MODE 只能改成更严的 window，
+# 不能把开发者配置的 window 改回 chat（免得 AI 用一个环境变量绕过窗口批准）
+APPROVAL=""
+if [ -f .swf.local.md ]; then
   APPROVAL=$(LC_ALL=C tr -d '\r' < .swf.local.md | sed -n 's/^approval:[[:space:]]*\([a-z]*\).*/\1/p' | head -n 1)
 fi
+[ "${SWF_APPROVAL_MODE:-}" != "window" ] || APPROVAL=window
 [ "$APPROVAL" = "window" ] || APPROVAL=chat
 WIN=0
 if [ "$APPROVAL" = "window" ] || [ "$FORCE_WIN" -eq 1 ] || [ "$HERE" -eq 1 ] || [ -n "${SWF_APPROVE_IN_WINDOW:-}" ]; then

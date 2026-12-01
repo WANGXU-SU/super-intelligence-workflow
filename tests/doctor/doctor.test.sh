@@ -86,6 +86,7 @@ expect_ok "guide.sh 输出指定的一节" sh -c "head -n 2 '$R/.g' | grep -q '^
 sh swf/bin/guide.sh §6 > "$R/.g" 2>&1
 expect_ok "guide.sh 接受 § 前缀，代码块里的 ## 不截断章节" sh -c "grep -q '^## 6\\. ' '$R/.g' && grep -q '^## 变更记录' '$R/.g'"
 expect_fail "guide.sh 找不到的章节返回失败" sh swf/bin/guide.sh 99
+expect_fail "guide.sh 4.10 不会当成 4.1（章节号按文字比较）" sh swf/bin/guide.sh 4.10
 expect_fail "guide.sh 参数不对时返回失败" sh swf/bin/guide.sh abc
 # 提示词拆分：P0–P17 各一个文件且都在索引里，仓库内不再有指向旧 prompts.md 某一节的引用
 for n in 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17; do

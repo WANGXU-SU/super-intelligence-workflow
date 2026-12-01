@@ -12,11 +12,11 @@ appr() {
   [ -f "$1" ] || printf '# 批准记录\n\n' > "$1"
   printf -- '- 2026-01-01 10:00 | %s | %s | %s | tester | 测试\n' "$2" "$3" "$4" >> "$1"
   git add "$1" && git commit -q -m "approve: $3 $2" >/dev/null 2>&1
+}
 # 只追加并暂存一行批准记录、不提交（模拟 approve.sh 把批准和状态变更放进同一次提交）
 appr_stage() {
   printf -- '- 2026-01-01 10:00 | %s | %s | %s | tester | 测试\n' "$2" "$3" "$4" >> "$1"
   git add "$1"
-}
 }
 st() { sh swf/bin/status.sh | grep -qx "$1"; }
 
@@ -231,8 +231,12 @@ sh swf/bin/approve.sh F003 --chat "$CODE" > "$R/.ap" 2>&1; RC=$?
 expect_ok "--chat 缺少原话时拒绝（退出码 2）" test "$RC" -eq 2
 cp .swf.local.md "$R/.local.bak" && printf 'approval: window\n' > .swf.local.md
 sh swf/bin/approve.sh F003 --chat "$CODE" "确认" > "$R/.ap" 2>&1; RC=$?
-cp "$R/.local.bak" .swf.local.md
 expect_ok "设为窗口批准时不接受 --chat" sh -c "test $RC -eq 2 && test ! -f docs/approvals/F003.md"
+SWF_APPROVAL_MODE=chat sh swf/bin/approve.sh F003 --chat "$CODE" "确认" > "$R/.ap" 2>&1; RC=$?
+expect_ok "设为窗口批准时，环境变量改成 chat 也不接受 --chat" sh -c "test $RC -eq 2 && test ! -f docs/approvals/F003.md"
+cp "$R/.local.bak" .swf.local.md
+SWF_APPROVAL_MODE=window sh swf/bin/approve.sh F003 --chat "$CODE" "确认" > "$R/.ap" 2>&1; RC=$?
+expect_ok "环境变量可以改成更严的窗口批准" sh -c "test $RC -eq 2 && test ! -f docs/approvals/F003.md"
 sh swf/bin/approve.sh F003 --chat "$CODE" "确认 F003 | 没问题" > "$R/.ap" 2>&1; RC=$?
 expect_ok "版本码一致时记录批准并单独提交" sh -c "test $RC -eq 0 && git log -1 --format=%s | grep -q '^approve: F003'"
 expect_ok "批准记录写明对话确认与原话（| 换成全角）" grep -q '| feature | F003 | .* | 对话确认：确认 F003 ｜ 没问题$' docs/approvals/F003.md

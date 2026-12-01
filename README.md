@@ -129,7 +129,7 @@ macOS / Linux 用 `sh install/install.sh <项目目录>`。可选参数：
 
 ## 常用脚本
 
-在已接入的项目中运行（在子目录中运行也以项目根目录为准）。Windows PowerShell 找不到 `sh` 时，改用 `powershell -NoProfile -File swf/bin/sh.ps1 swf/<脚本名>`；不要用 `bash`，它可能指向 WSL。
+在已接入的项目中运行（在子目录中运行也以项目根目录为准）。Windows PowerShell 找不到 `sh` 时，改用 `powershell -NoProfile -File swf/bin/sh.ps1 swf/bin/<脚本名>`；不要用 `bash`，它可能指向 WSL。
 
 | 命令 | 作用 |
 |---|---|
