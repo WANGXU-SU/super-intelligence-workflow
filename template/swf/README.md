@@ -2,28 +2,55 @@
 
 SWF 是一套给“单人或小团队 + AI”用的阶段化开发流程：先把需求、技术方案、功能清单定下来，再一个功能一个功能地完成“起草 → 开发 → 审查 → 验证 → 验收”。流程的状态全部记在 Git 仓库的文档里，换会话、换人、换 AI 工具都能接着做；关键规则由 Git 钩子强制检查。
 
-本目录 `swf/` 与项目根目录的 [AGENTS.md](../AGENTS.md)、[CLAUDE.md](../CLAUDE.md)、`GEMINI.md` 是通用文件，升级时整体覆盖。项目自己的文件（`docs/`、`scripts/project-checks.sh`、`.swf.local.md`、`.claude/settings.json`）由 `sh swf/init.sh` 生成在它们之外，升级不会动。
+本目录 `swf/` 与项目根目录的 [AGENTS.md](../AGENTS.md)、[CLAUDE.md](../CLAUDE.md)、`GEMINI.md` 是通用文件，升级时整体覆盖。项目自己的文件（`docs/`、`scripts/project-checks.sh`、`.swf.local.md`、`.claude/settings.json`）由 `sh swf/bin/init.sh` 生成在它们之外，升级不会动。
 
 ## 文件一览
 
+`swf/` 按用途分成几组：
+
+```
+swf/
+├─ README.md    本文件：流程总览
+├─ flow.html    流程图解，用浏览器打开
+├─ VERSION      SWF 版本号
+├─ bin/         脚本
+├─ hooks/       提交钩子
+├─ prompts/     P0–P17 提示词
+└─ guide/       细则手册
+```
+
+**给人看的**
+
 | 文件 | 是什么 | 什么时候用 |
 |---|---|---|
-| [flow.html](flow.html) | 流程图解（给人看的网页：可点击的流程图与逐步说明） | 想直观了解一个功能怎么走、哪几步要你出手时，用浏览器打开；AI 不需要读 |
-| [AGENTS.md](../AGENTS.md) | 常驻规则（AI 每次会话自动加载） | 每个会话都会读 |
-| [guide.md](guide.md) | 配套手册的索引：章节号 → 文件 | 先看索引，再只读需要的那一份 |
-| [guide.sh](guide.sh) | 只输出手册中的一节（只读） | 只需要某一节时运行，如 `sh swf/guide.sh 4.8`，不必读完整个文件 |
-| [guide/](guide/) | `stages.md`（§3 阶段 A–D）、`feature.md`（§4 阶段 E 细则、§6 功能文件模板）、`templates.md`（§7 核心文档模板）、`hooks.md`（§8 钩子规范）、`confirm.md`（§9 确认引导）、`routing.md`（§10 路由规则） | 按需读对应文件 |
-| [prompts.md](prompts.md)、[prompts/](prompts/) | 提示词索引，P0–P17 各一个文件（只读当前那一份） | 不支持 Skill 的工具复制使用；平时由 AI 自动选用 |
-| [init.sh](init.sh) | 初始化脚本 | 阶段 A 或新克隆仓库后运行，生成项目文件并启用钩子（可重复运行） |
-| [status.sh](status.sh) | 进度检查（只读） | 每个会话开始时运行，输出阶段、下一步和一行进度 |
-| [doctor.sh](doctor.sh) | 一键体检（只读） | 出现异常、换电脑或换工具后运行，逐项给出修复办法 |
-| [version.sh](version.sh) | 查看版本（只读） | 想知道项目和各工具 Skill 的版本、是否需要升级时运行；项目落后时列出升级后的变化 |
-| [check-feature.sh](check-feature.sh) | 开发前文档检查（只读） | 功能文件写完、开发者确认（P6）之前运行：`sh swf/check-feature.sh Fxxx` |
-| [export-questions.sh](export-questions.sh) | 导出待需求方答复的清单（只读） | 要把待确认事项发给需求方时运行 |
-| [sh.ps1](sh.ps1) | Windows PowerShell 下运行 `.sh` 脚本的包装 | PowerShell 找不到 `sh` 时，如 `powershell -NoProfile -File swf/sh.ps1 swf/status.sh` |
-| [local.example.md](local.example.md) | 个人配置的模板 | `init.sh` 据此生成 `.swf.local.md`（不入 Git） |
+| [README.md](README.md) | 流程总览（本文件） | 想了解整个流程、术语和文件归属时 |
+| [flow.html](flow.html) | 流程图解（可点击的流程图与逐步说明） | 想直观了解一个功能怎么走、哪几步要你出手时，用浏览器打开；AI 不需要读 |
+
+**脚本：`bin/`**
+
+| 文件 | 是什么 | 什么时候用 |
+|---|---|---|
+| [bin/status.sh](bin/status.sh) | 进度检查（只读） | 每个会话开始时运行，输出阶段、下一步和一行进度 |
+| [bin/approve.sh](bin/approve.sh) | 记录开发者的批准 | 四类关键确认时由 AI 运行，开发者确认后写入 `docs/approvals/` 并完成状态变更 |
+| [bin/init.sh](bin/init.sh) | 初始化脚本 | 接入时自动运行；新克隆仓库后也运行一次，生成项目目录并启用钩子（可重复运行） |
+| [bin/doctor.sh](bin/doctor.sh) | 一键体检（只读） | 出现异常、换电脑或换工具后运行，逐项给出修复办法 |
+| [bin/version.sh](bin/version.sh) | 查看版本（只读） | 想知道项目和各工具 Skill 的版本、是否需要升级时运行 |
+| [bin/guide.sh](bin/guide.sh) | 只输出手册中的一节（只读） | 只需要某一节时运行，如 `sh swf/bin/guide.sh 4.8` |
+| [bin/check-feature.sh](bin/check-feature.sh) | 开发前文档检查（只读） | 功能文件写完、开发者确认（P6）之前运行：`sh swf/bin/check-feature.sh Fxxx` |
+| [bin/export-questions.sh](bin/export-questions.sh) | 导出待需求方答复的清单（只读） | 要把待确认事项发给需求方时运行 |
+| [bin/approval-hash.sh](bin/approval-hash.sh) | 计算内容指纹（只读） | 由批准、钩子和进度检查调用，不用手动运行 |
+| [bin/sh.ps1](bin/sh.ps1) | Windows PowerShell 下运行 `.sh` 脚本的包装 | PowerShell 找不到 `sh` 时，如 `powershell -NoProfile -File swf/bin/sh.ps1 swf/bin/status.sh` |
+
+**规则与提示词：`hooks/`、`prompts/`、`guide/`**
+
+| 文件 | 是什么 | 什么时候用 |
+|---|---|---|
+| [AGENTS.md](../AGENTS.md) | 常驻规则（在项目根目录，AI 每次会话自动加载） | 每个会话都会读 |
 | [hooks/pre-commit](hooks/pre-commit) | 提交前检查钩子 | 每次提交自动运行，并调用项目的 `scripts/project-checks.sh`（只改 `docs/` 的提交不调用） |
 | [hooks/commit-msg](hooks/commit-msg) | 提交说明检查钩子 | 在 `feat/Fxxx` 上提交时，要求提交说明包含 `Fxxx` |
+| [prompts/](prompts/) | P0–P17 各一个文件，索引是 [prompts/README.md](prompts/README.md) | 平时由 AI 自动选用；不支持 Skill 的工具复制使用（只读当前那一份） |
+| [guide/](guide/) | 细则手册，索引是 [guide/README.md](guide/README.md)：`stages.md`（§3 阶段 A–D）、`feature.md`（§4 阶段 E 细则、§6 功能文件模板）、`templates.md`（§7 核心文档模板）、`hooks.md`（§8 钩子规范）、`confirm.md`（§9 确认引导）、`routing.md`（§10 路由规则） | 先看索引，再只读需要的那一份 |
+| [guide/local.example.md](guide/local.example.md) | 个人配置的模板 | `init.sh` 据此生成 `.swf.local.md`（不入 Git） |
 
 ## 常用术语
 
@@ -59,7 +86,7 @@ flowchart LR
 ```
 
 > [!NOTE]
-> 阶段 B、C、D 的每份文档，都要由 AI 带开发者审阅；最后 AI 运行 `sh swf/approve.sh docs/xxx.md`，把待确认内容的摘要原样给开发者看，开发者在对话里确认后记录批准，脚本在同一次提交里把状态从“草稿”改为“已确认”，进入下一阶段（四类关键确认都这样做；也可以设成更严格的窗口批准，见 `swf/guide/confirm.md` §9.5）。
+> 阶段 B、C、D 的每份文档，都要由 AI 带开发者审阅；最后 AI 运行 `sh swf/bin/approve.sh docs/xxx.md`，把待确认内容的摘要原样给开发者看，开发者在对话里确认后记录批准，脚本在同一次提交里把状态从“草稿”改为“已确认”，进入下一阶段（四类关键确认都这样做；也可以设成更严格的窗口批准，见 `swf/guide/confirm.md` §9.5）。
 
 ---
 
@@ -235,7 +262,7 @@ flowchart LR
 
 - **任务粒度（P5 / P7）**：每个任务都能单独验证，每个任务一次提交；按层或模块拆，同一模块的同类工作合成一个任务，一个功能一般 3–5 个；每个任务只跑快速验证或本任务相关的测试，全量验证留给实际验证；能自动化验证的 AC 要有对应的测试或冒烟检查，和实现写在同一个任务里、一起运行，不要求先跑出失败；修复缺陷时，先写能复现问题的测试并确认它失败。
 - **审查只读代码（P10）**：审查人不重跑全量构建和测试，测试是否通过以各任务的验证和实际验证为准；怀疑某个用例时只单独跑那一个。
-- **方案随开发调整**：开发中需要改方案或需求变了，就停下来，在 `feat/Fxxx` 上修订功能文件，在“变更记录”中标注“（待确认）”，你同意后 AI 运行 `sh swf/approve.sh Fxxx --change` 把待确认的变更给你看，你确认后脚本记录批准并改为“（已确认）”，再继续；不把 backlog 退回“待确认”。
+- **方案随开发调整**：开发中需要改方案或需求变了，就停下来，在 `feat/Fxxx` 上修订功能文件，在“变更记录”中标注“（待确认）”，你同意后 AI 运行 `sh swf/bin/approve.sh Fxxx --change` 把待确认的变更给你看，你确认后脚本记录批准并改为“（已确认）”，再继续；不把 backlog 退回“待确认”。
 - **约定与答复分开**：开发中形成的新工程约定，随功能分支在 P13 写进 `docs/project.md`；外部答复一律走 P15，在 `main` 上更新 `docs/open-questions.md`，避免合并冲突。
 
 ### 3. 发现问题怎么办（按场景分流）
@@ -313,7 +340,7 @@ flowchart TB
     class G1,G2 gate
 ```
 
-- **适配不同的工具**：开发者用的 IDE 和模型能力各不相同。AI 先读个人配置 `.swf.local.md`（由 `init.sh` 按 [local.example.md](local.example.md) 生成，不入 Git），未配置的项按 `auto` 处理（默认 `subagent: auto`，不想用子代理时改为 `off`）：**先看当前工具有没有对应能力，再决定怎么做**，不去试调用不存在的工具。
+- **适配不同的工具**：开发者用的 IDE 和模型能力各不相同。AI 先读个人配置 `.swf.local.md`（由 `init.sh` 按 [guide/local.example.md](guide/local.example.md) 生成，不入 Git），未配置的项按 `auto` 处理（默认 `subagent: auto`，不想用子代理时改为 `off`）：**先看当前工具有没有对应能力，再决定怎么做**，不去试调用不存在的工具。
   - **调研、测试、审查**：有子代理时交给子代理，避免长日志挤占上下文；派子代理审查时主会话同时跑全量自动化验证，审查后没改代码就直接用这次结果。没有子代理或关闭时，在主会话精准检索、用安静参数在前台运行，审查在当前会话直接进行、不再询问（`review_mode: new_session` 时改为另开会话）。
   - **提问与确认**：一次一题；短问题能弹框就弹框，需要先看内容的（审阅的条目、方案表）在正文中列清楚、用编号的文字选项作答；每题都附推荐答案，没拿到答案不算同意。
   - **并行修复与审查**：在个人配置中开启 `worktree: on` 时用 `git worktree` 另开目录，默认在同一目录操作。

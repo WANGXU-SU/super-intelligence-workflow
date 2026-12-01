@@ -54,6 +54,12 @@ expect_ok "链接模式：不在仓库里生成 swf-dist" no_dir "$SRC/skills/sw
 mkdir -p "$R/proj" && (cd "$R/proj" && git init -q -b main)
 (cd "$R/proj" && sh "$HOME/.claude/skills/swf-1-session/scripts/onboard.sh") > "$R/out" 2>/dev/null
 expect_ok "链接安装的 Skill 能定位仓库并自动接入项目" grep -q '^onboard: installed' "$R/out"
+# 接入时一次建好全部项目目录，空目录里有 .gitkeep，能提交进 Git
+for d in docs/inputs/ui/exact docs/inputs/ui/reference docs/standards docs/features docs/approvals; do
+  expect_ok "接入后已建好 $d（含 .gitkeep）" test -f "$R/proj/$d/.gitkeep"
+done
+expect_ok "接入后脚本在 swf/bin/" test -f "$R/proj/swf/bin/status.sh"
+expect_ok "swf/ 顶层不再平铺脚本" test ! -e "$R/proj/swf/status.sh"
 
 # 5. 链接与复制互相切换：只删链接本身，仓库副本完好
 inst --user --tools claude
@@ -101,7 +107,7 @@ sh "$INS" "$P3" --force < /dev/null > /dev/null 2>&1
 expect_ok "--force 覆盖 CLAUDE.md 为模板" cmp -s "$P3/CLAUDE.md" "$SRC/template/CLAUDE.md"
 expect_ok "--force 覆盖前备份原 CLAUDE.md" grep -q '接口统一返回 Result' "$P3/CLAUDE.md.swf-bak"
 inst "$P3"
-expect_ok "已接入项目重复安装（升级）照常替换 swf/" test -f "$P3/swf/status.sh" -a ! -e "$P3/swf.swf-bak"
+expect_ok "已接入项目重复安装（升级）照常替换 swf/" test -f "$P3/swf/bin/status.sh" -a ! -e "$P3/swf.swf-bak"
 
 # 8. 目标目录检查：不是 Git 仓库且非空时停止，空目录可以安装
 mkdir -p "$R/p4" && echo keep > "$R/p4/notes.txt"
@@ -119,7 +125,7 @@ expect_ok "停止时保留原 swf/ 与其内容" grep -q mine "$P6/swf/data.txt"
 expect_ok "停止时不生成 AGENTS.md" test ! -e "$P6/AGENTS.md"
 expect_ok "--force 时替换非 SWF 的 swf/" inst "$P6" --force
 expect_ok "--force 替换前备份为 swf.swf-bak/" grep -q mine "$P6/swf.swf-bak/data.txt"
-expect_ok "--force 后 swf/ 为 SWF 发布内容" test -f "$P6/swf/status.sh"
+expect_ok "--force 后 swf/ 为 SWF 发布内容" test -f "$P6/swf/bin/status.sh"
 rm -rf "$P6/swf" && mkdir -p "$P6/swf" && echo mine2 > "$P6/swf/data.txt"
 expect_fail "swf.swf-bak 已存在时停止，不覆盖旧备份" inst "$P6" --force
 expect_ok "旧备份与当前 swf/ 都不变" grep -q mine "$P6/swf.swf-bak/data.txt"

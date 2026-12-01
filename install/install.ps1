@@ -1,5 +1,5 @@
 # SWF install / upgrade wrapper for Windows: runs install.sh with the sh.exe bundled in Git for Windows.
-# Usage: powershell -File install/install.ps1 <project-dir> [--tools claude,codex] [--force] [--with-standards] [--with-ui]
+# Usage: powershell -File install/install.ps1 <project-dir> [--tools claude,codex] [--force]
 #        powershell -File install/install.ps1 --user [--tools claude]
 # Keep this file ASCII-only: Windows PowerShell 5.1 reads BOM-less files in the system code page (e.g. GBK).
 $ErrorActionPreference = 'Stop'

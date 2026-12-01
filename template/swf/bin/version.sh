@@ -1,6 +1,6 @@
 #!/bin/sh
 # 快速查看 SWF 版本（只读）：项目版本、各工具用户级 Skill 附带的发布包版本、是否需要升级，以及可升级版本的更新要点。
-# 用法：sh swf/version.sh        Windows PowerShell：powershell -NoProfile -File swf/sh.ps1 swf/version.sh
+# 用法：sh swf/bin/version.sh        Windows PowerShell：powershell -NoProfile -File swf/bin/sh.ps1 swf/bin/version.sh
 
 set -u
 

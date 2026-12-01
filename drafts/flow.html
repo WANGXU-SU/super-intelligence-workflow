@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SWF · AI 按步骤写代码，要你决定的事才来问你</title>
+<title>SWF · AI 按步骤写代码，要你决定时才来问你</title>
 <style>
 :root{
   --ground:#f6f6f3;
@@ -133,6 +133,7 @@ h1 .hl{background:linear-gradient(transparent 62%,var(--mark) 62%,var(--mark) 92
 .files div:first-child{border-top:0}
 .files code{font-size:12.5px;color:var(--ink)}
 .files span{color:var(--ink-2)}
+.files.short div{grid-template-columns:88px 1fr auto}
 .files em{font-style:normal;font-size:12px;color:var(--ink-3)}
 .replay{margin-left:10px;font:12px/1 var(--sans);color:var(--ink-3);background:none;border:1px solid var(--line);border-radius:6px;padding:5px 8px;cursor:pointer;transition:color .2s,border-color .2s}
 .branch[hidden]{display:none}
@@ -193,7 +194,7 @@ h1 .hl{background:linear-gradient(transparent 62%,var(--mark) 62%,var(--mark) 92
   <div class="hero-inner">
     <div class="copy">
       <p class="eyebrow rise">Super Intelligence Workflow</p>
-      <h1 class="rise">AI 按步骤写代码，<br><span class="hl">要你决定的事</span>才来问你</h1>
+      <h1 class="rise">AI 按步骤写代码，<br><span class="hl">要你决定时</span>才来问你</h1>
       <p class="sub rise">给“单人或小团队 + AI”用的开发流程，装进你常用的 AI 编码工具。先定需求、技术方案和功能清单，再一个功能一个功能地起草、开发、审查、验证、合并。每一步都提交进 Git，换会话也能接着做。</p>
       <div class="actions rise">
         <a class="btn btn-dark" href="#why">第一次了解<small>它解决什么问题</small></a>
@@ -233,8 +234,51 @@ h1 .hl{background:linear-gradient(transparent 62%,var(--mark) 62%,var(--mark) 92
             <ol><li class="rec"><i>1</i><span>提交<em>推荐：只提交这次生成的文件</em></span></li><li><i>2</i><span>我先看看</span></li></ol>
           </div>
           <div class="row you" data-type>提交</div>
-          <div class="row sys"><span class="h">a1f03c2</span> chore: 初始化工作流与项目目录<br><span class="cmd">$ sh swf/status.sh</span><br>summary: 阶段 A 准备材料｜尚无需求材料｜下一步：<b>把需求材料放进 docs/inputs/</b></div>
+          <div class="row sys"><span class="h">a1f03c2</span> chore: 初始化工作流与项目目录<br><span class="cmd">$ sh swf/bin/status.sh</span><br>summary: 阶段 A 准备材料｜尚无需求材料｜下一步：<b>把需求材料放进 docs/inputs/</b></div>
           <div class="row stop"><span class="tag">轮到你</span><span>把需求说明、PRD、会议纪要等放进 docs/inputs/，放好后说“继续”。没有现成材料也可以直接说“继续”，我一题一题问你。</span></div>
+
+          <div class="row you" data-type data-label="项目规划">材料放好了，继续</div>
+          <div class="row ai"><span class="px">P1</span>读完 docs/inputs/ 里的 3 份材料，没写清楚的地方整理成 6 个问题，每个问题都先写好一个“答复之前先这样做”的临时办法。我们一项一项过，先确认我对需求的理解。</div>
+          <div class="row q">
+            <div class="q-h"><span>第 0 项：我对需求的理解</span><span>docs/open-questions.md</span></div>
+            <div class="q-t">做一个网上商城的后端：用户注册登录、浏览商品、下单，用微信支付，要能在 2 核 4G 的服务器上跑起来。</div>
+            <ol><li class="rec"><i>1</i><span>理解正确<em>推荐</em></span></li><li><i>2</i><span>有偏差，我来纠正</span></li></ol>
+          </div>
+          <div class="row you" data-type>1</div>
+          <div class="row q">
+            <div class="q-h"><span>第 1 / 6 项</span><span>需求 §4.3 没写</span></div>
+            <div class="q-t">订单多久不付款就自动取消？</div>
+            <ol>
+              <li class="rec"><i>1</i><span>先按临时办法做：30 分钟<em>推荐：需求方答复前不耽误开发</em></span></li>
+              <li><i>2</i><span>我知道答案</span></li>
+              <li><i>3</i><span>不用问需求方，删掉这项</span></li>
+            </ol>
+          </div>
+          <div class="row you" data-type>1</div>
+          <div class="row sys">第 2–6 项已逐项回答<br><span class="cmd">$ sh swf/bin/approve.sh docs/open-questions.md</span> → 把待确认的摘要给你看</div>
+          <div class="row you" data-type>确认</div>
+          <div class="row sys">已记下你的原话 → <b>open-questions.md 已确认</b></div>
+          <div class="row ai"><span class="px">P2</span>技术方案按后端、前端、基础设施和编码规范列成完整的表，关键组件都查过官方发布记录，确认还在维护。下面是其中几行，完整的表在回复里全部列出：</div>
+          <div class="row files short">
+            <div><code>后端框架</code><span>Spring Boot 3.4</span><em>长期支持版</em></div>
+            <div><code>数据库</code><span>MySQL 8.4</span><em>长期支持版</em></div>
+            <div><code>缓存</code><span>Redis 7.4</span><em>存登录失败次数</em></div>
+            <div><code>前端</code><span>Vue 3.5 + Vite 6</span><em>稳定版</em></div>
+            <div><code>四条命令</code><span>启动、快速验证、全量验证、冒烟测试</span><em>写进 §4</em></div>
+          </div>
+          <div class="row you" data-type>整体采用</div>
+          <div class="row sys">已记下你的原话 → <b>project.md 已确认</b></div>
+          <div class="row ai"><span class="px">P3</span>把需求拆成 5 个功能，每个几天内能做完、能单独验收：</div>
+          <div class="row files short">
+            <div><code>F001</code><span>工程脚手架：把四条命令都建好、能跑通</span><em>先做</em></div>
+            <div><code>F002</code><span>用户注册</span><em>依赖 F001</em></div>
+            <div><code>F003</code><span>用户登录</span><em>依赖 F002</em></div>
+            <div><code>F004</code><span>商品列表</span><em>依赖 F001</em></div>
+            <div><code>F005</code><span>下单与支付</span><em>依赖 F003、F004</em></div>
+          </div>
+          <div class="row you" data-type>确认</div>
+          <div class="row sys">已记下你的原话 → <b>backlog.md 已确认</b><br>summary: 阶段 E 功能开发｜功能 0/5 已完成｜下一步：<b>起草 F001 功能文件</b></div>
+          <div class="row ai">需求、技术方案、功能清单三份文档都确认了，项目开头的工作就做完了。接着起草 F001 功能文件。</div>
         </div>
         <div class="input" id="input"><span class="typed" id="typed"></span><span class="caret"></span><span class="send">Enter</span></div>
       </div>

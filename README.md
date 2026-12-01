@@ -112,17 +112,15 @@ powershell -File install/install.ps1 <项目目录>
 macOS / Linux 用 `sh install/install.sh <项目目录>`。可选参数：
 
 - `--tools`：同时把 Skill 装到项目内各工具的目录（已经装过插件或用户级 Skill 时不需要，否则同一工具会读到两份）；
-- `--with-standards`：生成 `docs/standards/`，用于存放行业标准、协议；
-- `--with-ui`：生成 `docs/inputs/ui/exact/` 与 `docs/inputs/ui/reference/`，用于存放设计图；
 - `--force`：覆盖已存在、但不是 SWF 生成的 `AGENTS.md` / `CLAUDE.md` / `GEMINI.md`（覆盖前备份为 `*.swf-bak`），以及替换不是 SWF 生成的 `swf/` 目录（先改名备份为 `swf.swf-bak/`）。不加时，含自定义内容的 `CLAUDE.md` / `GEMINI.md` 一律保留，只要其中有一行 `@AGENTS.md` 即可。
 
 升级时重复运行同一条命令：`swf/` 整体替换，`docs/`、`scripts/project-checks.sh`、`.swf.local.md` 不会被改动。
 
-以下情况安装脚本会停止，不改动任何文件：目标目录不是 Git 仓库且不为空；目标是用户主目录、磁盘根目录或 SWF 发布仓库本身；已有 `swf/` 但不是 SWF 生成的（缺少 `swf/VERSION` 或 `swf/status.sh`），且没加 `--force`，或加了 `--force` 但 `swf.swf-bak` 已存在。
+以下情况安装脚本会停止，不改动任何文件：目标目录不是 Git 仓库且不为空；目标是用户主目录、磁盘根目录或 SWF 发布仓库本身；已有 `swf/` 但不是 SWF 生成的（缺少 `swf/VERSION`，或者 `swf/bin/status.sh` 与旧版的 `swf/status.sh` 都没有），且没加 `--force`，或加了 `--force` 但 `swf.swf-bak` 已存在。
 
 ## 自动接入与升级
 
-装好 Skill 后，在还没接入 SWF 的项目中调用任意一个 SWF Skill，都会先运行 `swf-1-session/scripts/onboard.sh` 自动接入：找到发布包（顺序为 `SWF_HOME` 环境变量 → Skill 附带的 `swf-dist/` → 插件或本仓库根目录 → `~/.swf`），复制 `AGENTS.md`、`CLAUDE.md`、`GEMINI.md`、`swf/`，再运行 `swf/init.sh`。接入后 AI 会列出生成的文件，请你选择“提交”或“我先看看”，你选择之前不会提交。
+装好 Skill 后，在还没接入 SWF 的项目中调用任意一个 SWF Skill，都会先运行 `swf-1-session/scripts/onboard.sh` 自动接入：找到发布包（顺序为 `SWF_HOME` 环境变量 → Skill 附带的 `swf-dist/` → 插件或本仓库根目录 → `~/.swf`），复制 `AGENTS.md`、`CLAUDE.md`、`GEMINI.md`、`swf/`，再运行 `swf/bin/init.sh`。接入后 AI 会列出生成的文件，请你选择“提交”或“我先看看”，你选择之前不会提交。
 
 以下情况脚本会停止，不改动任何文件，交给开发者决定：已有不是 SWF 的 `AGENTS.md`；目标目录不是 Git 仓库且不为空；目标是用户主目录、磁盘根目录或 SWF 发布仓库本身；找不到发布包。已有不是 SWF 的 `CLAUDE.md` / `GEMINI.md` 时保留原文件，并提示补一行 `@AGENTS.md`。
 
@@ -130,22 +128,22 @@ macOS / Linux 用 `sh install/install.sh <项目目录>`。可选参数：
 
 ## 常用脚本
 
-在已接入的项目中运行（在子目录中运行也以项目根目录为准）。Windows PowerShell 找不到 `sh` 时，改用 `powershell -NoProfile -File swf/sh.ps1 swf/<脚本名>`；不要用 `bash`，它可能指向 WSL。
+在已接入的项目中运行（在子目录中运行也以项目根目录为准）。Windows PowerShell 找不到 `sh` 时，改用 `powershell -NoProfile -File swf/bin/sh.ps1 swf/<脚本名>`；不要用 `bash`，它可能指向 WSL。
 
 | 命令 | 作用 |
 |---|---|
-| `sh swf/status.sh` | 查看阶段、下一步和一行进度（只读） |
-| `sh swf/doctor.sh` | 一键体检：接入文件、转发文件、`main` 分支、提交钩子、换行符、配套文件、各工具的 Skill 与版本、会话启动钩子，逐项给出修复办法；有必须处理的问题时退出码为 1 |
-| `sh swf/approve.sh …` | 记录四类关键确认（核心文档、功能文件、待确认的变更、试用后合并）的批准，附内容指纹：默认对话确认，AI 先运行它生成待确认内容的摘要给你看，你在对话里确认后再记下你的原话，并在同一次提交里完成对应的状态变更（功能文件批准后拉出功能分支，合并批准后合并回 `main`）；也可以在 `.swf.local.md` 设成窗口批准（更严格）。提交钩子只认它写下的批准记录（`swf/guide/confirm.md` §9.5） |
-| `sh swf/version.sh` | 快速查看版本：项目版本、各工具 Skill 附带的发布包版本、是否需要升级；项目落后时列出升级后的变化 |
-| `sh swf/check-feature.sh Fxxx` | 功能文件写完后的开发前文档检查（只读） |
-| `sh swf/guide.sh 4.8` | 只输出配套手册中的一节（只读），不必读完整个文件 |
-| `sh swf/export-questions.sh` | 把“待答复”的事项导出成可直接发给需求方的清单 |
-| `sh swf/init.sh` | 初始化或补齐项目文件、启用钩子（可重复运行）；没有 `.claude/settings.json` 时生成一份，禁止 Claude Code 用编辑工具修改 `docs/approvals/` |
+| `sh swf/bin/status.sh` | 查看阶段、下一步和一行进度（只读） |
+| `sh swf/bin/doctor.sh` | 一键体检：接入文件、转发文件、`main` 分支、提交钩子、换行符、配套文件、各工具的 Skill 与版本、会话启动钩子，逐项给出修复办法；有必须处理的问题时退出码为 1 |
+| `sh swf/bin/approve.sh …` | 记录四类关键确认（核心文档、功能文件、待确认的变更、试用后合并）的批准，附内容指纹：默认对话确认，AI 先运行它生成待确认内容的摘要给你看，你在对话里确认后再记下你的原话，并在同一次提交里完成对应的状态变更（功能文件批准后拉出功能分支，合并批准后合并回 `main`）；也可以在 `.swf.local.md` 设成窗口批准（更严格）。提交钩子只认它写下的批准记录（`swf/guide/confirm.md` §9.5） |
+| `sh swf/bin/version.sh` | 快速查看版本：项目版本、各工具 Skill 附带的发布包版本、是否需要升级；项目落后时列出升级后的变化 |
+| `sh swf/bin/check-feature.sh Fxxx` | 功能文件写完后的开发前文档检查（只读） |
+| `sh swf/bin/guide.sh 4.8` | 只输出配套手册中的一节（只读），不必读完整个文件 |
+| `sh swf/bin/export-questions.sh` | 把“待答复”的事项导出成可直接发给需求方的清单 |
+| `sh swf/bin/init.sh` | 初始化或补齐项目文件、启用钩子（可重复运行）；没有 `.claude/settings.json` 时生成一份，禁止 Claude Code 用编辑工具修改 `docs/approvals/` |
 
 ## 会话启动钩子（可选）
 
-`skills/swf-1-session/scripts/session-start.sh` 在会话开始时自动运行项目的 `swf/status.sh`，把阶段、下一步和进度作为上下文交给 AI，不必再依赖 AI 记得先运行它。没有接入 SWF 的目录不输出任何内容，也不会阻断会话。
+`skills/swf-1-session/scripts/session-start.sh` 在会话开始时自动运行项目的 `swf/bin/status.sh`，把阶段、下一步和进度作为上下文交给 AI，不必再依赖 AI 记得先运行它。没有接入 SWF 的目录不输出任何内容，也不会阻断会话。
 
 - **Claude Code 用插件安装**：已通过插件的 `hooks/hooks.json` 自动启用。
 - **Claude Code 用脚本安装**：在 `~/.claude/settings.json` 中加入下面的配置（路径按实际的 Skill 目录调整）：

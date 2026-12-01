@@ -1,4 +1,4 @@
-# swf/prompts.md — SWF 提示词索引
+# swf/prompts/README.md — SWF 提示词索引
 
 > 与 `AGENTS.md`、`swf/guide/` 配合使用，与具体项目无关，随 `swf/` 一起复制。提示词编号写作 P0、P1……，与文档的章节号 §0、§1…… 没有对应关系。
 > **每个提示词是一个单独的文件** `swf/prompts/Px.md`，**只读当前要执行的那一份**，不必读本索引以外的其他文件；`status.sh` 输出的 `next_prompt_file` 就是下一步要读的文件。

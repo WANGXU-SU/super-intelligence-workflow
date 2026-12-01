@@ -1,17 +1,17 @@
 #!/bin/sh
 # 导出待需求方答复的清单（只读 docs/open-questions.md）：把“答复状态”为“待答复”的事项整理成可直接发给需求方的文档。
-# 用法：sh swf/export-questions.sh [输出文件]     默认 docs/exports/open-questions-YYYY-MM-DD.md；输出文件为 - 时打印到屏幕
+# 用法：sh swf/bin/export-questions.sh [输出文件]     默认 docs/exports/open-questions-YYYY-MM-DD.md；输出文件为 - 时打印到屏幕
 # 需求方回复后，把回复贴给 AI，按 swf/prompts/P15.md 逐条登记回 docs/open-questions.md。
 
 set -eu
 
-# 指定的输出文件按运行时所在目录解析；其余路径以项目根目录（swf/ 的上一级）为准
+# 指定的输出文件按运行时所在目录解析；其余路径以项目根目录（swf/bin/ 的上两级）为准
 OUT=${1:-}
 case "$OUT" in
   ""|-|/*|[A-Za-z]:*) ;;
   *) OUT="$(pwd)/$OUT" ;;
 esac
-cd "$(dirname "$0")/.." || exit 1
+cd "$(dirname "$0")/../.." || exit 1
 
 SRC=docs/open-questions.md
 [ -f "$SRC" ] || { printf '[export] 未找到 %s\n' "$SRC" >&2; exit 1; }

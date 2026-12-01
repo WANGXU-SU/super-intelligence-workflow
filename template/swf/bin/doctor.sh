@@ -1,6 +1,6 @@
 #!/bin/sh
 # SWF 一键体检（只读）：检查项目接入、钩子、换行符、转发文件、Skill 安装与会话钩子，逐项给出修复办法。
-# 用法：sh swf/doctor.sh        Windows PowerShell：powershell -NoProfile -File swf/sh.ps1 swf/doctor.sh
+# 用法：sh swf/bin/doctor.sh        Windows PowerShell：powershell -NoProfile -File swf/bin/sh.ps1 swf/bin/doctor.sh
 # 每行以 "doctor: " 开头：ok / warn（建议处理）/ error（必须处理）；存在 error 时退出码为 1。
 
 set -u
@@ -13,7 +13,7 @@ err() { printf 'doctor: error %s\n' "$1"; ERR=$((ERR + 1)); }
 
 # 1. 项目根目录与接入文件
 TOP=$(git rev-parse --show-toplevel 2>/dev/null) || {
-  err "当前目录不是 Git 仓库 → 在项目根目录运行 sh swf/init.sh（会执行 git init）"
+  err "当前目录不是 Git 仓库 → 在项目根目录运行 sh swf/bin/init.sh（会执行 git init）"
   exit 1
 }
 cd "$TOP" || exit 1
@@ -58,7 +58,7 @@ HP=$(git config core.hooksPath 2>/dev/null || echo "")
 if [ "$HP" = "swf/hooks" ]; then
   ok "提交钩子已启用（core.hooksPath = swf/hooks）"
 else
-  err "提交钩子未启用（core.hooksPath = ${HP:-未设置}）→ 运行 sh swf/init.sh"
+  err "提交钩子未启用（core.hooksPath = ${HP:-未设置}）→ 运行 sh swf/bin/init.sh"
 fi
 for h in swf/hooks/pre-commit swf/hooks/commit-msg; do
   [ -f "$h" ] || err "缺少 $h → 重跑安装恢复 swf/"
@@ -66,7 +66,7 @@ done
 
 # 3. 换行符：脚本与钩子含 CRLF 时，sh 会报错或静默失效
 CRLF=""
-for f in swf/hooks/pre-commit swf/hooks/commit-msg swf/*.sh scripts/project-checks.sh; do
+for f in swf/hooks/pre-commit swf/hooks/commit-msg swf/bin/*.sh scripts/project-checks.sh; do
   [ -f "$f" ] || continue
   # 用字节数比较判断是否含 CR（部分 grep 在 Windows 上会忽略 CR）
   if [ "$(LC_ALL=C tr -d '\r' < "$f" | wc -c)" -ne "$(wc -c < "$f")" ]; then CRLF="$CRLF $f"; fi
@@ -77,15 +77,15 @@ else
   ok "脚本与钩子均为 LF 换行"
 fi
 for rule in '*.sh text eol=lf' 'swf/hooks/* text eol=lf'; do
-  grep -Fqx "$rule" .gitattributes 2>/dev/null || warn ".gitattributes 缺少规则 \"$rule\" → 运行 sh swf/init.sh 补齐"
+  grep -Fqx "$rule" .gitattributes 2>/dev/null || warn ".gitattributes 缺少规则 \"$rule\" → 运行 sh swf/bin/init.sh 补齐"
 done
 for ign in 'spike/' '.swf.local.md'; do
-  grep -Fqx "$ign" .gitignore 2>/dev/null || warn ".gitignore 缺少 \"$ign\" → 运行 sh swf/init.sh 补齐"
+  grep -Fqx "$ign" .gitignore 2>/dev/null || warn ".gitignore 缺少 \"$ign\" → 运行 sh swf/bin/init.sh 补齐"
 done
 
 # 4. 项目配套文件
-[ -f scripts/project-checks.sh ] && ok "scripts/project-checks.sh 存在" || warn "缺少 scripts/project-checks.sh → 运行 sh swf/init.sh 生成骨架"
-[ -f .swf.local.md ] && ok ".swf.local.md 存在（本机个人配置）" || warn "缺少 .swf.local.md → 运行 sh swf/init.sh 生成（未生成时按 auto 处理）"
+[ -f scripts/project-checks.sh ] && ok "scripts/project-checks.sh 存在" || warn "缺少 scripts/project-checks.sh → 运行 sh swf/bin/init.sh 生成骨架"
+[ -f .swf.local.md ] && ok ".swf.local.md 存在（本机个人配置）" || warn "缺少 .swf.local.md → 运行 sh swf/bin/init.sh 生成（未生成时按 auto 处理）"
 
 # 4.1 docs/project.md §4 引用的脚本必须真的存在：否则实际验证时容易私自替换命令，“冒烟测试”名存实亡
 if [ -f docs/project.md ]; then
@@ -112,8 +112,8 @@ if [ -f docs/project.md ]; then
 fi
 
 # 5. status.sh 能否正常给出进度
-if [ -f swf/status.sh ]; then
-  OUT=$(sh swf/status.sh 2>&1); RC=$?
+if [ -f swf/bin/status.sh ]; then
+  OUT=$(sh swf/bin/status.sh 2>&1); RC=$?
   SUM=$(printf '%s\n' "$OUT" | sed -n 's/^summary: //p' | head -n 1)
   if [ "$RC" -eq 0 ] && [ -n "$SUM" ]; then
     ok "status.sh 正常：$SUM"

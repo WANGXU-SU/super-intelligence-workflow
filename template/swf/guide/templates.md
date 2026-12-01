@@ -1,13 +1,13 @@
 # swf/guide/templates.md — 其他核心文档模板
 
-> SWF 按需配套手册的一部分（索引见 `swf/guide.md`），随 `swf/` 复制到项目中。章节号沿用索引中的编号。
+> SWF 按需配套手册的一部分（索引见 `swf/guide/README.md`），随 `swf/` 复制到项目中。章节号沿用索引中的编号。
 > 模板中的状态行（`状态：草稿`）和各表格的表头会被钩子与脚本解析，**不要改写**；可以在表格中增加自定义列。
 
 ## 7. 其他核心文档模板
 
 ### 7.1 `docs/inputs/README.md`
 
-由 `swf/init.sh` 在初始化时自动生成，不需要手写。
+由 `swf/bin/init.sh` 在初始化时自动生成，不需要手写。
 
 ### 7.2 `docs/open-questions.md`
 
@@ -110,7 +110,7 @@
 
 ### 7.5 `.gitattributes`
 
-由 `swf/init.sh` 自动补齐以下规则，保证脚本与钩子使用 LF 换行。`.gitattributes` 中后面的规则优先，所以 `* text=auto` 插到文件最前面（不盖掉项目已有的规则，如 `*.dat -text`），两条 LF 规则追加到末尾：
+由 `swf/bin/init.sh` 自动补齐以下规则，保证脚本与钩子使用 LF 换行。`.gitattributes` 中后面的规则优先，所以 `* text=auto` 插到文件最前面（不盖掉项目已有的规则，如 `*.dat -text`），两条 LF 规则追加到末尾：
 
 ```
 * text=auto

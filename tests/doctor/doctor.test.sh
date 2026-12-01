@@ -1,14 +1,14 @@
 #!/bin/sh
-# 一键体检（swf/doctor.sh）与 guide 拆分后的结构检查
+# 一键体检（swf/bin/doctor.sh）与 guide 拆分后的结构检查
 . "$(dirname "$0")/../lib.sh"
 enter_new_repo
 
-doc() { sh swf/doctor.sh > "$R/.doc" 2>&1; }
+doc() { sh swf/bin/doctor.sh > "$R/.doc" 2>&1; }
 says() { grep -q "^doctor: $1" "$R/.doc"; }
 
 expect_ok "健康项目体检通过" doc
-expect_ok "version.sh 输出项目版本" sh -c "sh swf/version.sh | grep -q '项目（swf/VERSION）：$(cat "$ROOT/VERSION")'"
-expect_ok "version.sh 输出结论" sh -c "sh swf/version.sh | grep -q '^结论：'"
+expect_ok "version.sh 输出项目版本" sh -c "sh swf/bin/version.sh | grep -q '项目（swf/VERSION）：$(cat "$ROOT/VERSION")'"
+expect_ok "version.sh 输出结论" sh -c "sh swf/bin/version.sh | grep -q '^结论：'"
 expect_fail "健康项目没有 error" says "error"
 expect_ok "体检汇报 status 进度" says "ok    status.sh 正常：阶段 A"
 
@@ -25,19 +25,19 @@ git checkout -q -- scripts/project-checks.sh
 # init.sh：生成 Claude Code 的禁止规则；已有 .claude/settings.json 时不改，只提示
 expect_ok "init.sh 生成禁止编辑 docs/approvals/ 的 .claude/settings.json" grep -q 'Edit(docs/approvals/\*\*)' .claude/settings.json
 printf '{}\n' > .claude/settings.json
-sh swf/init.sh > "$R/.init" 2>&1
+sh swf/bin/init.sh > "$R/.init" 2>&1
 expect_ok "已有 .claude/settings.json 时不覆盖" sh -c "test \"\$(cat .claude/settings.json)\" = '{}'"
 expect_ok "已有 .claude/settings.json 但缺少规则时给出提示" grep -q 'permissions.deny' "$R/.init"
 git checkout -q -- .claude/settings.json
 
 # init.sh：补 “* text=auto” 时不能盖掉项目原有的规则；在子目录运行也以仓库根目录为准
 printf '*.dat -text\n' > .gitattributes
-sh swf/init.sh >/dev/null 2>&1
+sh swf/bin/init.sh >/dev/null 2>&1
 expect_ok "init.sh 不覆盖项目已有的 -text 规则" sh -c "git check-attr text -- a.dat | grep -q 'text: unset'"
 expect_ok "init.sh 仍让 .sh 使用 LF" sh -c "git check-attr eol -- a.sh | grep -q 'eol: lf'"
 git checkout -q -- .gitattributes
 mkdir -p sub
-(cd sub && sh ../swf/init.sh >/dev/null 2>&1)
+(cd sub && sh ../swf/bin/init.sh >/dev/null 2>&1)
 expect_ok "在子目录运行 init.sh 不会在子目录生成 docs/" test ! -e sub/docs
 expect_ok "在子目录运行 init.sh 不会在子目录生成 scripts/" test ! -e sub/scripts
 
@@ -63,19 +63,19 @@ if [ -f "$R/.project.bak" ]; then mv "$R/.project.bak" docs/project.md; else rm 
 
 # guide 拆分：索引列出的文件都存在，仓库内不再有指向旧 guide.md 章节的引用
 for f in stages feature templates hooks confirm routing; do
-  expect_ok "guide/$f.md 存在且被索引引用" sh -c "test -f swf/guide/$f.md && grep -q 'guide/$f.md' swf/guide.md"
+  expect_ok "guide/$f.md 存在且被索引引用" sh -c "test -f swf/guide/$f.md && grep -q 'guide/$f.md' swf/guide/README.md"
 done
 expect_fail "仓库内没有残留的 guide.md §x 引用" sh -c "grep -rnE 'guide\.md\`? ?§|[^/]guide §' '$ROOT/template' '$ROOT/skills' '$ROOT/README.md'"
 # guide.sh 只输出一节：到下一个同级标题为止，代码块里的 # 行不算标题
-sh swf/guide.sh 4.8 > "$R/.g" 2>&1
+sh swf/bin/guide.sh 4.8 > "$R/.g" 2>&1
 expect_ok "guide.sh 输出指定的一节" sh -c "head -n 2 '$R/.g' | grep -q '^### 4.8 ' && ! grep -q '^## 6\\.' '$R/.g'"
-sh swf/guide.sh §6 > "$R/.g" 2>&1
+sh swf/bin/guide.sh §6 > "$R/.g" 2>&1
 expect_ok "guide.sh 接受 § 前缀，代码块里的 ## 不截断章节" sh -c "grep -q '^## 6\\. ' '$R/.g' && grep -q '^## 变更记录' '$R/.g'"
-expect_fail "guide.sh 找不到的章节返回失败" sh swf/guide.sh 99
-expect_fail "guide.sh 参数不对时返回失败" sh swf/guide.sh abc
+expect_fail "guide.sh 找不到的章节返回失败" sh swf/bin/guide.sh 99
+expect_fail "guide.sh 参数不对时返回失败" sh swf/bin/guide.sh abc
 # 提示词拆分：P0–P17 各一个文件且都在索引里，仓库内不再有指向旧 prompts.md 某一节的引用
 for n in 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17; do
-  expect_ok "prompts/P$n.md 存在且被索引引用" sh -c "test -f swf/prompts/P$n.md && grep -q 'swf/prompts/P$n.md' swf/prompts.md"
+  expect_ok "prompts/P$n.md 存在且被索引引用" sh -c "test -f swf/prompts/P$n.md && grep -q 'swf/prompts/P$n.md' swf/prompts/README.md"
 done
 expect_fail "仓库内没有残留的 prompts.md 某一节的引用" sh -c "grep -rnE 'prompts\.md\`? ?(的 P|中对应|对应一节|P[0-9])' '$ROOT/template' '$ROOT/skills' '$ROOT/README.md'"
 finish

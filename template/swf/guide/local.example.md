@@ -1,6 +1,6 @@
 # 个人配置模板（只读）
 #
-# 运行 `sh swf/init.sh` 时，如果仓库根目录还没有 `.swf.local.md`，会按本模板生成一份。
+# 运行 `sh swf/bin/init.sh` 时，如果仓库根目录还没有 `.swf.local.md`，会按本模板生成一份。
 # `.swf.local.md` 已加入 .gitignore，只对本机生效，不会提交到共享仓库。
 # 请改 `.swf.local.md`，不要改本模板：`swf/` 中的文件升级时会被整体覆盖。
 

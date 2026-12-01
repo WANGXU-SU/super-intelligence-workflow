@@ -21,7 +21,7 @@ enter_new_repo() {
   git config user.name swf-test
   git config user.email swf-test@example.invalid
   sh "$ROOT/install/install.sh" "$R" >/dev/null 2>&1 || abort "安装脚本执行失败"
-  [ -f swf/status.sh ] && [ "$(git config core.hooksPath)" = "swf/hooks" ] || abort "安装结果不完整"
+  [ -f swf/bin/status.sh ] && [ "$(git config core.hooksPath)" = "swf/hooks" ] || abort "安装结果不完整"
   git add -A && git commit -q -m "chore: init" >/dev/null 2>&1 || abort "初始提交失败"
 }
 

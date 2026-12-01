@@ -21,16 +21,16 @@ pick_tests() {
     case "$f" in
       "") ;;
       # 每个测试都会用到：建临时仓库要运行安装脚本和 init.sh
-      tests/lib.sh|tests/run.sh|install/*|template/swf/init.sh) echo ALL ;;
+      tests/lib.sh|tests/run.sh|install/*|template/swf/bin/init.sh) echo ALL ;;
       tests/check-version.sh) ;;
       tests/*.test.sh) basename "$f" .test.sh ;;
       # 提交钩子：凡是在临时仓库里提交的测试都会经过它
       template/swf/hooks/*) echo approval; echo pre-commit; echo commit-msg; echo status ;;
-      template/swf/approve.sh|template/swf/approval-hash.sh) echo approval ;;
-      template/swf/status.sh) echo status; echo approval ;;
-      template/swf/sh.ps1) echo status ;;
-      template/swf/doctor.sh|template/swf/version.sh|template/swf/guide.sh) echo doctor ;;
-      template/swf/check-feature.sh|template/swf/export-questions.sh) echo check-feature ;;
+      template/swf/bin/approve.sh|template/swf/bin/approval-hash.sh) echo approval ;;
+      template/swf/bin/status.sh) echo status; echo approval ;;
+      template/swf/bin/sh.ps1) echo status ;;
+      template/swf/bin/doctor.sh|template/swf/bin/version.sh|template/swf/bin/guide.sh) echo doctor ;;
+      template/swf/bin/check-feature.sh|template/swf/bin/export-questions.sh) echo check-feature ;;
       skills/swf-1-session/scripts/session-start.sh) echo check-feature ;;
       skills/swf-1-session/scripts/*) echo onboard; echo install ;;
       # 测试里直接读取的文档

@@ -1,20 +1,11 @@
 #!/bin/sh
 # 阶段 A 的初始化脚本：新项目、已有项目、新克隆的仓库都可以放心重复运行。
 # 作用：在 swf/ 之外生成项目需要的目录、脚本与本地配置，并启用提交钩子。
-# 用法：sh swf/init.sh [--with-standards] [--with-ui]
+# 用法：sh swf/bin/init.sh
 
 set -eu
-# 以项目根目录（swf/ 的上一级）为准，在子目录中运行也不会把文件生成到子目录
-cd "$(dirname "$0")/.." || exit 1
-
-WITH_STANDARDS=0
-WITH_UI=0
-for arg in "$@"; do
-  case "$arg" in
-    --with-standards) WITH_STANDARDS=1 ;;
-    --with-ui) WITH_UI=1 ;;
-  esac
-done
+# 以项目根目录（swf/bin/ 的上两级）为准，在子目录中运行也不会把文件生成到子目录
+cd "$(dirname "$0")/../.." || exit 1
 
 # 1. 初始化 git 仓库（存量仓库不动历史）
 if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
@@ -22,14 +13,10 @@ if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   printf '[init] 已初始化 git 仓库（默认分支 main）\n'
 fi
 
-# 2. 创建项目文档与脚本目录
-mkdir -p docs/inputs docs/features scripts
-if [ "$WITH_STANDARDS" -eq 1 ]; then
-  mkdir -p docs/standards
-fi
-if [ "$WITH_UI" -eq 1 ]; then
-  mkdir -p docs/inputs/ui/exact docs/inputs/ui/reference
-fi
+# 2. 一次建好项目会用到的全部目录（用不到的就空着；旧版的 --with-ui、--with-standards 参数已不需要，传了也不影响）
+PROJECT_DIRS="docs/inputs/ui/exact docs/inputs/ui/reference docs/standards docs/features docs/approvals scripts"
+# shellcheck disable=SC2086
+mkdir -p $PROJECT_DIRS
 
 # 3. 自动生成 docs/inputs/README.md（已存在则不覆盖）
 if [ ! -f docs/inputs/README.md ]; then
@@ -51,15 +38,15 @@ if [ ! -f docs/inputs/README.md ]; then
 
 会议纪要、需求方的答复、界面原型或截图、示例数据（如导入导出模板、接口样例）、已有系统的数据库表结构、工期与里程碑安排（只作参考，AI 不据此排期）。
 
-## 设计图放 docs/inputs/ui/（可选，有前端界面时建）
+## 设计图放 docs/inputs/ui/（没有前端界面就空着）
 
 - `docs/inputs/ui/exact/`：**1:1 严格还原**（高保真定稿：布局、间距、配色与交互元素都与设计图一致，建议带功能编号命名如 `F003-login.png`）。
 - `docs/inputs/ui/reference/`：**风格还原**（仅提取配色、字体、圆角与视觉语言，内容与布局按需求文档调整）。
 - 线上设计稿（Figma / 蓝湖等）或大体积源文件（`.fig` / `.psd`）不入 Git，直接在下方“材料说明”登记链接并注明“1:1 还原”或“风格参考”。
 
-## 放到 docs/standards/（可选）
+## 标准与协议放 docs/standards/
 
-行业标准、通信协议、第三方接口规范（没有则无需建此目录）。
+行业标准、通信协议、第三方接口规范（没有就空着）。
 
 ## 不要放
 
@@ -116,16 +103,16 @@ EOF
 fi
 
 # 5. 自动生成个人本地能力配置 .swf.local.md（不入 Git，已存在不覆盖）
-if [ ! -f .swf.local.md ] && [ -f swf/local.example.md ]; then
+if [ ! -f .swf.local.md ] && [ -f swf/guide/local.example.md ]; then
   {
-    printf '# 本机个人工作流配置（由 swf/local.example.md 生成，不入 Git，可自由修改）\n\n'
-    sed -n '/^subagent:/,$p' swf/local.example.md
+    printf '# 本机个人工作流配置（由 swf/guide/local.example.md 生成，不入 Git，可自由修改）\n\n'
+    sed -n '/^subagent:/,$p' swf/guide/local.example.md
   } > .swf.local.md
   printf '[init] 已生成 .swf.local.md（仅本机生效，已由 .gitignore 忽略）\n'
 fi
 
-# 6. 空目录补 .gitkeep
-for dir in docs/features docs/standards docs/inputs/ui/exact docs/inputs/ui/reference; do
+# 6. 空目录补 .gitkeep，让它们能提交进 Git
+for dir in $PROJECT_DIRS; do
   if [ -d "$dir" ] && [ -z "$(ls -A "$dir")" ]; then
     : > "$dir/.gitkeep"
   fi
@@ -174,6 +161,6 @@ fi
 
 # 9. 启用通用提交钩子
 git config core.hooksPath swf/hooks
-chmod +x swf/hooks/pre-commit swf/hooks/commit-msg swf/init.sh swf/status.sh swf/check-feature.sh swf/export-questions.sh swf/doctor.sh swf/version.sh swf/approve.sh swf/approval-hash.sh swf/guide.sh scripts/project-checks.sh 2>/dev/null || true
+chmod +x swf/hooks/pre-commit swf/hooks/commit-msg swf/bin/init.sh swf/bin/status.sh swf/bin/check-feature.sh swf/bin/export-questions.sh swf/bin/doctor.sh swf/bin/version.sh swf/bin/approve.sh swf/bin/approval-hash.sh swf/bin/guide.sh scripts/project-checks.sh 2>/dev/null || true
 printf '[init] 已启用提交钩子：core.hooksPath = swf/hooks\n'
 printf '[init] 初始化完成。\n'

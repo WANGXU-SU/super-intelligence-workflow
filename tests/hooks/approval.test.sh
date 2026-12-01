@@ -1,11 +1,11 @@
 #!/bin/sh
-# 开发者批准（swf/approve.sh）与提交钩子的确认权检查（AGENTS.md §1）
+# 开发者批准（swf/bin/approve.sh）与提交钩子的确认权检查（AGENTS.md §1）
 . "$(dirname "$0")/../lib.sh"
 enter_new_repo
 # 测试的临时输出写在仓库根目录，不让它们弄脏工作区（approve.sh --merge 要求工作区干净）
 printf '.ap\n.local.bak\n.launched\n.fake-term\n' >> .git/info/exclude
 
-H() { git show "HEAD:$2" | sh swf/approval-hash.sh "$1"; }
+H() { git show "HEAD:$2" | sh swf/bin/approval-hash.sh "$1"; }
 # 模拟 approve.sh 写出的一行批准记录并提交：appr <记录文件> <类型> <对象> <指纹或提交>
 appr() {
   mkdir -p docs/approvals
@@ -18,11 +18,11 @@ appr_stage() {
   git add "$1"
 }
 }
-st() { sh swf/status.sh | grep -qx "$1"; }
+st() { sh swf/bin/status.sh | grep -qx "$1"; }
 
 # 1. 窗口批准不弹窗口时，approve.sh 必须在交互式终端里运行（测试环境没有终端时才能验证这一点）
 if ! (: < /dev/tty) 2>/dev/null; then
-  sh swf/approve.sh F001 --window > "$R/.ap" 2>&1 < /dev/null; RC=$?
+  sh swf/bin/approve.sh F001 --window > "$R/.ap" 2>&1 < /dev/null; RC=$?
   expect_ok "没有交互式终端时 approve.sh 拒绝运行（退出码 3）" test "$RC" -eq 3
   expect_ok "拒绝时说明必须由开发者运行" grep -q '必须由开发者在自己的终端里运行' "$R/.ap"
 else
@@ -34,18 +34,18 @@ FF=docs/features/F001-a.md
 mkdir -p docs/features
 feature() { printf '# F001 甲\n\n## 要做什么\n导出\n\n## 验收标准\n- [%s] AC1 导出 xlsx\n\n## 方案\n%s\n\n## 任务\n- [ ] T1 实现（覆盖 AC1；验证：单测）\n%s\n## 进度\n%s\n## 变更记录\n%s\n' "$1" "$2" "$3" "$4" "$5" > "$FF"; }
 feature ' ' '后端生成' '' '' ''
-A=$(sh swf/approval-hash.sh feature < "$FF")
+A=$(sh swf/bin/approval-hash.sh feature < "$FF")
 feature 'x' '后端生成' '- [ ] T2 补充（覆盖 AC1；验证：单测）' '- 任务：T1 完成' ''
-expect_ok "勾选 AC、增加任务与进度不改变功能文件指纹" test "$A" = "$(sh swf/approval-hash.sh feature < "$FF")"
+expect_ok "勾选 AC、增加任务与进度不改变功能文件指纹" test "$A" = "$(sh swf/bin/approval-hash.sh feature < "$FF")"
 feature ' ' '前端生成' '' '' ''
-expect_fail "方案改动会改变功能文件指纹" test "$A" = "$(sh swf/approval-hash.sh feature < "$FF")"
+expect_fail "方案改动会改变功能文件指纹" test "$A" = "$(sh swf/bin/approval-hash.sh feature < "$FF")"
 printf '# 技术方案\n\n状态：草稿\n\nJava\n' > "$R/.d1"; printf '# 技术方案\r\n\r\n状态：已确认\r\n\r\nJava\r\n' > "$R/.d2"
-expect_ok "状态行与换行符不影响文档指纹" test "$(sh swf/approval-hash.sh doc < "$R/.d1")" = "$(sh swf/approval-hash.sh doc < "$R/.d2")"
+expect_ok "状态行与换行符不影响文档指纹" test "$(sh swf/bin/approval-hash.sh doc < "$R/.d1")" = "$(sh swf/bin/approval-hash.sh doc < "$R/.d2")"
 
 # 3. 核心文档：草稿改为已确认要有对当前内容的批准
 echo req > docs/inputs/req.md && git add docs/inputs/req.md && git commit -q -m "docs: 登记需求材料" || abort "提交失败"
 printf '# 待确认事项\n\n状态：草稿\n\n1. 部署位置\n' > docs/open-questions.md && git add docs/open-questions.md && git commit -q -m "docs: oq" || abort "提交失败"
-expect_ok "草稿时 status 提示开发者在终端运行 approve" sh -c "sh swf/status.sh | grep -q 'approve.sh docs/open-questions.md'"
+expect_ok "草稿时 status 提示开发者在终端运行 approve" sh -c "sh swf/bin/status.sh | grep -q 'approve.sh docs/open-questions.md'"
 printf '# 技术方案\n\n状态：草稿\n\n后端 Java\n' > docs/project.md && git add docs/project.md && git commit -q -m "docs: project 草稿" || abort "提交失败"
 sed -i 's/状态：草稿/状态：已确认/' docs/project.md && git add docs/project.md
 expect_fail "没有批准就把核心文档改为已确认被拒" git commit -q -m "docs: 确认 project"
@@ -97,13 +97,13 @@ expect_fail "改了批准过的方案却没有待确认的变更记录被拒" gi
 feature ' ' '前端生成，改用模板' '' '' '- 2026-01-02 方案变更：改用模板（待确认）'
 git add "$FF"
 expect_ok "改方案并登记待确认放行" git commit -q -m "docs: F001 改方案并登记"
-expect_ok "有待确认的变更时 status 提示 approve --change" sh -c "sh swf/status.sh | grep -q 'approve.sh F001 --change'"
+expect_ok "有待确认的变更时 status 提示 approve --change" sh -c "sh swf/bin/status.sh | grep -q 'approve.sh F001 --change'"
 feature ' ' '前端生成，改用模板' '' '' '- 2026-01-02 方案变更：改用模板（已确认）'
 git add "$FF"
 expect_fail "没有批准变更就改为已确认被拒" git commit -q -m "docs: F001 已确认"
 git reset -q --hard
 appr docs/approvals/F001.md change F001 "$(H feature "$FF")" || abort "批准记录提交失败"
-expect_ok "批准记录单独提交后 status 仍提示 approve --change（还有待确认的项）" sh -c "sh swf/status.sh | grep -q 'approve.sh F001 --change'"
+expect_ok "批准记录单独提交后 status 仍提示 approve --change（还有待确认的项）" sh -c "sh swf/bin/status.sh | grep -q 'approve.sh F001 --change'"
 feature ' ' '前端生成，改用模板' '' '' '- 2026-01-02 方案变更：改用模板（已确认）'
 git add "$FF"
 expect_fail "批准记录和改标记分两次提交被拒（只能由 approve.sh --change 在同一次提交里改）" git commit -q -m "docs: F001 已确认"
@@ -133,7 +133,7 @@ CHG="$(printf '%s\n%s' "$CHG1" '- 2026-01-03 方案变更：增加 T2（已确�
 feature ' ' '前端生成，改用模板' "$T2" '- 验收报告：已提交，等待开发者确认' "$CHG"
 sed -i 's/^- \[ \] T\([0-9]\)/- [x] T\1/' "$FF"
 git add "$FF" && git commit -q -m "docs: F001 验收报告" || abort "提交失败"
-expect_ok "验收报告后 status 提示 approve --merge" sh -c "sh swf/status.sh | grep -q 'approve.sh F001 --merge'"
+expect_ok "验收报告后 status 提示 approve --merge" sh -c "sh swf/bin/status.sh | grep -q 'approve.sh F001 --merge'"
 appr docs/approvals/F001.md merge F001 "$(git rev-parse HEAD)" || abort "批准记录提交失败"
 expect_ok "批准合并后 status 显示已批准合并" st "approval: 已批准合并"
 git checkout -q main
@@ -182,18 +182,18 @@ git add -A && git commit -q --no-verify -m "docs: F003 待确认" || abort "提�
 if ! (: < /dev/tty) 2>/dev/null; then
   printf '#!/bin/sh\ntouch "%s/.launched"\n' "$R" > "$R/.fake-term"
   W() { SWF_APPROVE_WINDOW= SWF_APPROVAL_MODE=window SWF_APPROVE_OPEN_WAIT=3 SWF_APPROVE_WAIT=30 "$@"; }
-  W env SWF_APPROVE_TERMINAL="sh $R/.fake-term" sh swf/approve.sh F003 --bogus > "$R/.ap" 2>&1; RC=$?
+  W env SWF_APPROVE_TERMINAL="sh $R/.fake-term" sh swf/bin/approve.sh F003 --bogus > "$R/.ap" 2>&1; RC=$?
   expect_ok "未知参数直接拒绝（退出码 2）" test "$RC" -eq 2
   echo dirty >> "$F3"
-  W env SWF_APPROVE_TERMINAL="sh $R/.fake-term" sh swf/approve.sh F003 > "$R/.ap" 2>&1; RC=$?
+  W env SWF_APPROVE_TERMINAL="sh $R/.fake-term" sh swf/bin/approve.sh F003 > "$R/.ap" 2>&1; RC=$?
   expect_ok "功能文件有未提交的改动时直接拒绝" sh -c "test $RC -eq 1 && grep -q '有未提交的改动' '$R/.ap'"
   expect_fail "前置检查不通过时不弹窗口" test -f "$R/.launched"
   git checkout -q -- "$F3"
-  W env SWF_APPROVE_TERMINAL="sh $R/.fake-term" sh swf/approve.sh F003 > "$R/.ap" 2>&1; RC=$?
+  W env SWF_APPROVE_TERMINAL="sh $R/.fake-term" sh swf/bin/approve.sh F003 > "$R/.ap" 2>&1; RC=$?
   expect_ok "前置检查通过后才打开窗口" test -f "$R/.launched"
   expect_ok "窗口没能打开、也没有终端时，给出开发者自己运行的命令（退出码 3）" sh -c "test $RC -eq 3 && grep -q 'approve.sh F003 --here' '$R/.ap'"
   # 用 env 代替图形终端：窗口脚本在后台运行、没有终端，窗口里的结论应原样交回
-  W env SWF_APPROVE_TERMINAL=env sh swf/approve.sh F003 > "$R/.ap" 2>&1; RC=$?
+  W env SWF_APPROVE_TERMINAL=env sh swf/bin/approve.sh F003 > "$R/.ap" 2>&1; RC=$?
   expect_ok "窗口里没有完成批准时退出码为 1" test "$RC" -eq 1
   expect_ok "窗口里的结论交回给运行命令的一方" grep -q '批准窗口里检测不到交互式终端' "$R/.ap"
   sleep 1
@@ -204,39 +204,39 @@ else
 fi
 
 # 9.1 前置检查：功能文件只在 main 上、backlog 为“待确认”时确认；变更只在功能分支上确认
-sh swf/approve.sh F004 > "$R/.ap" 2>&1; RC=$?
+sh swf/bin/approve.sh F004 > "$R/.ap" 2>&1; RC=$?
 expect_ok "backlog 不是“待确认”时拒绝确认功能文件" sh -c "test $RC -eq 1 && grep -q '不是“待确认”' '$R/.ap'"
-sh swf/approve.sh F003 --change > "$R/.ap" 2>&1; RC=$?
+sh swf/bin/approve.sh F003 --change > "$R/.ap" 2>&1; RC=$?
 expect_ok "在 main 上确认变更被拒" sh -c "test $RC -eq 1 && grep -q '功能分支 feat/F003' '$R/.ap'"
 git checkout -q -b feat/F003
-sh swf/approve.sh F003 > "$R/.ap" 2>&1; RC=$?
+sh swf/bin/approve.sh F003 > "$R/.ap" 2>&1; RC=$?
 expect_ok "在功能分支上确认功能文件被拒（应改用 --change）" sh -c "test $RC -eq 1 && grep -q -- '--change' '$R/.ap'"
 git checkout -q main
-sh swf/approve.sh F003 > "$R/.ap" 2>&1; RC=$?
+sh swf/bin/approve.sh F003 > "$R/.ap" 2>&1; RC=$?
 expect_ok "功能分支已存在时拒绝批准功能文件（批准后要从 main 拉出新分支）" sh -c "test $RC -eq 1 && grep -q '已经存在' '$R/.ap'"
 git branch -q -D feat/F003
 
 # 10. 对话确认（默认）：先预览待确认内容与版本码，开发者确认后用 --chat 记录；版本码对不上就拒绝
 HEAD0=$(git rev-parse HEAD)
-sh swf/approve.sh F003 > "$R/.ap" 2>&1; RC=$?
+sh swf/bin/approve.sh F003 > "$R/.ap" 2>&1; RC=$?
 expect_ok "对话确认：预览成功（退出码 0）" test "$RC" -eq 0
 expect_ok "预览列出全部 AC 原文" sh -c "grep -q 'AC1 点击导出后下载 xlsx 文件' '$R/.ap' && grep -q 'AC2 没有数据时提示' '$R/.ap'"
 expect_ok "预览中的任务只显示到第一个冒号" grep -qx '  T1 导出接口' "$R/.ap"
 expect_ok "预览给出版本码与记录命令" sh -c "grep -q '^版本码：' '$R/.ap' && grep -q -- '--chat' '$R/.ap'"
 expect_ok "预览不写批准记录、不提交" sh -c "test \"\$(git rev-parse HEAD)\" = '$HEAD0' && test ! -f docs/approvals/F003.md"
 CODE=$(sed -n 's/^版本码：//p' "$R/.ap")
-sh swf/approve.sh F003 --chat 00000000 "确认" > "$R/.ap" 2>&1; RC=$?
+sh swf/bin/approve.sh F003 --chat 00000000 "确认" > "$R/.ap" 2>&1; RC=$?
 expect_ok "版本码不符时拒绝记录" sh -c "test $RC -eq 1 && grep -q '版本码不符' '$R/.ap' && test ! -f docs/approvals/F003.md"
-sh swf/approve.sh F003 --chat "$CODE" > "$R/.ap" 2>&1; RC=$?
+sh swf/bin/approve.sh F003 --chat "$CODE" > "$R/.ap" 2>&1; RC=$?
 expect_ok "--chat 缺少原话时拒绝（退出码 2）" test "$RC" -eq 2
 cp .swf.local.md "$R/.local.bak" && printf 'approval: window\n' > .swf.local.md
-sh swf/approve.sh F003 --chat "$CODE" "确认" > "$R/.ap" 2>&1; RC=$?
+sh swf/bin/approve.sh F003 --chat "$CODE" "确认" > "$R/.ap" 2>&1; RC=$?
 cp "$R/.local.bak" .swf.local.md
 expect_ok "设为窗口批准时不接受 --chat" sh -c "test $RC -eq 2 && test ! -f docs/approvals/F003.md"
-sh swf/approve.sh F003 --chat "$CODE" "确认 F003 | 没问题" > "$R/.ap" 2>&1; RC=$?
+sh swf/bin/approve.sh F003 --chat "$CODE" "确认 F003 | 没问题" > "$R/.ap" 2>&1; RC=$?
 expect_ok "版本码一致时记录批准并单独提交" sh -c "test $RC -eq 0 && git log -1 --format=%s | grep -q '^approve: F003'"
 expect_ok "批准记录写明对话确认与原话（| 换成全角）" grep -q '| feature | F003 | .* | 对话确认：确认 F003 ｜ 没问题$' docs/approvals/F003.md
-expect_ok "对话确认的记录与当前内容的指纹一致" sh -c "grep -q \"| \$(git show HEAD:$F3 | sh swf/approval-hash.sh feature) |\" docs/approvals/F003.md"
+expect_ok "对话确认的记录与当前内容的指纹一致" sh -c "grep -q \"| \$(git show HEAD:$F3 | sh swf/bin/approval-hash.sh feature) |\" docs/approvals/F003.md"
 expect_ok "批准功能文件时同一次提交把 backlog 改为开发中" sh -c "git show --name-only --format= HEAD | grep -qx docs/backlog.md && git show HEAD:docs/backlog.md | grep -q '| F003 | 丙 | 开发中 |'"
 expect_ok "批准功能文件后已拉出并切到 feat/F003" test "$(git symbolic-ref --short HEAD)" = feat/F003
 expect_ok "批准后工作区干净" test -z "$(git status --porcelain)"
@@ -252,21 +252,21 @@ git checkout -q feat/F003
 sed -i 's/：生成 xlsx$/：用模板生成 xlsx/' "$F3"
 printf -- '- 2026-01-02 方案变更：改用模板生成（待确认）\n' >> "$F3"
 git add "$F3" && git commit -q -m "docs: F003 登记方案变更" || abort "提交失败"
-CODE=$(sh swf/approve.sh F003 --change | sed -n 's/^版本码：//p')
-sh swf/approve.sh F003 --change --chat "$CODE" "同意" > "$R/.ap" 2>&1; RC=$?
+CODE=$(sh swf/bin/approve.sh F003 --change | sed -n 's/^版本码：//p')
+sh swf/bin/approve.sh F003 --change --chat "$CODE" "同意" > "$R/.ap" 2>&1; RC=$?
 expect_ok "确认变更：同一次提交里记录批准并把（待确认）改为（已确认）" sh -c "test $RC -eq 0 && git show --name-only --format= HEAD | grep -qx '$F3' && git show HEAD:$F3 | grep -q '改用模板生成（已确认）$'"
 expect_fail "确认变更后不再有待确认的项" sh -c "git show HEAD:$F3 | grep -q '（待确认）'"
 
 echo v1 > report.txt && git add report.txt && git commit -q -m "feat: F003 导出" || abort "提交失败"
 sed -i 's/^- \[ \] T1/- [x] T1/' "$F3" && prog "$F3" "$REPORT_LINES"
 git add "$F3" && git commit -q -m "docs: F003 实际验证与验收报告" || abort "提交失败"
-sh swf/approve.sh F001 --record-only > "$R/.ap" 2>&1; RC=$?
+sh swf/bin/approve.sh F001 --record-only > "$R/.ap" 2>&1; RC=$?
 expect_ok "--record-only 只用于 --merge（退出码 2）" test "$RC" -eq 2
-CODE=$(sh swf/approve.sh F003 --merge --record-only | sed -n 's/^版本码：//p')
-sh swf/approve.sh F003 --merge --record-only --chat "$CODE" "通过" > "$R/.ap" 2>&1; RC=$?
+CODE=$(sh swf/bin/approve.sh F003 --merge --record-only | sed -n 's/^版本码：//p')
+sh swf/bin/approve.sh F003 --merge --record-only --chat "$CODE" "通过" > "$R/.ap" 2>&1; RC=$?
 expect_ok "--record-only：只记录合并批准，不合并、仍在功能分支" sh -c "test $RC -eq 0 && test \"\$(git symbolic-ref --short HEAD)\" = feat/F003 && git show main:docs/backlog.md | grep -q '| F003 | 丙 | 开发中 |' && grep -q '| merge | F003 |' docs/approvals/F003.md"
-CODE=$(sh swf/approve.sh F003 --merge | sed -n 's/^版本码：//p')
-sh swf/approve.sh F003 --merge --chat "$CODE" "通过，合并" > "$R/.ap" 2>&1; RC=$?
+CODE=$(sh swf/bin/approve.sh F003 --merge | sed -n 's/^版本码：//p')
+sh swf/bin/approve.sh F003 --merge --chat "$CODE" "通过，合并" > "$R/.ap" 2>&1; RC=$?
 expect_ok "确认合并：合并到 main、标为已完成、删除功能分支" sh -c "test $RC -eq 0 && test \"\$(git symbolic-ref --short HEAD)\" = main && git show HEAD:docs/backlog.md | grep -q '| F003 | 丙 | 已完成 |' && ! git rev-parse -q --verify refs/heads/feat/F003 >/dev/null"
 expect_ok "合并用的是 --no-ff 合并提交" sh -c "git log -1 --format=%P HEAD~1 | grep -q ' '"
 expect_ok "合并后工作区干净" test -z "$(git status --porcelain)"
@@ -279,8 +279,8 @@ sed -i 's/^- \[ \] T1/- [x] T1/' "$F4" && prog "$F4" "$REPORT_LINES"
 git add "$F4" && git commit -q --no-verify -m "docs: F004 验收报告" || abort "提交失败"
 git checkout -q main && echo main > conflict.txt && git add conflict.txt && git commit -q --no-verify -m "chore: main 上的冲突改动" || abort "提交失败"
 git checkout -q feat/F004
-CODE=$(sh swf/approve.sh F004 --merge | sed -n 's/^版本码：//p')
-sh swf/approve.sh F004 --merge --chat "$CODE" "通过，合并" > "$R/.ap" 2>&1; RC=$?
+CODE=$(sh swf/bin/approve.sh F004 --merge | sed -n 's/^版本码：//p')
+sh swf/bin/approve.sh F004 --merge --chat "$CODE" "通过，合并" > "$R/.ap" 2>&1; RC=$?
 expect_ok "合并有冲突时撤销合并、说明手动步骤，批准记录留在功能分支上" sh -c "test $RC -eq 0 && grep -q '合并有冲突' '$R/.ap' && test -z \"\$(git status --porcelain)\" && git show main:docs/backlog.md | grep -q '| F004 | 丁 | 开发中 |' && git show feat/F004:docs/approvals/F004.md | grep -q '| merge | F004 |'"
 expect_ok "合并有冲突后 status 显示已批准合并" st "approval: 已批准合并"
 git checkout -q main

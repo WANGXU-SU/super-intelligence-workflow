@@ -458,7 +458,7 @@ html:not(.js) .steps-grid { grid-template-columns: minmax(0, 760px); }
           <li><span class="h">f4a7c90</span><span class="m">docs: F003 起草功能文件 <i>（改为待确认）</i></span><span class="y">你答了 4 题</span><span class="st">P5</span></li>
         </ol>
       </div>
-      <figcaption class="gl-foot">$ sh swf/status.sh<br><b>summary: 阶段 E 功能开发｜功能 3/5 已完成｜下一步：起草 F004 功能文件</b></figcaption>
+      <figcaption class="gl-foot">$ sh swf/bin/status.sh<br><b>summary: 阶段 E 功能开发｜功能 3/5 已完成｜下一步：起草 F004 功能文件</b></figcaption>
     </figure>
   </div>
 </section>
@@ -568,7 +568,7 @@ html:not(.js) .steps-grid { grid-template-columns: minmax(0, 760px); }
           <p><b>你做什么。</b>装好 Git，在你用的 AI 工具里添加 SWF 的插件市场，再安装插件。例如 Claude Code 里依次输入 <code>/plugin marketplace add WANGXU-SU/super-intelligence-workflow</code> 和 <code>/plugin install super-intelligence-workflow@swf</code>。</p>
           <p><b>什么时候停下。</b>工具可能问你装到用户级还是项目级，选用户级，所有项目都能用。</p>
           <ol class="st-do">
-            <li>检查环境：<code>git --version</code>。Windows 装 Git for Windows，它自带 SWF 脚本要用的 <code>sh</code>；PowerShell 里找不到 <code>sh</code> 时，SWF 脚本改用 <code>powershell -NoProfile -File swf/sh.ps1 swf/&lt;脚本&gt;</code>。不要用 <code>bash</code>，它在 Windows 上可能指向 WSL。</li>
+            <li>检查环境：<code>git --version</code>。Windows 装 Git for Windows，它自带 SWF 脚本要用的 <code>sh</code>；PowerShell 里找不到 <code>sh</code> 时，SWF 脚本改用 <code>powershell -NoProfile -File swf/bin/sh.ps1 swf/&lt;脚本&gt;</code>。不要用 <code>bash</code>，它在 Windows 上可能指向 WSL。</li>
             <li>按你用的工具运行安装命令。Codex、Copilot CLI、Grok、Factory Droid 和 Claude Code 一样，先 <code>marketplace add</code> 再 <code>install</code>；Gemini CLI、Qwen Code 用 <code>extensions install</code>，Antigravity、Devin、Kimi 用各自的 <code>plugin install</code>，Cursor 用 <code>/add-plugin</code> 或从 GitHub 仓库导入。每个工具的命令见仓库 README 的“安装”。</li>
             <li>工具读取仓库根目录里属于自己的清单：<code>.claude-plugin/</code>、<code>.codex-plugin/</code>、<code>.cursor-plugin/</code>、<code>.grok-plugin/</code>、<code>gemini-extension.json</code> 等，从清单找到 <code>skills/</code> 下的 6 个 Skill。</li>
             <li>插件把整个仓库装下来，里面有完整的发布包，S3 接入项目时直接用它，不用再下载。</li>
@@ -580,12 +580,12 @@ html:not(.js) .steps-grid { grid-template-columns: minmax(0, 760px); }
         </article>
         <article class="step" id="setup-2" data-k="1">
           <header class="st-h"><span class="st-n">S2</span><h3>会话启动钩子</h3><p class="st-meta"><span>Claude Code 插件已自带</span><code>hooks/hooks.json</code></p></header>
-          <p><b>AI 做什么。</b>以后每次开新会话，钩子自动在项目里运行 <code>swf/status.sh</code>，把阶段、下一步和进度作为 <code>[SWF]</code> 上下文交给 AI，不用指望它记得先跑。</p>
+          <p><b>AI 做什么。</b>以后每次开新会话，钩子自动在项目里运行 <code>swf/bin/status.sh</code>，把阶段、下一步和进度作为 <code>[SWF]</code> 上下文交给 AI，不用指望它记得先跑。</p>
           <p><b>你做什么。</b>用插件装的 Claude Code 不用做任何事。用脚本装的 Claude Code，才需要把 <code>SessionStart</code> 这段配置手动加进 <code>~/.claude/settings.json</code>。</p>
           <p><b>什么时候停下。</b>不停。没接入 SWF 的目录里钩子什么也不输出，也不会阻断会话。</p>
           <ol class="st-do">
             <li>插件里的 <code>hooks/hooks.json</code> 在会话开始时运行 <code>swf-1-session/scripts/session-start.sh</code>；手动配置时，命令指向 Skill 目录下的同一个脚本。</li>
-            <li>新开会话时，钩子先找到项目的 Git 根目录，确认有 <code>swf/status.sh</code> 和 <code>AGENTS.md</code> 才运行 <code>status.sh</code>，只取前 40 行。</li>
+            <li>新开会话时，钩子先找到项目的 Git 根目录，确认有 <code>swf/bin/status.sh</code> 和 <code>AGENTS.md</code> 才运行 <code>status.sh</code>，只取前 40 行。</li>
             <li>输出以 <code>[SWF]</code> 开头交给 AI：先读 <code>AGENTS.md</code>，把 <code>summary</code> 一行告诉你，再按 <code>next_skill</code> 和 <code>next_prompt</code> 说下一步。</li>
             <li>这份快照只用于本会话第一次判断。之后再说“继续”、有过提交或切换分支，AI 都会重新运行 <code>status.sh</code>。</li>
             <li>其他工具不依赖这个钩子：AI 按 <code>AGENTS.md</code> §0 在会话开始时自己运行 <code>status.sh</code>，效果一样。</li>
@@ -593,31 +593,31 @@ html:not(.js) .steps-grid { grid-template-columns: minmax(0, 760px); }
         </article>
         <article class="step" id="setup-3" data-k="2">
           <header class="st-h"><span class="st-n">S3</span><h3>接入项目并初始化</h3><mark class="st-you">你说“现在到哪了”</mark><p class="st-meta"><code>swf-1-session</code><span>接入</span><code>main</code></p></header>
-          <p><b>AI 做什么。</b>发现项目里没有 <code>AGENTS.md</code> 或 <code>swf/</code>，运行 Skill 自带的 <code>onboard.sh</code>：复制规则文件和 <code>swf/</code>，再运行 <code>sh swf/init.sh</code>，生成项目自己的目录、脚本和本机配置，启用提交钩子。</p>
+          <p><b>AI 做什么。</b>发现项目里没有 <code>AGENTS.md</code> 或 <code>swf/</code>，运行 Skill 自带的 <code>onboard.sh</code>：复制规则文件和 <code>swf/</code>，再运行 <code>sh swf/bin/init.sh</code>，生成项目自己的目录、脚本和本机配置，启用提交钩子。</p>
           <p><b>你做什么。</b>在项目目录（一个 Git 仓库，或空目录）里打开 AI 工具，调用 <code>swf-1-session</code>，或者直接说“现在到哪了”。</p>
           <p><b>什么时候停下。</b>已有不是 SWF 的 <code>AGENTS.md</code>、目录不是 Git 仓库又不为空、找不到发布包时，一个文件都不改，交给你决定。</p>
           <ol class="st-do">
             <li><code>onboard.sh</code> 定位项目根目录：在 Git 仓库里取仓库根，否则取当前目录；拒绝在用户主目录、磁盘根目录和 SWF 仓库本身里安装。</li>
             <li>找发布包，顺序是环境变量 <code>SWF_HOME</code> → Skill 附带的 <code>swf-dist/</code> → 插件或 SWF 仓库根目录 → <code>~/.swf</code>；都没有时提示你下载一份到 <code>~/.swf</code>。</li>
             <li>复制 <code>AGENTS.md</code>（常驻规则）、<code>CLAUDE.md</code> 和 <code>GEMINI.md</code>（各一行 <code>@AGENTS.md</code>，转发到常驻规则）和整个 <code>swf/</code>。你已有自己的 <code>CLAUDE.md</code> 时保留原文件，提示补一行 <code>@AGENTS.md</code>。</li>
-            <li>运行 <code>init.sh</code>：目录还不是 Git 仓库时 <code>git init -b main</code>；建 <code>docs/inputs/</code>、<code>docs/features/</code>、<code>scripts/</code>，加 <code>--with-ui</code> 再建设计图目录，加 <code>--with-standards</code> 再建 <code>docs/standards/</code>。</li>
+            <li>运行 <code>init.sh</code>：目录还不是 Git 仓库时 <code>git init -b main</code>；一次建好 <code>docs/inputs/</code>（含设计图目录 <code>ui/exact/</code>、<code>ui/reference/</code>）、<code>docs/standards/</code>、<code>docs/features/</code>、<code>docs/approvals/</code> 和 <code>scripts/</code>，用不到的就空着。</li>
             <li>生成 <code>docs/inputs/README.md</code>（该放什么材料、不该放什么，末尾一张“材料说明”表）和 <code>scripts/project-checks.sh</code>（项目红线检查的骨架，F001 再补内容）。</li>
             <li>生成本机配置 <code>.swf.local.md</code>，里面是子代理、审查方式、批准方式、弹框提问等开关；<code>.gitignore</code> 追加 <code>spike/</code> 与 <code>.swf.local.md</code>，<code>.gitattributes</code> 让脚本和钩子保持 LF 换行。</li>
             <li>没有 <code>.claude/settings.json</code> 时生成一份，禁止 Claude Code 用编辑工具改 <code>docs/approvals/</code>。</li>
             <li><code>git config core.hooksPath swf/hooks</code>，启用 <code>pre-commit</code> 和 <code>commit-msg</code>，之后每次提交都会被检查。<code>init.sh</code> 可以重复运行，已有的文件不覆盖。</li>
-            <li>不想让 AI 接入，也可以在 SWF 仓库目录运行 <code>install.ps1 &lt;项目目录&gt;</code>（可加 <code>--with-ui</code>、<code>--with-standards</code>），效果相同。</li>
+            <li>不想让 AI 接入，也可以在 SWF 仓库目录运行 <code>install.ps1 &lt;项目目录&gt;</code>，效果相同。</li>
           </ol>
         </article>
         <article class="step" id="setup-4" data-k="3">
           <header class="st-h"><span class="st-n">S4</span><h3>提交并看进度</h3><mark class="st-you">你选“提交”</mark><p class="st-meta"><code>swf-1-session</code><span>P0</span><code>main</code></p></header>
-          <p><b>AI 做什么。</b>列出接入新增的文件，问你“提交”还是“我先看看”。提交后运行 <code>sh swf/status.sh</code>，把 <code>summary</code> 一行原样告诉你，并给出下一步。</p>
+          <p><b>AI 做什么。</b>列出接入新增的文件，问你“提交”还是“我先看看”。提交后运行 <code>sh swf/bin/status.sh</code>，把 <code>summary</code> 一行原样告诉你，并给出下一步。</p>
           <p><b>你做什么。</b>看一眼文件清单，选“提交”。</p>
           <p><b>什么时候停下。</b>你选之前不会提交。</p>
           <ol class="st-do">
             <li>按归属说明新增的文件：SWF 的（<code>AGENTS.md</code>、两个转发文件、<code>swf/</code>，升级时整体替换，不要往里写项目内容）、项目的（<code>docs/</code>、<code>scripts/</code>、<code>.claude/settings.json</code>，归你）、只在本机的（<code>.swf.local.md</code>，不入 Git）。</li>
             <li>你选 <span class="say-it">“提交”</span> 后提交 <code>chore: 初始化工作流与项目目录</code>。</li>
             <li>运行 <code>status.sh</code>，告诉你现在是阶段 A、还没有需求材料，下一步把材料放进 <code>docs/inputs/</code>。</li>
-            <li>出问题时：报 <code>hooks: disabled</code>（新克隆的仓库常见）就再跑一次 <code>init.sh</code>；<code>dirty_files</code> 大于 0 先说明有未提交的改动；脚本出错就跑 <code>sh swf/doctor.sh</code>，它逐项检查接入文件、<code>main</code> 分支、钩子、换行符和各工具的 Skill 版本，并给出修复办法。</li>
+            <li>出问题时：报 <code>hooks: disabled</code>（新克隆的仓库常见）就再跑一次 <code>init.sh</code>；<code>dirty_files</code> 大于 0 先说明有未提交的改动；脚本出错就跑 <code>sh swf/bin/doctor.sh</code>，它逐项检查接入文件、<code>main</code> 分支、钩子、换行符和各工具的 Skill 版本，并给出修复办法。</li>
             <li>以后 SWF 更新了：项目里的 <code>swf/</code> 是副本，不会自己变。调用 <code>swf-1-session</code> 时发现版本落后，它会列出“升级后有什么不同”，推荐“升级并提交”，<code>docs/</code> 和你的脚本不动。</li>
           </ol>
         </article>
@@ -638,7 +638,7 @@ html:not(.js) .steps-grid { grid-template-columns: minmax(0, 760px); }
         <article class="step" id="step-1" data-k="5">
           <header class="st-h"><span class="st-n">02</span><h3>梳理需求</h3><mark class="st-you">你逐项回答</mark><p class="st-meta"><code>swf-2-plan</code><span>P1</span><code>main</code></p></header>
           <p><b>AI 做什么。</b>通读材料，把缺的、模糊的写成待确认事项，每项附一个“答复前先这样做”的临时方案，起草 <code>docs/open-questions.md</code>。审阅时先用几句话复述它对需求的理解，请你纠正。</p>
-          <p><b>你做什么。</b>一次一项地选：按临时方案做、直接给答案，或删掉这项。要问需求方的，用 <code>sh swf/export-questions.sh</code> 导出清单发过去。</p>
+          <p><b>你做什么。</b>一次一项地选：按临时方案做、直接给答案，或删掉这项。要问需求方的，用 <code>sh swf/bin/export-questions.sh</code> 导出清单发过去。</p>
           <p><b>什么时候停下。</b>每项都等你明确选择，只回“好”“继续”不算。全部过完你说“确认”，<code>approve.sh</code> 记下你的原话，同一次提交把状态改为“已确认”。</p>
           <ol class="st-do">
             <li>AI 先检查材料本身：需求有没有缺、有没有无关、重复或过大的文件，有问题先告诉你。约束、环境缺了不停下，记成疑点。</li>
@@ -646,8 +646,8 @@ html:not(.js) .steps-grid { grid-template-columns: minmax(0, 760px); }
             <li>把疑点整理成待确认事项，每项写编号、事项、是否优先、答复状态和一个具体的临时方案，起草 <code>docs/open-questions.md</code>（<code>状态：草稿</code>）并提交到 main。</li>
             <li>审阅第 0 项：用几句话复述系统目标、要对接的外部系统和硬性约束，请你纠正，并问你还有没有要补的。</li>
             <li>从 Q1 开始逐项问，每项给候选答案：“先按临时方案做”“我知道答案”“不用问需求方，删除”。你的选择由 AI 写回文件。</li>
-            <li>要问需求方的，运行 <code>sh swf/export-questions.sh</code> 导出“待答复”清单发出去；答复回来后说“需求方答复了”，走 <code>swf-6-change</code>（P15）登记。</li>
-            <li>全部过完，AI 运行 <code>sh swf/approve.sh</code> 给你看摘要；你说 <span class="say-it">“确认”</span>，脚本把原话和内容指纹记进 <code>docs/approvals/</code>，同一次提交把状态改为 <code>已确认</code>，接着进入 P2。</li>
+            <li>要问需求方的，运行 <code>sh swf/bin/export-questions.sh</code> 导出“待答复”清单发出去；答复回来后说“需求方答复了”，走 <code>swf-6-change</code>（P15）登记。</li>
+            <li>全部过完，AI 运行 <code>sh swf/bin/approve.sh</code> 给你看摘要；你说 <span class="say-it">“确认”</span>，脚本把原话和内容指纹记进 <code>docs/approvals/</code>，同一次提交把状态改为 <code>已确认</code>，接着进入 P2。</li>
           </ol>
         </article>
         <article class="step" id="step-2" data-k="6">
@@ -691,14 +691,14 @@ html:not(.js) .steps-grid { grid-template-columns: minmax(0, 760px); }
             <li>预告要问几题，然后一题一题问边界、业务规则和验收标准，每题附推荐答案（这里问了 4 题）。你回“继续”不算回答，会重问。</li>
             <li>方案没把握的地方，可以在 <code>spike/</code> 里写探索代码验证，结论写进“方案”，代码不提交。</li>
             <li>按模板写 <code>docs/features/F003-user-login.md</code>：要做什么、AC（每条都是可观察的行为）、方案（注明依据的需求章节和规范条款）、3–5 个任务（每个写清覆盖哪些 AC、怎么验证）。涉及待确认事项的写明临时处理，记进“问题”。</li>
-            <li>运行 <code>sh swf/check-feature.sh F003</code> 做开发前文档检查，再做语义自查，必须改的先改好。</li>
+            <li>运行 <code>sh swf/bin/check-feature.sh F003</code> 做开发前文档检查，再做语义自查，必须改的先改好。</li>
             <li>把 backlog 里 F003 改为 <code>待确认</code>，和功能文件一起提交（中途要结束会话时先标 <code>设计中</code>，下次续写）。</li>
-            <li>不另起一轮，同一条回复里运行 <code>sh swf/approve.sh F003</code>，进入第 06 步的审阅。</li>
+            <li>不另起一轮，同一条回复里运行 <code>sh swf/bin/approve.sh F003</code>，进入第 06 步的审阅。</li>
           </ol>
         </article>
         <article class="step" id="step-5" data-k="9">
           <header class="st-h"><span class="st-n">06</span><h3>审阅并确认</h3><mark class="st-you">你说“确认”</mark><p class="st-meta"><code>swf-3-feature</code><span>P6</span><code>main → feat/F003</code></p></header>
-          <p><b>AI 做什么。</b>运行 <code>sh swf/approve.sh F003</code>，把全部 AC、方案要点和任务原样贴出，另列每条 AC 怎么验证、需要你判断的点。你确认后，脚本记下你的原话和内容指纹，同一次提交把 backlog 改为“开发中”，再拉出 <code>feat/F003</code>。</p>
+          <p><b>AI 做什么。</b>运行 <code>sh swf/bin/approve.sh F003</code>，把全部 AC、方案要点和任务原样贴出，另列每条 AC 怎么验证、需要你判断的点。你确认后，脚本记下你的原话和内容指纹，同一次提交把 backlog 改为“开发中”，再拉出 <code>feat/F003</code>。</p>
           <p><b>你做什么。</b>看一遍摘要，没问题回复“确认”；要改就说改哪一条，改完会重新给你看。</p>
           <p><b>什么时候停下。</b>这是开发前最后一次确认。之后到试用之前，只在必须停下的情况才会再问你。</p>
           <ol class="st-do">
@@ -774,7 +774,7 @@ html:not(.js) .steps-grid { grid-template-columns: minmax(0, 760px); }
           <p><b>什么时候停下。</b>必须等你明确说通过，AI 不会自己判定。</p>
           <ol class="st-do">
             <li>报告那条回复里，AI 给出一张汇总表（AC、验证方式、结果）、启动命令和试用步骤。</li>
-            <li>同时运行 <code>sh swf/approve.sh F003 --merge</code>，把合并的待确认摘要原样附在末尾，说明“试用通过回复‘通过，合并’，发现问题直接说”。</li>
+            <li>同时运行 <code>sh swf/bin/approve.sh F003 --merge</code>，把合并的待确认摘要原样附在末尾，说明“试用通过回复‘通过，合并’，发现问题直接说”。</li>
             <li>你照着步骤启动系统，实际操作一遍。</li>
             <li>发现问题：直接描述。AI 在“进度”追加“试用反馈：第 1 次”，在“问题”逐条登记，核实后拟修复任务（编号顺延），用编号选项请你确认，再回到 P7；之前的审查、验证记录和报告都保留。</li>
             <li>修完照常判断复审、重新验证（手工只重做 <code>reverify_ac</code> 里的 AC），追加一节“试用反馈后的验收报告”，再请你试用。</li>
@@ -917,15 +917,15 @@ html:not(.js) .steps-grid { grid-template-columns: minmax(0, 760px); }
       <div>
         <b>规则</b>
         <a href="../AGENTS.md">AGENTS.md <small>常驻规则</small></a>
-        <a href="guide.md">swf/guide.md <small>细则索引</small></a>
-        <a href="prompts.md">swf/prompts.md <small>P0–P17 提示词</small></a>
+        <a href="guide.md">swf/guide/README.md <small>细则索引</small></a>
+        <a href="prompts.md">swf/prompts/README.md <small>P0–P17 提示词</small></a>
         <a href="README.md">swf/README.md <small>流程总览</small></a>
       </div>
       <div>
         <b>常用命令</b>
-        <span><code>sh swf/status.sh</code> 看进度</span>
-        <span><code>sh swf/doctor.sh</code> 一键体检</span>
-        <span><code>sh swf/guide.sh 4.8</code> 只看一节</span>
+        <span><code>sh swf/bin/status.sh</code> 看进度</span>
+        <span><code>sh swf/bin/doctor.sh</code> 一键体检</span>
+        <span><code>sh swf/bin/guide.sh 4.8</code> 只看一节</span>
       </div>
     </div>
     <div class="foot-mark">SWF<span>Super Intelligence Workflow</span></div>
@@ -968,7 +968,7 @@ html:not(.js) .steps-grid { grid-template-columns: minmax(0, 760px); }
       { t: "}", s: 1 }
     ]},
     local: { path: ".swf.local.md", lines: [
-      { t: "# 本机个人工作流配置（由 swf/local.example.md 生成，不入 Git，可自由修改）", s: 2 },
+      { t: "# 本机个人工作流配置（由 swf/guide/local.example.md 生成，不入 Git，可自由修改）", s: 2 },
       { t: "", s: 2 },
       { t: "subagent: auto          # 工具有子代理能力就用", s: 2 },
       { t: "review_mode: auto       # 能派子代理就派只读子代理审查", s: 2 },
@@ -1009,7 +1009,7 @@ html:not(.js) .steps-grid { grid-template-columns: minmax(0, 760px); }
       { t: "├─ CLAUDE.md  GEMINI.md            SWF", s: 2 },
       { t: "├─ swf/                           SWF，升级时整体覆盖", s: 2 },
       { t: "├─ docs/inputs/README.md          项目", s: 2 },
-      { t: "├─ docs/inputs/ui/exact/          项目（--with-ui）", s: 2 },
+      { t: "├─ docs/inputs/ui/exact/          项目", s: 2 },
       { t: "├─ docs/features/                 项目", s: 2 },
       { t: "├─ scripts/project-checks.sh      项目", s: 2 },
       { t: "├─ .claude/settings.json          项目", s: 2 },
@@ -1135,7 +1135,7 @@ html:not(.js) .steps-grid { grid-template-columns: minmax(0, 760px); }
     apDocs: { path: "docs/approvals/docs.md", lines: [
       { t: "# 批准记录", s: 5 },
       { t: "", s: 5 },
-      { t: "由 swf/approve.sh 根据开发者的确认生成，只追加，不手工修改。", s: 5 },
+      { t: "由 swf/bin/approve.sh 根据开发者的确认生成，只追加，不手工修改。", s: 5 },
       { t: "", s: 5 },
       { t: "- 2026-11-03 10:14 | doc | docs/open-questions.md | 3f9a1c07… | 李工 | 对话确认：确认，Q2 先按临时方案", s: 5, y: "确认，Q2 先按临时方案" },
       { t: "- 2026-11-04 16:20 | doc | docs/project.md | 5d0e81a2… | 李工 | 对话确认：整体采用", s: 6, y: "整体采用" },
@@ -1144,7 +1144,7 @@ html:not(.js) .steps-grid { grid-template-columns: minmax(0, 760px); }
     apF: { path: "docs/approvals/F003.md", lines: [
       { t: "# 批准记录", s: 9 },
       { t: "", s: 9 },
-      { t: "由 swf/approve.sh 根据开发者的确认生成，只追加，不手工修改。", s: 9 },
+      { t: "由 swf/bin/approve.sh 根据开发者的确认生成，只追加，不手工修改。", s: 9 },
       { t: "", s: 9 },
       { t: "- 2026-11-20 09:41 | feature | F003 | 6f1d93ab… | 李工 | 对话确认：确认", s: 9, y: "确认" },
       { t: "- 2026-11-21 17:05 | merge | F003 | c58d9134… | 李工 | 对话确认：通过，合并", s: 14, y: "通过，合并" }
@@ -1174,21 +1174,21 @@ html:not(.js) .steps-grid { grid-template-columns: minmax(0, 760px); }
   /* 终端：每步执行的命令与关键输出（$ 开头是命令，# 开头是说明） */
   var TERM = [
     [["# Claude Code 会话里依次输入"], ["/plugin marketplace add WANGXU-SU/super-intelligence-workflow"], ["# 添加后，/plugin 的市场列表里多了 swf"], ["/plugin install super-intelligence-workflow@swf"], ["# 选择用户级安装，6 个 Skill 和会话钩子一起装上"], ["# 其他工具同理，例如"], ["$ codex plugin marketplace add WANGXU-SU/super-intelligence-workflow"], ["$ codex plugin add super-intelligence-workflow@swf"], ["$ gemini extensions install https://github.com/WANGXU-SU/super-intelligence-workflow"]],
-    [["# 以后在已接入的项目里新开会话，钩子的输出交给 AI"], ["[SWF] 本项目使用 SWF 工作流，会话开始时已自动运行 sh swf/status.sh，输出如下（本轮无需重复运行）："], ["branch: main"], ["stage: A 准备材料"], ["next_skill: swf-2-plan"], ["next_prompt: P1"], ["summary: 阶段 A 准备材料｜尚无需求材料｜下一步：把需求材料放进 docs/inputs/ 后梳理需求"], ["[SWF] 还没读过 AGENTS.md 时先完整阅读……把上面的 summary 一行告诉开发者，再按 stage 与 next_skill / next_prompt / next_hint 说明下一步"]],
+    [["# 以后在已接入的项目里新开会话，钩子的输出交给 AI"], ["[SWF] 本项目使用 SWF 工作流，会话开始时已自动运行 sh swf/bin/status.sh，输出如下（本轮无需重复运行）："], ["branch: main"], ["stage: A 准备材料"], ["next_skill: swf-2-plan"], ["next_prompt: P1"], ["summary: 阶段 A 准备材料｜尚无需求材料｜下一步：把需求材料放进 docs/inputs/ 后梳理需求"], ["[SWF] 还没读过 AGENTS.md 时先完整阅读……把上面的 summary 一行告诉开发者，再按 stage 与 next_skill / next_prompt / next_hint 说明下一步"]],
     [["# 你说：现在到哪了", "现在到哪了"], ["$ sh <插件目录>/skills/swf-1-session/scripts/onboard.sh"], ["[install] 已安装 swf/（版本 0.12.0）"], ["[install] 已生成 AGENTS.md"], ["[install] 已生成 CLAUDE.md"], ["[install] 已生成 GEMINI.md"], ["[init] 已生成 docs/inputs/README.md"], ["[init] 已生成 scripts/project-checks.sh（项目专属门禁骨架）"], ["[init] 已生成 .swf.local.md（仅本机生效，已由 .gitignore 忽略）"], ["[init] 已在 .gitignore 追加 spike/"], ["[init] 已在 .gitignore 追加 .swf.local.md"], ["[init] 已生成 .claude/settings.json（Claude Code 中禁止用编辑工具修改 docs/approvals/）"], ["[init] 已启用提交钩子：core.hooksPath = swf/hooks"], ["[init] 初始化完成。"], ["onboard: installed 0.12.0"]],
-    [["$ git status --short"], ["?? .claude/  .gitattributes  .gitignore"], ["?? AGENTS.md  CLAUDE.md  GEMINI.md"], ["?? docs/  scripts/  swf/"], ["# 你选：提交", "提交"], ["$ git commit -m \"chore: 初始化工作流与项目目录\""], ["$ sh swf/status.sh"], ["hooks: enabled"], ["stage: A 准备材料"], ["detail: docs/inputs/ 下暂无需求材料（除 README.md 外）"], ["next_skill: swf-2-plan"], ["next_prompt: P1"], ["summary: 阶段 A 准备材料｜尚无需求材料｜下一步：把需求材料放进 docs/inputs/ 后梳理需求；没有现成材料时可以直接开始访谈"]],
-    [["$ ls docs/inputs"], ["README.md  会议纪要-2026-10-30.md  需求说明书-2026-10-28.pdf  ui/"], ["$ git commit -m \"docs: 添加需求材料\""], ["# 你说：继续", "继续"], ["$ sh swf/status.sh | tail -n 1"], ["summary: 阶段 B 梳理需求｜open-questions：缺失｜下一步：梳理需求并起草 docs/open-questions.md"]],
-    [["$ sh swf/export-questions.sh"], ["[export] 已导出 2 项（优先 1 项）到 docs/exports/open-questions-2026-11-03.md"], ["# 你逐项答完，回复：确认，Q2 先按临时方案"], ["$ sh swf/approve.sh docs/open-questions.md --chat 3f9a1c07 \"确认，Q2 先按临时方案\"", "确认，Q2 先按临时方案"], ["已批准并提交：approve: 确认 docs/open-questions.md"], ["下一步：docs/open-questions.md 已改为“已确认”（与批准记录同一次提交）"]],
-    [["# 你看完全部选型表，回复：整体采用"], ["$ sh swf/approve.sh docs/project.md --chat 5d0e81a2 \"整体采用\"", "整体采用"], ["已批准并提交：approve: 确认 docs/project.md"], ["下一步：docs/project.md 已改为“已确认”（与批准记录同一次提交）"]],
-    [["$ sh swf/approve.sh docs/backlog.md --chat a7c3e915 \"确认\"", "确认"], ["已批准并提交：approve: 确认 docs/backlog.md"], ["$ sh swf/status.sh | tail -n 1"], ["summary: 阶段 E 功能开发｜功能 0/5 已完成｜F001 工程脚手架（未开始）｜下一步：起草 F001 功能文件"]],
-    [["$ sh swf/check-feature.sh F003"], ["check: ok F003 通过机械检查（共 3 条验收标准）"], ["$ git commit -m \"docs: F003 起草功能文件，状态改为待确认\""], ["[main f4a7c90] docs: F003 起草功能文件，状态改为待确认"]],
-    [["$ sh swf/approve.sh F003"], ["==== 待确认：F003 用户登录（docs/features/F003-user-login.md，提交 f4a7c90）===="], ["【验收标准】共 3 条"], ["  AC1 输入正确的账号和密码，进入首页"], ["  AC2 密码连续输错 5 次，账号锁定 15 分钟，并提示剩余时间"], ["  AC3 锁定期间输入正确的密码，仍提示已锁定"], ["【任务】共 4 个"], ["批准后：脚本在同一次提交里把 backlog 中 F003 改为“开发中”，再从 main 拉出 feat/F003"], ["版本码：6f1d93ab"], ["$ sh swf/approve.sh F003 --chat 6f1d93ab \"确认\"", "确认"], ["已批准并提交：approve: F003 批准功能文件（3 条 AC）"], ["已拉出并切换到 feat/F003"]],
+    [["$ git status --short"], ["?? .claude/  .gitattributes  .gitignore"], ["?? AGENTS.md  CLAUDE.md  GEMINI.md"], ["?? docs/  scripts/  swf/"], ["# 你选：提交", "提交"], ["$ git commit -m \"chore: 初始化工作流与项目目录\""], ["$ sh swf/bin/status.sh"], ["hooks: enabled"], ["stage: A 准备材料"], ["detail: docs/inputs/ 下暂无需求材料（除 README.md 外）"], ["next_skill: swf-2-plan"], ["next_prompt: P1"], ["summary: 阶段 A 准备材料｜尚无需求材料｜下一步：把需求材料放进 docs/inputs/ 后梳理需求；没有现成材料时可以直接开始访谈"]],
+    [["$ ls docs/inputs"], ["README.md  会议纪要-2026-10-30.md  需求说明书-2026-10-28.pdf  ui/"], ["$ git commit -m \"docs: 添加需求材料\""], ["# 你说：继续", "继续"], ["$ sh swf/bin/status.sh | tail -n 1"], ["summary: 阶段 B 梳理需求｜open-questions：缺失｜下一步：梳理需求并起草 docs/open-questions.md"]],
+    [["$ sh swf/bin/export-questions.sh"], ["[export] 已导出 2 项（优先 1 项）到 docs/exports/open-questions-2026-11-03.md"], ["# 你逐项答完，回复：确认，Q2 先按临时方案"], ["$ sh swf/bin/approve.sh docs/open-questions.md --chat 3f9a1c07 \"确认，Q2 先按临时方案\"", "确认，Q2 先按临时方案"], ["已批准并提交：approve: 确认 docs/open-questions.md"], ["下一步：docs/open-questions.md 已改为“已确认”（与批准记录同一次提交）"]],
+    [["# 你看完全部选型表，回复：整体采用"], ["$ sh swf/bin/approve.sh docs/project.md --chat 5d0e81a2 \"整体采用\"", "整体采用"], ["已批准并提交：approve: 确认 docs/project.md"], ["下一步：docs/project.md 已改为“已确认”（与批准记录同一次提交）"]],
+    [["$ sh swf/bin/approve.sh docs/backlog.md --chat a7c3e915 \"确认\"", "确认"], ["已批准并提交：approve: 确认 docs/backlog.md"], ["$ sh swf/bin/status.sh | tail -n 1"], ["summary: 阶段 E 功能开发｜功能 0/5 已完成｜F001 工程脚手架（未开始）｜下一步：起草 F001 功能文件"]],
+    [["$ sh swf/bin/check-feature.sh F003"], ["check: ok F003 通过机械检查（共 3 条验收标准）"], ["$ git commit -m \"docs: F003 起草功能文件，状态改为待确认\""], ["[main f4a7c90] docs: F003 起草功能文件，状态改为待确认"]],
+    [["$ sh swf/bin/approve.sh F003"], ["==== 待确认：F003 用户登录（docs/features/F003-user-login.md，提交 f4a7c90）===="], ["【验收标准】共 3 条"], ["  AC1 输入正确的账号和密码，进入首页"], ["  AC2 密码连续输错 5 次，账号锁定 15 分钟，并提示剩余时间"], ["  AC3 锁定期间输入正确的密码，仍提示已锁定"], ["【任务】共 4 个"], ["批准后：脚本在同一次提交里把 backlog 中 F003 改为“开发中”，再从 main 拉出 feat/F003"], ["版本码：6f1d93ab"], ["$ sh swf/bin/approve.sh F003 --chat 6f1d93ab \"确认\"", "确认"], ["已批准并提交：approve: F003 批准功能文件（3 条 AC）"], ["已拉出并切换到 feat/F003"]],
     [["$ mvn -q test -Dtest='Login*'"], ["Tests run: 14, Failures: 0, Errors: 0, Skipped: 0"], ["$ git commit -m \"feat(auth): F003 失败计数与锁定\""], ["[feat/F003 3e91c77] feat(auth): F003 失败计数与锁定"], [" 4 files changed, 186 insertions(+)"], ["# 提交时 pre-commit 与 commit-msg 钩子自动检查，提交说明必须带 F003"]],
     [["# 只读子代理审查，不带编码时的上下文"], ["审查范围：git diff main...HEAD，9 个文件，+612 −14"], ["AC1  LoginController.java:31   LoginFlowTest.java:12"], ["AC2  LoginService.java:52      LoginLockTest.java:20"], ["AC3  LoginService.java:47      LoginLockTest.java:44"], ["# 主会话同时运行全量验证"], ["$ mvn -q verify"], ["Tests run: 31, Failures: 0, Errors: 0, Skipped: 0"]],
     [["# 先写复现测试，确认它失败"], ["$ mvn -q test -Dtest=LoginLockTest"], ["Tests run: 3, Failures: 1   并发 20 个请求，计数只到 17"], ["# 改用 INCR 原子计数后"], ["$ mvn -q test -Dtest=LoginLockTest"], ["Tests run: 3, Failures: 0, Errors: 0, Skipped: 0"]],
-    [["$ sh scripts/smoke-test.sh"], ["smoke  F001  健康检查 /actuator/health ............ 通过"], ["smoke  F003  AC1 登录后跳转 /home ................. 通过"], ["smoke  F003  AC2 第 5 次输错返回 423 并提示剩余时间 .. 通过"], ["$ sh swf/approve.sh F003 --merge"], ["==== 待确认：试用通过，合并 F003 用户登录 到 main（feat/F003，提交 c58d913）===="], ["批准后：脚本把批准记录提交在 feat/F003 上，然后切回 main，git merge --no-ff feat/F003 ……"], ["版本码：c58d9134"]],
-    [["# 你试用后回复：通过，合并"], ["$ sh swf/approve.sh F003 --merge --chat c58d9134 \"通过，合并\"", "通过，合并"], ["已批准并提交：approve: F003 试用通过，批准合并"]],
-    [["下一步：已合并到 main（merge --no-ff），F003 已标为“已完成”，feat/F003 已删除"], ["$ sh swf/status.sh"], ["stage: E 功能开发"], ["active_feature: F004 操作日志 (未开始)"], ["summary: 阶段 E 功能开发｜功能 3/5 已完成｜F004 操作日志（未开始）｜下一步：起草 F004 功能文件（先核对前置依赖已完成）"]]
+    [["$ sh scripts/smoke-test.sh"], ["smoke  F001  健康检查 /actuator/health ............ 通过"], ["smoke  F003  AC1 登录后跳转 /home ................. 通过"], ["smoke  F003  AC2 第 5 次输错返回 423 并提示剩余时间 .. 通过"], ["$ sh swf/bin/approve.sh F003 --merge"], ["==== 待确认：试用通过，合并 F003 用户登录 到 main（feat/F003，提交 c58d913）===="], ["批准后：脚本把批准记录提交在 feat/F003 上，然后切回 main，git merge --no-ff feat/F003 ……"], ["版本码：c58d9134"]],
+    [["# 你试用后回复：通过，合并"], ["$ sh swf/bin/approve.sh F003 --merge --chat c58d9134 \"通过，合并\"", "通过，合并"], ["已批准并提交：approve: F003 试用通过，批准合并"]],
+    [["下一步：已合并到 main（merge --no-ff），F003 已标为“已完成”，feat/F003 已删除"], ["$ sh swf/bin/status.sh"], ["stage: E 功能开发"], ["active_feature: F004 操作日志 (未开始)"], ["summary: 阶段 E 功能开发｜功能 3/5 已完成｜F004 操作日志（未开始）｜下一步：起草 F004 功能文件（先核对前置依赖已完成）"]]
   ];
 
   /* 每步的页签（第一个默认打开）与动到的文件 */

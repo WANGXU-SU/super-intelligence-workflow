@@ -1,5 +1,14 @@
 # 更新记录
 
+## 0.13.0
+
+来源：开发者在测试项目里看到设计图、标准目录都没生成，要加参数再跑一次才有；`swf/` 里 25 个文件平铺在一层，分不清哪些给人看、哪些是脚本。
+
+- **接入时一次建好全部目录**：`init.sh` 默认建好 `docs/inputs/ui/exact/`、`docs/inputs/ui/reference/`、`docs/standards/`、`docs/features/`、`docs/approvals/` 和 `scripts/`，空目录里放 `.gitkeep` 以便提交，用不到的就空着。去掉了 `--with-ui`、`--with-standards` 两个参数（安装脚本和 `init.sh` 仍接受，传了也不影响）。已接入的项目升级时会自动补上缺的目录。
+- **`swf/` 按用途分组**：10 个脚本移到 `swf/bin/`，所以命令变成 `sh swf/bin/status.sh`、`sh swf/bin/approve.sh` 这样；提示词索引 `swf/prompts.md` 改为 `swf/prompts/README.md`，手册索引 `swf/guide.md` 改为 `swf/guide/README.md`，个人配置模板 `swf/local.example.md` 移到 `swf/guide/local.example.md`。`swf/` 顶层只剩 `README.md`、`flow.html`、`VERSION` 和 `bin/`、`hooks/`、`prompts/`、`guide/` 四个目录。规则、提示词、Skill、钩子、测试里的路径都已改过来；提交钩子的位置 `swf/hooks/` 没变。
+- **升级兼容**：升级时 `swf/` 整体替换，旧位置的脚本不会留下；安装脚本和会话启动钩子同时认得新旧两种目录，还没升级的项目照常可用。升级之后请开新会话，免得 AI 还按旧路径运行脚本。
+- 测试：安装测试检查接入后各目录都已建好；接入测试模拟从旧目录结构升级，检查升级后脚本都在 `swf/bin/`、旧位置不留文件。
+
 ## 0.12.2
 
 来源：开发者反馈全量测试太慢。逐个文件计时后发现，时间主要花在 Windows 上启动进程：`status.sh` 和提交钩子每次运行都要起几十个进程（每个 `$(...)` 和管道都算），而测试里要反复提交、反复运行 `status.sh`。这一版减少了进程数，规则和输出都不变。

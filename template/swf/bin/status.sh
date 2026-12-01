@@ -1,16 +1,16 @@
 #!/bin/sh
 # 自动判断当前项目所处的工作流阶段（判定规则见 swf/guide/routing.md §10，只读，不切换分支）
-# 用法：sh swf/status.sh
+# 用法：sh swf/bin/status.sh
 # 末尾的 next_skill / next_prompt / next_hint / next_prompt_file 为按 swf/guide/routing.md §10 路由算出的下一步（没有对应项时为 -）
 
 set -eu
-# 以项目根目录（swf/ 的上一级）为准，在子目录中运行也不会误判
-cd "$(dirname "$0")/.." || exit 1
+# 以项目根目录（swf/bin/ 的上两级）为准，在子目录中运行也不会误判
+cd "$(dirname "$0")/../.." || exit 1
 
 if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   printf 'git_repo: no\nstage: A 准备材料\ndetail: 当前目录还不是 git 仓库\n'
-  printf 'next_skill: swf-1-session\nnext_prompt: P0\nnext_hint: 初始化项目（运行 sh swf/init.sh 并提交）\nnext_prompt_file: swf/prompts/P0.md\n'
-  printf 'summary: 阶段 A 准备材料｜尚未初始化 Git 仓库｜下一步：初始化项目（运行 sh swf/init.sh 并提交）\n'
+  printf 'next_skill: swf-1-session\nnext_prompt: P0\nnext_hint: 初始化项目（运行 sh swf/bin/init.sh 并提交）\nnext_prompt_file: swf/prompts/P0.md\n'
+  printf 'summary: 阶段 A 准备材料｜尚未初始化 Git 仓库｜下一步：初始化项目（运行 sh swf/bin/init.sh 并提交）\n'
   exit 0
 fi
 
@@ -58,19 +58,19 @@ doc_status() {
   fi
 }
 
-# 批准记录（swf/approve.sh 在开发者确认后写入，AGENTS.md §1）：取最后一条匹配记录的第 4 列（指纹或提交）
+# 批准记录（swf/bin/approve.sh 在开发者确认后写入，AGENTS.md §1）：取最后一条匹配记录的第 4 列（指纹或提交）
 # appr_from <内容> <类型正则> [对象]
 appr_from() {
   printf '%s\n' "$1" | awk -F' [|] ' -v k="$2" -v t="${3:-}" '/^- / && $2 ~ ("^(" k ")$") && (t == "" || $3 == t) { h = $4 } END { print h }'
 }
-fp() { printf '%s\n' "$2" | sh swf/approval-hash.sh "$1"; }
-APPROVE_CMD="sh swf/approve.sh"
+fp() { printf '%s\n' "$2" | sh swf/bin/approval-hash.sh "$1"; }
+APPROVE_CMD="sh swf/bin/approve.sh"
 
 # 输出下一步与一行给人看的进度（summary）；钩子未启用时优先提示初始化
 SUMMARY=""
 next_step() {
-  if [ "$HOOKS_STATE" = "disabled" ] && [ -f swf/init.sh ]; then
-    set -- swf-1-session P0 "先运行 sh swf/init.sh 启用钩子，再$3"
+  if [ "$HOOKS_STATE" = "disabled" ] && [ -f swf/bin/init.sh ]; then
+    set -- swf-1-session P0 "先运行 sh swf/bin/init.sh 启用钩子，再$3"
   elif [ "$HAS_MAIN" -eq 0 ] && [ "$BRANCH" != "main" ]; then
     set -- "$1" "$2" "仓库没有 main 分支（SWF 的核心文档、功能分支与合并都以 main 为准），先请开发者决定是否改名（如 git branch -m $BRANCH main），再$3"
   elif [ -n "$UNCOMMITTED_DOCS" ]; then

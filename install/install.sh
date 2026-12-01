@@ -1,6 +1,6 @@
 #!/bin/sh
 # SWF 安装 / 升级脚本（幂等）：把 template/ 复制进目标项目，并按需分发 skills/。
-# 用法：sh install/install.sh <目标项目目录> [--tools claude,codex,cursor,gemini,copilot] [--force] [--with-standards] [--with-ui]
+# 用法：sh install/install.sh <目标项目目录> [--tools claude,codex,cursor,gemini,copilot] [--force]
 #       sh install/install.sh --user [--link] [--tools all|claude,codex,gemini,cursor,copilot]
 #         用户级安装 Skill；未指定 --tools 时在终端中交互选择（可选全部），非交互环境默认全部。--link 改为链接到本仓库 skills/，之后改仓库即对所有工具生效；
 #         不加 --link 时复制，并在 swf-1-session/swf-dist/ 附带发布包供自动接入项目。
@@ -15,7 +15,6 @@ FORCE=0
 USER_MODE=0
 LINK=0
 UNINSTALL=0
-INIT_ARGS=""
 
 is_windows() { case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) return 0 ;; esac; return 1; }
 
@@ -57,7 +56,7 @@ while [ $# -gt 0 ]; do
     --user) USER_MODE=1; shift ;;
     --link) LINK=1; shift ;;
     --uninstall) UNINSTALL=1; shift ;;
-    --with-standards|--with-ui) INIT_ARGS="$INIT_ARGS $1"; shift ;;
+    --with-standards|--with-ui) shift ;;  # 旧版参数：init.sh 现在默认建好全部目录，传了也不影响
     -h|--help) sed -n '2,7p' "$0"; exit 0 ;;
     *)
       if [ -z "$TARGET" ]; then TARGET="$1"; shift
@@ -219,12 +218,12 @@ fi
 if ! (cd "$TARGET" && git rev-parse --is-inside-work-tree >/dev/null 2>&1) && [ -n "$(ls -A "$TARGET")" ]; then
   stop "目标不是 Git 仓库且目录非空（$TARGET），请先确认这是项目根目录并执行 git init，或在空目录中安装"
 fi
-# swf/ 会被整体替换：已有的 swf/ 不是 SWF 生成的（缺少 swf/VERSION 与 swf/status.sh）时停止；
+# swf/ 会被整体替换：已有的 swf/ 不是 SWF 生成的（缺少 swf/VERSION，或者 swf/bin/status.sh 与 0.13.0 之前的 swf/status.sh 都没有）时停止；
 # 加 --force 时先改名备份为 swf.swf-bak/，备份已存在则停止，绝不覆盖旧备份
 SWF_BAK=""
 if [ -e "$TARGET/swf" ] || [ -L "$TARGET/swf" ]; then
-  if [ ! -f "$TARGET/swf/VERSION" ] || [ ! -f "$TARGET/swf/status.sh" ]; then
-    [ "$FORCE" -eq 1 ] || stop "已有 swf/ 但不是 SWF 生成的（缺少 swf/VERSION 或 swf/status.sh），未改动任何文件；请先改名或移走，确需替换加 --force（会先备份为 swf.swf-bak/）"
+  if [ ! -f "$TARGET/swf/VERSION" ] || { [ ! -f "$TARGET/swf/bin/status.sh" ] && [ ! -f "$TARGET/swf/status.sh" ]; }; then
+    [ "$FORCE" -eq 1 ] || stop "已有 swf/ 但不是 SWF 生成的（缺少 swf/VERSION 或 swf/bin/status.sh），未改动任何文件；请先改名或移走，确需替换加 --force（会先备份为 swf.swf-bak/）"
     [ ! -e "$TARGET/swf.swf-bak" ] && [ ! -L "$TARGET/swf.swf-bak" ] || stop "已有 swf.swf-bak，为免覆盖旧备份已停止，请先处理它"
     SWF_BAK=1
   fi
@@ -303,5 +302,5 @@ fi
 
 # 5. 运行项目初始化（生成 docs/、scripts/project-checks.sh、.swf.local.md 并启用钩子）
 # shellcheck disable=SC2086
-(cd "$TARGET" && sh swf/init.sh $INIT_ARGS)
-printf '[install] 完成。下一步：在项目中让 AI 运行 sh swf/status.sh（或调用 swf-1-session）。\n'
+(cd "$TARGET" && sh swf/bin/init.sh)
+printf '[install] 完成。下一步：在项目中让 AI 运行 sh swf/bin/status.sh（或调用 swf-1-session）。\n'

@@ -1,7 +1,7 @@
 # Run an SWF shell script from Windows PowerShell with the sh.exe bundled in Git for Windows.
 # Use this when PowerShell cannot find `sh` (Git's sh is usually not on PATH, and `bash` may be WSL).
-# Usage: powershell -NoProfile -File swf/sh.ps1 swf/status.sh
-#        powershell -NoProfile -File swf/sh.ps1 swf/init.sh --with-ui
+# Usage: powershell -NoProfile -File swf/bin/sh.ps1 swf/bin/status.sh
+#        powershell -NoProfile -File swf/bin/sh.ps1 swf/bin/doctor.sh
 # Keep this file ASCII-only: Windows PowerShell 5.1 reads BOM-less files in the system code page.
 $ErrorActionPreference = 'Stop'
 if ($args.Count -lt 1) { throw 'usage: sh.ps1 <script.sh> [args...]' }

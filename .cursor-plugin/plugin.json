@@ -1,7 +1,7 @@
 {
   "name": "super-intelligence-workflow",
   "displayName": "SWF",
-  "version": "0.12.2",
+  "version": "0.13.0",
   "description": "Super Intelligence Workflow（SWF）：给单人或小团队与 AI 用的阶段化开发流程（需求 → 技术方案 → 功能清单 → 逐个功能开发、审查、验证、验收），关键规则由 Git 钩子强制检查，可在多种 AI 编码工具中使用。",
   "author": { "name": "wangxu" },
   "homepage": "https://github.com/WANGXU-SU/super-intelligence-workflow",

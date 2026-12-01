@@ -1,17 +1,17 @@
 #!/bin/sh
 # 开发前文档检查（只读，swf/guide/feature.md §4.6）：功能文件起草完成后、开发者确认（P6）前运行。
-# 用法：sh swf/check-feature.sh Fxxx
+# 用法：sh swf/bin/check-feature.sh Fxxx
 # 输出每行以 "check: " 开头：error（必须先修）/ warn（建议修）/ ok；存在 error 时退出码为 1。
 # 只做能机械判断的部分；验收标准是否可验证、范围是否与需求一致等语义检查由 AI 按 §4.6 完成。
 
 set -eu
-# 以项目根目录（swf/ 的上一级）为准，在子目录中运行也能找到功能文件
-cd "$(dirname "$0")/.." || exit 1
+# 以项目根目录（swf/bin/ 的上两级）为准，在子目录中运行也能找到功能文件
+cd "$(dirname "$0")/../.." || exit 1
 
 FID=${1:-}
 case "$FID" in
   F[0-9]*) ;;
-  *) printf 'check: error 用法：sh swf/check-feature.sh Fxxx\n'; exit 2 ;;
+  *) printf 'check: error 用法：sh swf/bin/check-feature.sh Fxxx\n'; exit 2 ;;
 esac
 
 ERR=0

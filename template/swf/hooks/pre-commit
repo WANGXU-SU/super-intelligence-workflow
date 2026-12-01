@@ -1,6 +1,6 @@
 #!/bin/sh
 # 通用提交前检查钩子（AGENTS.md §5）
-# 随 swf/ 一起复制到项目中，运行 sh swf/init.sh 时自动启用。
+# 随 swf/ 一起复制到项目中，运行 sh swf/bin/init.sh 时自动启用。
 # 项目专属检查（红线、快速验证）放到仓库外部的 scripts/project-checks.sh（与 swf/ 解耦）。
 
 set -eu
@@ -135,7 +135,7 @@ lost_line() {
     END { j = 1; for (i = 1; i <= n; i++) { while (j <= m && index(new[j], old[i]) != 1) j++; if (j > m) { print old[i]; exit } j++ } }' "$1" "$2"
 }
 
-# 批准记录（swf/approve.sh 在开发者确认后写入，AGENTS.md §1）：取暂存区中最后一条匹配记录的第 4 列（指纹或提交）
+# 批准记录（swf/bin/approve.sh 在开发者确认后写入，AGENTS.md §1）：取暂存区中最后一条匹配记录的第 4 列（指纹或提交）
 # appr_last <记录文件> <类型正则> [对象]
 appr_last() {
   git show ":$1" 2>/dev/null | awk -F' [|] ' -v k="$2" -v t="${3:-}" '
@@ -152,7 +152,7 @@ appr_added() {
   git show ":$1" 2>/dev/null | LC_ALL=C tr -d '\r' | awk -F' [|] ' -v n="$old_n" -v k="$2" '
     NR > n && /^- / && $2 ~ ("^(" k ")$") { h = $4 } END { print h }'
 }
-staged_hash() { git show ":$2" | sh swf/approval-hash.sh "$1"; }
+staged_hash() { git show ":$2" | sh swf/bin/approval-hash.sh "$1"; }
 mark_count() { fsec 变更记录 | grep -c "$1" || true; }
 
 OLDIFS=$IFS
@@ -240,7 +240,7 @@ $BAD_WORD
       FID_OF=$(basename "$ffile" | sed 's/^\(F[0-9][0-9]*\).*/\1/')
       APPROVED=$(appr_last "docs/approvals/$FID_OF.md" 'feature|change')
       if [ "$IN_MERGE" -eq 0 ] && [ -n "$APPROVED" ]; then
-        CUR=$(printf '%s\n' "$NEW_CONTENT" | sh swf/approval-hash.sh feature)
+        CUR=$(printf '%s\n' "$NEW_CONTENT" | sh swf/bin/approval-hash.sh feature)
         NEW_PEND=$(printf '%s\n' "$NEW_CONTENT" | mark_count '（待确认）')
         NEW_OK=$(printf '%s\n' "$NEW_CONTENT" | mark_count '（已确认）')
         OLD_OK=0
@@ -248,9 +248,9 @@ $BAD_WORD
           OLD_OK=$(git show "HEAD:$ffile" 2>/dev/null | LC_ALL=C tr -d '\r' | mark_count '（已确认）')
         fi
         if [ "$NEW_OK" -gt "$OLD_OK" ] && [ "$(appr_added "docs/approvals/$FID_OF.md" change)" != "$CUR" ]; then
-          fail "$ffile 把变更标为“（已确认）”，但这次提交里没有开发者对当前版本的变更批准（AGENTS.md §1）→ 不要手工改标记：运行 sh swf/approve.sh $FID_OF --change 把待确认的变更给开发者看，开发者确认后用 --chat 记录，脚本会在同一次提交里把“（待确认）”改为“（已确认）”；AI 不得替开发者确认"
+          fail "$ffile 把变更标为“（已确认）”，但这次提交里没有开发者对当前版本的变更批准（AGENTS.md §1）→ 不要手工改标记：运行 sh swf/bin/approve.sh $FID_OF --change 把待确认的变更给开发者看，开发者确认后用 --chat 记录，脚本会在同一次提交里把“（待确认）”改为“（已确认）”；AI 不得替开发者确认"
         elif [ "$CUR" != "$APPROVED" ] && [ "$NEW_PEND" -eq 0 ]; then
-          fail "$ffile 的“要做什么 / 验收标准 / 方案”与开发者批准的版本不一致，变更记录里却没有“（待确认）”的项（AGENTS.md §1）→ 在变更记录中登记这次改动并标“（待确认）”，再请开发者运行 sh swf/approve.sh $FID_OF --change"
+          fail "$ffile 的“要做什么 / 验收标准 / 方案”与开发者批准的版本不一致，变更记录里却没有“（待确认）”的项（AGENTS.md §1）→ 在变更记录中登记这次改动并标“（待确认）”，再请开发者运行 sh swf/bin/approve.sh $FID_OF --change"
         fi
       fi
       ;;
@@ -271,7 +271,7 @@ $NON_DOCS
 done
 IFS=$OLDIFS
 
-# 7. 确认权（AGENTS.md §1）：关键状态只有在开发者于终端批准（swf/approve.sh）之后才能改，钩子只认批准记录
+# 7. 确认权（AGENTS.md §1）：关键状态只有在开发者于终端批准（swf/bin/approve.sh）之后才能改，钩子只认批准记录
 # 7.1 批准记录只追加，新增的行必须是 approve.sh 写出的格式
 AFILES=""
 case "$NL$STAGED_ALL" in
@@ -294,7 +294,7 @@ for af in $AFILES; do
   BAD_A=$(printf '%s\n' "$NEW_A" | awk -v skip="$(printf '%s\n' "$OLD_A" | grep -c '^- ' || true)" '
     /^- / { n++; if (n <= skip) next
       if ($0 !~ /^- [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] [0-9:]+ [|] (feature|change|merge|doc) [|] [^|]+ [|] [0-9a-f]+ [|] /) print }')
-  [ -z "$BAD_A" ] || fail "批准记录 $af 中有格式不对的行（只能由开发者运行 swf/approve.sh 写入）：
+  [ -z "$BAD_A" ] || fail "批准记录 $af 中有格式不对的行（只能由开发者运行 swf/bin/approve.sh 写入）：
 $BAD_A"
 done
 
@@ -309,7 +309,7 @@ for doc in docs/open-questions.md docs/project.md docs/backlog.md; do
   fi
   [ "$OLD_ST" != "已确认" ] || continue
   if [ "$(appr_last docs/approvals/docs.md doc "$doc")" != "$(staged_hash doc "$doc")" ]; then
-    fail "$doc 改为“已确认”需要开发者先批准当前内容（AGENTS.md §1）→ 运行 sh swf/approve.sh $doc 把待确认内容给开发者看，开发者确认后用 --chat 记录批准，脚本会在同一次提交里改状态（不要手工改）；内容在批准后又改过的，要重新批准；AI 不得替开发者确认"
+    fail "$doc 改为“已确认”需要开发者先批准当前内容（AGENTS.md §1）→ 运行 sh swf/bin/approve.sh $doc 把待确认内容给开发者看，开发者确认后用 --chat 记录批准，脚本会在同一次提交里改状态（不要手工改）；内容在批准后又改过的，要重新批准；AI 不得替开发者确认"
   fi
 done
 
@@ -363,16 +363,16 @@ if in_list docs/backlog.md "$STAGED_FILES" && [ "$(git show :docs/backlog.md | d
           fail "docs/backlog.md 把 $bid 改为“开发中”，但找不到已暂存或已提交的 docs/features/$bid-*.md"
         elif [ "$(appr_last "docs/approvals/$bid.md" 'feature|change')" != "$(staged_hash feature "$bf")" ]; then
           if [ "$ost" = "阻塞" ]; then
-            fail "docs/backlog.md 把 $bid 从“阻塞”改为“开发中”，但开发者没有批准过当前的功能文件（AGENTS.md §1）→ 阻塞前还是设计中 / 待确认的，先恢复为阻塞前的状态（swf/guide/feature.md §4.3），审阅并运行 sh swf/approve.sh $bid 记录批准（脚本会改为开发中）；AI 不得替开发者确认"
+            fail "docs/backlog.md 把 $bid 从“阻塞”改为“开发中”，但开发者没有批准过当前的功能文件（AGENTS.md §1）→ 阻塞前还是设计中 / 待确认的，先恢复为阻塞前的状态（swf/guide/feature.md §4.3），审阅并运行 sh swf/bin/approve.sh $bid 记录批准（脚本会改为开发中）；AI 不得替开发者确认"
           else
-            fail "docs/backlog.md 把 $bid 改为“开发中”，但开发者还没有批准当前的功能文件（AGENTS.md §1）→ 运行 sh swf/approve.sh $bid 把待确认内容给开发者看，开发者确认后用 --chat 记录批准，脚本会在同一次提交里改状态（不要手工改）；批准后功能文件又改过的，要重新批准；AI 不得替开发者确认"
+            fail "docs/backlog.md 把 $bid 改为“开发中”，但开发者还没有批准当前的功能文件（AGENTS.md §1）→ 运行 sh swf/bin/approve.sh $bid 把待确认内容给开发者看，开发者确认后用 --chat 记录批准，脚本会在同一次提交里改状态（不要手工改）；批准后功能文件又改过的，要重新批准；AI 不得替开发者确认"
           fi
         fi
         ;;
       已完成)
         mc=$(appr_last "docs/approvals/$bid.md" merge)
         if [ -z "$mc" ]; then
-          fail "docs/backlog.md 把 $bid 改为“已完成”，但开发者还没有批准合并（AGENTS.md §1）→ 开发者说试用通过后，在 feat/$bid 上运行 sh swf/approve.sh $bid --merge 给开发者看待确认内容，开发者确认后用 --chat 记录批准，脚本会合并并标为已完成"
+          fail "docs/backlog.md 把 $bid 改为“已完成”，但开发者还没有批准合并（AGENTS.md §1）→ 开发者说试用通过后，在 feat/$bid 上运行 sh swf/bin/approve.sh $bid --merge 给开发者看待确认内容，开发者确认后用 --chat 记录批准，脚本会合并并标为已完成"
         elif ! merged_ok "$mc"; then
           fail "docs/backlog.md 把 $bid 改为“已完成”，但开发者批准合并的提交 $(printf '%.7s' "$mc") 还没有合进来，或者批准之后功能分支又有了新的提交 → 先 merge --no-ff 合并；批准后又改过代码的，请开发者重新试用并批准"
         fi

@@ -18,7 +18,7 @@ newgit() { mkdir -p "$1" && (cd "$1" && git init -q -b main); }
 newgit "$R/p1"
 run "$R/p1"
 expect_ok "空 Git 仓库自动接入" says "installed $(cat "$ROOT/VERSION")"
-expect_ok "接入后生成 AGENTS.md 与 swf/" test -f "$R/p1/AGENTS.md" -a -f "$R/p1/swf/status.sh"
+expect_ok "接入后生成 AGENTS.md 与 swf/" test -f "$R/p1/AGENTS.md" -a -f "$R/p1/swf/bin/status.sh"
 expect_ok "接入后钩子已启用" test "$(cd "$R/p1" && git config core.hooksPath)" = "swf/hooks"
 
 # 2. 子目录中运行：定位到仓库根，且再次运行为 present
@@ -55,8 +55,12 @@ printf '9.8.0\n' > "$R/p1/swf/VERSION"
 expect_ok "次版本不同标为 minor" says "upgrade-kind minor"
 printf '0.0.0\n' > "$R/p1/swf/VERSION"
 expect_ok "未加 --upgrade 不改动 swf/" grep -qx '0.0.0' "$R/p1/swf/VERSION"
+# 模拟 0.13.0 之前的目录：脚本平铺在 swf/ 下，索引是 swf/guide.md
+mv "$R/p1/swf/bin/"* "$R/p1/swf/" && rmdir "$R/p1/swf/bin" && mv "$R/p1/swf/guide/README.md" "$R/p1/swf/guide.md"
 run "$R/p1" --upgrade
 expect_ok "加 --upgrade 后完成升级" says "installed $(cat "$ROOT/VERSION")"
+expect_ok "从旧目录升级后脚本在 swf/bin/" test -f "$R/p1/swf/bin/status.sh"
+expect_ok "从旧目录升级后不留旧位置的脚本和索引" sh -c "test ! -e '$R/p1/swf/status.sh' && test ! -e '$R/p1/swf/guide.md'"
 
 # 3b. 项目比发布包新：只提示重装 Skill，--upgrade 被拒且不降级；按数字比较（0.10.0 > 0.9.0）
 printf '99.0.0\n' > "$R/p1/swf/VERSION"

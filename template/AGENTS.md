@@ -2,15 +2,15 @@
 
 > 本文件是常驻规则，对参与开发的人和 AI 编码工具都有约束力，与具体业务无关。接入方式：把 `AGENTS.md`、`CLAUDE.md`、`GEMINI.md` 与 `swf/` 放到项目根目录（或调用 `swf-1-session` 自动接入）。不会自动加载 `AGENTS.md` 的工具，仿照 `CLAUDE.md` 放一个转发文件即可。
 > **适用范围**：单人或小团队与 AI 串行开发。`main` 启用了分支保护时，合并（P13，`approve.sh --merge --record-only`）与小修复（P16）改为提 PR / MR。
-> **文档分工**：本文件只放必须常驻的规则与路由摘要，每条规则只在一处写。各步骤的具体做法在 `swf/prompts/Px.md`（一个提示词一个文件，只读当前那一份）；细则按章放在 `swf/guide/`（索引见 `swf/guide.md`）；给人看的流程总览见 `swf/README.md`。
+> **文档分工**：本文件只放必须常驻的规则与路由摘要，每条规则只在一处写。各步骤的具体做法在 `swf/prompts/Px.md`（一个提示词一个文件，只读当前那一份）；细则按章放在 `swf/guide/`（索引见 `swf/guide/README.md`）；给人看的流程总览见 `swf/README.md`。
 
 ## 0. 会话开始与阶段路由
 
 每个新会话开始时，按顺序做：
 
-1. 运行 `sh swf/status.sh`（只读，不切换分支）。会话启动钩子输出的 `[SWF]` 状态只能用于本会话**第一次**判断；之后再判断下一步（“继续”、调用或切换 Skill、有过提交或切换分支）都要重新运行。Windows PowerShell 找不到 `sh` 时，改用 `powershell -NoProfile -File swf/sh.ps1 swf/status.sh`，其他 `swf/*.sh` 脚本同理；不要用 `bash`，它可能指向 WSL。
+1. 运行 `sh swf/bin/status.sh`（只读，不切换分支）。会话启动钩子输出的 `[SWF]` 状态只能用于本会话**第一次**判断；之后再判断下一步（“继续”、调用或切换 Skill、有过提交或切换分支）都要重新运行。Windows PowerShell 找不到 `sh` 时，改用 `powershell -NoProfile -File swf/bin/sh.ps1 swf/bin/status.sh`，其他 `swf/bin/*.sh` 脚本同理；不要用 `bash`，它可能指向 WSL。
 2. 把输出中的 `summary` 一行原样告诉开发者。
-3. `dirty_files` 大于 0 时，先说明有未提交的改动；输出 `hooks: disabled`（如新克隆的仓库）时，先运行 `sh swf/init.sh`（可重复运行）；脚本出错或环境可疑时，运行 `sh swf/doctor.sh` 体检。
+3. `dirty_files` 大于 0 时，先说明有未提交的改动；输出 `hooks: disabled`（如新克隆的仓库）时，先运行 `sh swf/bin/init.sh`（可重复运行）；脚本出错或环境可疑时，运行 `sh swf/bin/doctor.sh` 体检。
 4. 以 `stage` 为当前阶段，以 `next_skill` / `next_prompt` / `next_hint` 为下一步，`next_prompt_file` 是要读的提示词文件。开发者明确指定了别的任务时，先做开发者指定的。
 
 阶段与下一步的判定规则见 `swf/guide/routing.md` §10。`status.sh` 无法运行时按该节人工判定；脚本输出与该节不一致时，以该节为准并告诉开发者。
@@ -28,7 +28,7 @@
 **Skill 的执行方式**（6 个 Skill 通用，各 Skill 只写接入检查、子步骤表与“必须停下”）：
 
 1. 按上面第 1 条取得当前状态，再按 Skill 的子步骤表选定子步骤，先告诉开发者“本次执行 Px（名称）”和判断依据（`status.sh` 的 `next_prompt` 可直接作为依据）；无法判定或与 `status.sh` 不符时，说明情况并请开发者选择，不要猜测。
-2. 打开 `swf/prompts/Px.md`，把其中对应的代码块作为本次指令执行。`{编号}`、`{slug}` 等占位符从调用参数、`docs/backlog.md` 或 `status.sh` 的输出补全，补不全时先询问。Px 引用的 `swf/guide/` 章节按需阅读：`sh swf/guide.sh 4.8` 只输出那一节，不必读整个文件。
+2. 打开 `swf/prompts/Px.md`，把其中对应的代码块作为本次指令执行。`{编号}`、`{slug}` 等占位符从调用参数、`docs/backlog.md` 或 `status.sh` 的输出补全，补不全时先询问。Px 引用的 `swf/guide/` 章节按需阅读：`sh swf/bin/guide.sh 4.8` 只输出那一节，不必读整个文件。
 3. **自动连续执行，仅在确认节点停下**：一个子步骤完成后，用一两行汇报结果；下一步不需要开发者确认就说明“接着执行 Px”直接继续（需要时切换 Skill）。功能进入“开发中”之后，P7 → P10 → P11 → P12（含验收报告）之间，只要没遇到确认节点就连续完成。确认节点是：
    - 需要开发者回答或审阅的地方（需求提问、草稿审阅、功能文件确认、§1 的四类关键确认）；
    - §2 第 5 条“必须停下”的情形；
@@ -39,10 +39,10 @@
 
 ## 1. 目录、状态与分支
 
-- **目录边界**：`AGENTS.md`、`CLAUDE.md`、`GEMINI.md` 与 `swf/` 是通用只读文件，升级时会整体覆盖，不要在其中写入项目或个人内容。项目文件在它们之外（`docs/`、`scripts/project-checks.sh`、`.swf.local.md` 等，清单见 `swf/README.md`）；`docs/approvals/` 只由 `swf/approve.sh` 写入。探索代码放 `spike/`，不入 Git。
+- **目录边界**：`AGENTS.md`、`CLAUDE.md`、`GEMINI.md` 与 `swf/` 是通用只读文件，升级时会整体覆盖，不要在其中写入项目或个人内容。项目文件在它们之外（`docs/`、`scripts/project-checks.sh`、`.swf.local.md` 等，清单见 `swf/README.md`）；`docs/approvals/` 只由 `swf/bin/approve.sh` 写入。探索代码放 `spike/`，不入 Git。
 - **状态与确认权**：三份核心文档的前 10 行内必须有单独一行 `状态：草稿` 或 `状态：已确认`。功能状态只记录在 `main` 的 `docs/backlog.md` 中。**只有开发者有确认权**；AI 修改状态须经开发者明确同意，并单独提交（下面四类关键确认由 `approve.sh` 在批准记录的同一次提交里改）。
-- **四类关键确认要经 `sh swf/approve.sh` 留下批准记录**（附内容指纹，状态变更由脚本在同一次提交里完成，不要手工改）：① 核心文档从“草稿”改为“已确认”；② 功能文件确认（“待确认”改为“开发中”）；③ 变更记录中的“（待确认）”改为“（已确认）”；④ 试用通过后合并（改为“已完成”）。
-  - **做法**（细则与窗口批准 `approval: window` 见 `swf/guide/confirm.md` §9.5）：在请开发者确认的那条回复里运行 `sh swf/approve.sh <对象>`，把输出的待确认摘要**原样**放进正文；开发者明确确认后运行 `… --chat <版本码> "<开发者的原话>"` 记录，脚本同时完成对应的状态变更（`swf/guide/confirm.md` §9.5 的表），再按脚本输出的“下一步”继续。只回复“继续”“好”或提了意见都不算确认；给开发者看过之后内容又改了，要重新给开发者看。
+- **四类关键确认要经 `sh swf/bin/approve.sh` 留下批准记录**（附内容指纹，状态变更由脚本在同一次提交里完成，不要手工改）：① 核心文档从“草稿”改为“已确认”；② 功能文件确认（“待确认”改为“开发中”）；③ 变更记录中的“（待确认）”改为“（已确认）”；④ 试用通过后合并（改为“已完成”）。
+  - **做法**（细则与窗口批准 `approval: window` 见 `swf/guide/confirm.md` §9.5）：在请开发者确认的那条回复里运行 `sh swf/bin/approve.sh <对象>`，把输出的待确认摘要**原样**放进正文；开发者明确确认后运行 `… --chat <版本码> "<开发者的原话>"` 记录，脚本同时完成对应的状态变更（`swf/guide/confirm.md` §9.5 的表），再按脚本输出的“下一步”继续。只回复“继续”“好”或提了意见都不算确认；给开发者看过之后内容又改了，要重新给开发者看。
   - **防越权**：`pre-commit` 只认 `docs/approvals/` 中与当前内容一致的批准记录。**AI 不得替开发者确认、不得在窗口中代答、不得编辑 `docs/approvals/`，批准前不得修改状态，不得自行修改 `approval` 设置。**
 - **分支边界**：阶段 A–D 的文档、功能文件的起草与确认、`docs/backlog.md` 的修改、`docs/open-questions.md` 的答复，都在 `main` 上提交。功能进入“开发中”后从 `main` 拉出 `feat/Fxxx`；**不得在功能分支上修改 `docs/backlog.md`**。开发中形成的新工程约定，在功能分支上写入 `docs/project.md`，随功能一起合并。切换分支前，工作区须保持干净（全部提交）。
 - **功能文件的记录只追加**：“进度”“审查记录”“验证记录”“验收报告”“问题”“变更记录”是事实记录，**只能追加，不能删除或改写**（写错了追加一行说明；问题解决后在原行末尾补“（已解决：……）”；变更经批准后由 `approve.sh --change` 把“（待确认）”改为“（已确认）”）。验收标准（AC）原文只能经变更记录修改并由开发者确认，验证结论写进“验证记录”。`pre-commit` 会逐项比对上一次提交并拦截删改。**已提交的记录也不得用 `git reset`、`commit --amend`、`rebase` 撤回或改写**；`status.sh` 报出 `dropped_records` 时，先如实告诉开发者，在“问题”中逐个登记提交号、撤回内容与原因后再继续。
@@ -68,7 +68,7 @@
 
 ## 3. 按工具能力选择做法
 
-会话开始时先读根目录的个人配置 `.swf.local.md`（可选，不入 Git，由 `sh swf/init.sh` 按 `swf/local.example.md` 生成），未配置的项按 `auto` 处理（**默认 `subagent: auto`：工具有子代理能力就用**；不想用时在 `.swf.local.md` 中改为 `off`）。**先看当前工具列表里有没有对应能力，不要试着调用不存在的工具**，再按下表选择做法，不必告诉开发者。`.swf.local.md` 中的“本机环境”一节记录本机工具的路径与生效配置，运行构建和测试命令时按它执行，不要改用默认路径。
+会话开始时先读根目录的个人配置 `.swf.local.md`（可选，不入 Git，由 `sh swf/bin/init.sh` 按 `swf/guide/local.example.md` 生成），未配置的项按 `auto` 处理（**默认 `subagent: auto`：工具有子代理能力就用**；不想用时在 `.swf.local.md` 中改为 `off`）。**先看当前工具列表里有没有对应能力，不要试着调用不存在的工具**，再按下表选择做法，不必告诉开发者。`.swf.local.md` 中的“本机环境”一节记录本机工具的路径与生效配置，运行构建和测试命令时按它执行，不要改用默认路径。
 
 | 场景 | 关闭子代理（`subagent: off`）或工具不支持 | 启用子代理（默认 `subagent: auto`，工具支持时） |
 |---|---|---|
@@ -105,4 +105,4 @@
 ## 5. 会话收尾（P14）与提交门禁
 
 - **会话收尾**：① 运行快速验证（不通过时，经开发者同意后撤回未提交的改动，不留下坏代码）→ ② 覆写功能文件的 `## 交接`（只保留最新一份），补全 `## 已排除尝试` → ③ 全部提交，保持工作区干净。
-- **提交门禁**：`sh swf/init.sh` 会启用 `swf/hooks/` 中的钩子（检查项与编写规范见 `swf/guide/hooks.md` §8）。`pre-commit` 拦截提交 `spike/`、在功能分支上改 `backlog.md`、状态行与状态列不合规、进度行写法不规范、记录被删改、未登记变更就改 AC、登记验证或验收报告的提交夹带代码，以及没有对应批准记录的四类关键确认；存在 `scripts/project-checks.sh` 时，含 `docs/` 以外改动的提交还会运行项目红线与快速检查。`commit-msg` 要求 `feat/Fxxx` 上的非合并提交首行包含 `Fxxx`。
+- **提交门禁**：`sh swf/bin/init.sh` 会启用 `swf/hooks/` 中的钩子（检查项与编写规范见 `swf/guide/hooks.md` §8）。`pre-commit` 拦截提交 `spike/`、在功能分支上改 `backlog.md`、状态行与状态列不合规、进度行写法不规范、记录被删改、未登记变更就改 AC、登记验证或验收报告的提交夹带代码，以及没有对应批准记录的四类关键确认；存在 `scripts/project-checks.sh` 时，含 `docs/` 以外改动的提交还会运行项目红线与快速检查。`commit-msg` 要求 `feat/Fxxx` 上的非合并提交首行包含 `Fxxx`。
