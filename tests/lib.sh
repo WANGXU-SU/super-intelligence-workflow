@@ -25,6 +25,12 @@ enter_new_repo() {
   git add -A && git commit -q -m "chore: init" >/dev/null 2>&1 || abort "初始提交失败"
 }
 
+# 可移植的就地修改：BSD / macOS 的 sed -i 必须带备份后缀，单行的 “/模式/a 文字” 也只有 GNU sed 认，测试里统一用这两个
+# sedi <sed 表达式> <文件>...：把 sed 的结果写回文件
+sedi() { _e=$1; shift; for _f in "$@"; do sed "$_e" "$_f" > "$_f.sedi" && mv "$_f.sedi" "$_f" || return 1; done; }
+# after_line <行首文字> <要插入的行> <文件>：在每一行以“行首文字”开头的行后面插入一行（按原文比较，不当正则）
+after_line() { P=$1 T=$2 awk 'index($0, ENVIRON["P"]) == 1 { print; print ENVIRON["T"]; next } { print }' "$3" > "$3.tmp" && mv "$3.tmp" "$3"; }
+
 ok() { PASS=$((PASS + 1)); printf '  通过：%s\n' "$1"; }
 ng() { FAIL=$((FAIL + 1)); printf '  失败：%s\n' "$1"; }
 

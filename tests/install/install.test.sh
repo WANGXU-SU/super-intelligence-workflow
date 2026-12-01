@@ -153,6 +153,20 @@ expect_fail "swf.swf-bak 已存在时停止，不覆盖旧备份" inst "$P6" --f
 expect_ok "旧备份与当前 swf/ 都不变" grep -q mine "$P6/swf.swf-bak/data.txt"
 expect_ok "当前非 SWF 的 swf/ 未被删除" grep -q mine2 "$P6/swf/data.txt"
 
+# Windows：install.ps1 能找到 Git 自带的 sh、中文输出不乱码；在交互式 PowerShell 里写 --tools claude,codex 会被拆成数组，要拼回逗号
+if command -v powershell.exe >/dev/null 2>&1 && command -v cygpath >/dev/null 2>&1; then
+  PS1=$(cygpath -w "$SRC/install/install.ps1")
+  P8="$R/p8"; mkdir -p "$P8" && (cd "$P8" && git init -q -b main)
+  powershell.exe -NoProfile -File "$PS1" "$(cygpath -w "$P8")" < /dev/null > "$R/out" 2>&1
+  expect_ok "install.ps1 安装到项目" test -f "$P8/swf/bin/status.sh"
+  expect_ok "install.ps1 的中文输出不乱码" sh -c "tr -d '\r' < '$R/out' | grep -q '已安装 swf/'"
+  powershell.exe -NoProfile -File "$PS1" "$(cygpath -w "$P8")" --tools foo < /dev/null > "$R/out" 2>&1; RC=$?
+  expect_ok "install.ps1 传入认不出的工具名时退出码为 2" test "$RC" -eq 2
+  P9="$R/p9"; mkdir -p "$P9" && (cd "$P9" && git init -q -b main)
+  powershell.exe -NoProfile -Command "& '$PS1' '$(cygpath -w "$P9")' --tools claude,codex" < /dev/null > "$R/out" 2>&1
+  expect_ok "交互式写法 --tools claude,codex 拼回逗号后两个工具都装上" test -d "$P9/.claude/skills/swf-1-session" -a -d "$P9/.agents/skills/swf-1-session"
+fi
+
 # 清理：先拆掉链接，再删除临时目录
 for d in "$R"/home*/.claude/skills "$R"/home*/.agents/skills; do
   for l in "$d"/swf-*; do [ -L "$l" ] && { MSYS2_ARG_CONV_EXCL="*" cmd /c rmdir "$(cygpath -w "$l" 2>/dev/null)" >/dev/null 2>&1 || rm -f "$l"; }; done

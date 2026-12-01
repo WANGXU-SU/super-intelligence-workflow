@@ -386,10 +386,14 @@ EOF
         printf 'code_after_review: %s\n' "${CODE_AFTER_REVIEW:-无}"
         # 已提交又被撤回的记录（AGENTS.md §1）：功能分支 reflog 中已不可达、改过功能文件、且功能文件里没写明提交号的提交。
         # 内容原样保留在分支上的不算（rebase 到新的 main、只改提交说明的 amend）：按 git patch-id 比对，分支上有同样改动的跳过
-        REACH_LIST=$(git rev-list "$FBRANCH" 2>/dev/null || true)
+        # 一次 rev-list 算出 reflog 里哪些提交已经不在分支上（原来要列出分支的全部历史再逐个比对，提交一多就慢）
+        REFLOG_LIST=$(git reflog show --format=%H "refs/heads/$FBRANCH" 2>/dev/null | awk '!s[$0]++' || true)
+        UNREACH_LIST=""
+        # shellcheck disable=SC2086
+        [ -z "$REFLOG_LIST" ] || UNREACH_LIST=$(git rev-list $REFLOG_LIST --not "$FBRANCH" 2>/dev/null || true)
         KEPT_IDS=""
-        for c in $(git reflog show --format=%H "refs/heads/$FBRANCH" 2>/dev/null | awk '!s[$0]++' || true); do
-          case "$REACH_LIST" in *"$c"*) continue ;; esac
+        for c in $REFLOG_LIST; do
+          case "$UNREACH_LIST" in *"$c"*) ;; *) continue ;; esac
           if [ -n "$(git diff-tree --root --no-commit-id --name-only -r "$c" -- "$FFILE" 2>/dev/null)" ]; then
             if [ -z "$KEPT_IDS" ]; then
               # 只算一次：功能分支自己的提交（main 存在时为 main..分支，否则最近 200 个）的补丁指纹

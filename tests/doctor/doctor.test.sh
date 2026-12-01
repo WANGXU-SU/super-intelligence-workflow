@@ -51,6 +51,13 @@ expect_ok "CRLF 的 .gitignore 不重复追加规则" test "$(wc -l < .gitignore
 doc
 expect_fail "CRLF 的 .gitignore 体检不误报缺规则" says "warn  .gitignore 缺少"
 git checkout -q -- .gitignore
+wcount() { sed -n 's/^doctor: 完成：.*，\([0-9]*\) 项建议处理（warn）$/\1/p' "$R/.doc"; }
+doc; W0=$(wcount)
+grep -v '^spike/$' .gitignore > .gitignore.tmp && mv .gitignore.tmp .gitignore
+doc
+expect_ok ".gitignore 缺了规则时体检提醒" says 'warn  .gitignore 缺少 "spike/"'
+expect_ok "缺规则的提醒计入建议处理的项数" test "$(wcount)" = "$((W0 + 1))"
+git checkout -q -- .gitignore
 
 # init.sh：补 “* text=auto” 时不能盖掉项目原有的规则；在子目录运行也以仓库根目录为准
 printf '*.dat -text\n' > .gitattributes

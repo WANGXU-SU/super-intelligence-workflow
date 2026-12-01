@@ -31,51 +31,61 @@ fi
 F=$FILES
 CONTENT=$(LC_ALL=C tr -d '\r' < "$F")
 
-# 取某个二级标题下的内容
-section() { printf '%s\n' "$CONTENT" | awk -v h="## $1" '/^```/ { fc = !fc } !fc && $0 == h { f = 1; next } !fc && /^## / { f = 0 } f'; }
-
-# 1. 必备章节
-for h in 要做什么 验收标准 方案 任务 进度 变更记录; do
-  printf '%s\n' "$CONTENT" | grep -qx "## $h" || err "缺少章节「## $h」"
-done
-
-# 2. 验收标准：至少一条，编号不重复
-ACS=$(section 验收标准 | sed -n 's/^- \[[ xX]\] \(AC[0-9][0-9]*\).*/\1/p')
-if [ -z "$ACS" ]; then
-  err "「验收标准」中没有 “- [ ] AC1 …” 格式的条目"
-else
-  DUP=$(printf '%s\n' "$ACS" | sort | uniq -d | tr '\n' ' ')
-  [ -z "$DUP" ] || err "验收标准编号重复：$DUP"
-  # AC 写可观察的行为：版本号、源码文件路径属于“方案”（§4.6），写进 AC 后升级依赖就成了改 AC
-  AC_LINES=$(section 验收标准 | grep -E '^- \[[ xX]\] AC[0-9]+' || true)
-  ac_ids() { sed -n 's/^- \[[ xX]\] \(AC[0-9][0-9]*\).*/\1/p' | tr '\n' ' '; }
-  VER=$(printf '%s\n' "$AC_LINES" | LC_ALL=C grep -E '[0-9]+\.[0-9]+\.[0-9]+' | ac_ids || true)
-  [ -z "$VER" ] || warn "以下验收标准写了版本号（版本写在“方案”里，AC 写可观察的行为）：$VER"
-  PATHS=$(printf '%s\n' "$AC_LINES" | LC_ALL=C grep -E '[A-Za-z0-9_-]+\.(java|kt|ts|tsx|js|vue|py|go|cs|xml|ya?ml|properties|sql)([^A-Za-z0-9]|$)' | ac_ids || true)
-  [ -z "$PATHS" ] || warn "以下验收标准写了源码或配置文件名（实现细节写在“方案”里）：$PATHS"
-  SELFTEST=$(printf '%s\n' "$AC_LINES" | grep -E '编写.*测试|测试(用例)?全部通过' | ac_ids || true)
-  [ -z "$SELFTEST" ] || warn "以下验收标准以“编写测试 / 测试通过”为内容（测试是验证方式，不单独算一条 AC）：$SELFTEST"
-fi
-
-# 3. 任务：至少一条，每条写明验证方式
-TASKS=$(section 任务 | grep -E '^- \[[ xX]\] T[0-9]+' || true)
-if [ -z "$TASKS" ]; then
-  err "「任务」中没有 “- [ ] T1 …” 格式的条目"
-else
-  NOVERIFY=$(printf '%s\n' "$TASKS" | grep -v '验证' | sed -n 's/^- \[[ xX]\] \(T[0-9][0-9]*\).*/\1/p' | tr '\n' ' ')
-  [ -z "$NOVERIFY" ] || err "以下任务没有写明验证方式：$NOVERIFY"
-fi
-
-# 4. 每条验收标准都要被至少一个任务覆盖（任务中写出 ACx，如“覆盖 AC1”）
-TASK_TEXT=$(section 任务)
-for ac in $ACS; do
-  printf '%s\n' "$TASK_TEXT" | LC_ALL=C grep -Eq "(^|[^A-Za-z0-9])${ac}([^A-Za-z0-9]|\$)" || err "$ac 没有对应的任务（在任务中写明“覆盖 $ac”）"
-done
-
-# 5. 模板占位符未替换（只写了编号、或以 … 占位的条目，以及 Fxxx）
-if printf '%s\n' "$CONTENT" | grep -qE '^- \[ \] (AC|T)[0-9]+ *(…|$)|^# Fxxx'; then
-  warn "仍有模板占位内容（只写了编号或以 … 占位的条目）"
-fi
+# 1–5 项在一个 awk 里读一遍功能文件完成（原来每一节、每条 AC 都要起几个进程）。输出“E<Tab>说明”“W<Tab>说明”，
+# 最后一行“N<Tab>AC 条数”。按“## 标题”分节，代码块（```）里的 ## 不算标题
+CHECKS=$(printf '%s\n' "$CONTENT" | LC_ALL=C awk '
+  function ids(arr, n,   i, o) { o = ""; for (i = 1; i <= n; i++) o = o arr[i] " "; return o }
+  { line[NR] = $0 }
+  # 1. 必备章节（整行等于“## 标题”即可）
+  { have[$0] = 1 }
+  /^```/ { fc = !fc }
+  !fc && /^## / { sec = $0; next }
+  sec == "## 验收标准" && match($0, /^- \[[ xX]\] AC[0-9]+/) {
+    id = substr($0, 7, RLENGTH - 6); acs[++na] = id; cnt[id]++
+    if ($0 ~ /[0-9]+\.[0-9]+\.[0-9]+/) ver[++nv] = id
+    if ($0 ~ /[A-Za-z0-9_-]+\.(java|kt|ts|tsx|js|vue|py|go|cs|xml|ya?ml|properties|sql)([^A-Za-z0-9]|$)/) pth[++np] = id
+    if ($0 ~ /编写.*测试|测试(用例)?全部通过/) slf[++ns] = id
+  }
+  sec == "## 任务" {
+    task_text = task_text $0 "\n"
+    if (match($0, /^- \[[ xX]\] T[0-9]+/)) { nt++; if (index($0, "验证") == 0) nov[++nn] = substr($0, 7, RLENGTH - 6) }
+  }
+  # 5. 模板占位符
+  /^- \[ \] (AC|T)[0-9]+ *(…|$)|^# Fxxx/ { placeholder = 1 }
+  END {
+    split("要做什么 验收标准 方案 任务 进度 变更记录", need, " ")
+    for (i = 1; i <= 6; i++) if (!(("## " need[i]) in have)) print "E\t缺少章节「## " need[i] "」"
+    if (!na) print "E\t「验收标准」中没有 “- [ ] AC1 …” 格式的条目"
+    else {
+      # 重复的编号按文字排序输出（与原来的 sort | uniq -d 一致）
+      nd = 0
+      for (id in cnt) if (cnt[id] > 1) dup[++nd] = id
+      for (i = 2; i <= nd; i++) { t = dup[i]; for (j = i - 1; j >= 1 && dup[j] > t; j--) dup[j + 1] = dup[j]; dup[j + 1] = t }
+      if (nd) print "E\t验收标准编号重复：" ids(dup, nd)
+      if (nv) print "W\t以下验收标准写了版本号（版本写在“方案”里，AC 写可观察的行为）：" ids(ver, nv)
+      if (np) print "W\t以下验收标准写了源码或配置文件名（实现细节写在“方案”里）：" ids(pth, np)
+      if (ns) print "W\t以下验收标准以“编写测试 / 测试通过”为内容（测试是验证方式，不单独算一条 AC）：" ids(slf, ns)
+    }
+    if (!nt) print "E\t「任务」中没有 “- [ ] T1 …” 格式的条目"
+    else if (nn) print "E\t以下任务没有写明验证方式：" ids(nov, nn)
+    # 4. 每条 AC 至少被一个任务覆盖（任务一节里出现 ACx，前后不能紧跟字母或数字）
+    for (i = 1; i <= na; i++)
+      if (task_text !~ ("(^|[^A-Za-z0-9])" acs[i] "([^A-Za-z0-9]|$)"))
+        print "E\t" acs[i] " 没有对应的任务（在任务中写明“覆盖 " acs[i] "”）"
+    if (placeholder) print "W\t仍有模板占位内容（只写了编号或以 … 占位的条目）"
+    print "N\t" na
+  }')
+NAC=0
+TAB=$(printf '\t')
+while IFS=$TAB read -r kind msg; do
+  case "$kind" in
+    E) err "$msg" ;;
+    W) warn "$msg" ;;
+    N) NAC=$msg ;;
+  esac
+done <<EOF
+$CHECKS
+EOF
 
 # 6. backlog 中的状态应为“设计中”或“待确认”
 if [ -f docs/backlog.md ]; then
@@ -105,5 +115,5 @@ if [ -f docs/backlog.md ]; then
   fi
 fi
 
-[ "$ERR" -eq 1 ] || printf 'check: ok %s 通过机械检查（共 %s 条验收标准）\n' "$FID" "$(printf '%s\n' "$ACS" | grep -c .)"
+[ "$ERR" -eq 1 ] || printf 'check: ok %s 通过机械检查（共 %s 条验收标准）\n' "$FID" "$NAC"
 exit "$ERR"

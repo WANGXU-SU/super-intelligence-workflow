@@ -17,45 +17,45 @@ good
 expect_ok "规范的功能文件通过检查" chk F001
 expect_ok "通过时输出 ok 与验收标准条数" says "ok F001 通过机械检查（共 2 条验收标准）"
 
-good; sed -i 's/^- \[ \] AC1/- [X] AC1/; s/^- \[ \] T1/- [X] T1/' "$FF"
+good; sedi 's/^- \[ \] AC1/- [X] AC1/; s/^- \[ \] T1/- [X] T1/' "$FF"
 chk F001
 expect_ok "大写 [X] 勾选的 AC 与任务同样识别" says "ok F001 通过机械检查（共 2 条验收标准）"
 
-good; sed -i 's/覆盖 AC1、AC2/覆盖 AC1/' "$FF"
+good; sedi 's/覆盖 AC1、AC2/覆盖 AC1/' "$FF"
 chk F001
 expect_ok "AC2 未被任务覆盖时报错" says "error AC2 没有对应的任务"
 
-good; sed -i 's/（覆盖 AC1；验证：单元测试）/（覆盖 AC1）/' "$FF"
+good; sedi 's/（覆盖 AC1；验证：单元测试）/（覆盖 AC1）/' "$FF"
 chk F001
 expect_ok "任务未写验证方式时报错" says "error 以下任务没有写明验证方式：T1"
 
-good; sed -i 's/覆盖 AC1、AC2/覆盖 AC10、AC2/; s/（覆盖 AC1；/（覆盖 AC12；/' "$FF"
+good; sedi 's/覆盖 AC1、AC2/覆盖 AC10、AC2/; s/（覆盖 AC1；/（覆盖 AC12；/' "$FF"
 chk F001
 expect_ok "AC10 / AC12 不算覆盖 AC1" says "error AC1 没有对应的任务"
 
 # AC 写可观察的行为：版本号、源码文件名、“编写测试”给出 warn（不阻断）
 good; chk F001
 expect_fail "规范的 AC 不给出 warn" says "warn"
-good; sed -i 's/选中日期后点导出，得到 xlsx/基于 Axios 1.6.8 在 src\/utils\/request.ts 中封装请求/' "$FF"
+good; sedi 's/选中日期后点导出，得到 xlsx/基于 Axios 1.6.8 在 src\/utils\/request.ts 中封装请求/' "$FF"
 chk F001
 expect_ok "AC 写了版本号时提醒" says "warn 以下验收标准写了版本号.*AC1"
 expect_ok "AC 写了源码文件名时提醒" says "warn 以下验收标准写了源码或配置文件名.*AC1"
 expect_ok "AC 里的实现细节只提醒、不阻断" chk F001
-good; sed -i 's/无数据时提示“暂无数据”/编写自动化测试并全部通过/' "$FF"
+good; sedi 's/无数据时提示“暂无数据”/编写自动化测试并全部通过/' "$FF"
 chk F001
 expect_ok "AC 以“编写测试”为内容时提醒" says "warn 以下验收标准以“编写测试 / 测试通过”为内容.*AC2"
-good; sed -i 's/选中日期后点导出，得到 xlsx/HTTP 1.1 下点导出得到 report.xlsx/' "$FF"
+good; sedi 's/选中日期后点导出，得到 xlsx/HTTP 1.1 下点导出得到 report.xlsx/' "$FF"
 chk F001
 expect_fail "两段的协议版本号与 xlsx 文件名不算实现细节" says "warn"
 
-good; sed -i '/^- \[ \] AC2/a - [ ] AC3' "$FF"
+good; after_line '- [ ] AC2' '- [ ] AC3' "$FF"
 chk F001
 expect_ok "只写编号的占位条目给出提醒" says "warn 仍有模板占位内容"
 
-good; sed -i '/^## 方案$/d' "$FF"
+good; sedi '/^## 方案$/d' "$FF"
 expect_fail "缺少必备章节时报错" chk F001
 
-good; sed -i 's/| 待确认 |/| 开发中 |/' docs/backlog.md
+good; sedi 's/| 待确认 |/| 开发中 |/' docs/backlog.md
 chk F001
 expect_ok "backlog 状态不是待确认时提醒" says "warn docs/backlog.md 中 F001 的状态"
 

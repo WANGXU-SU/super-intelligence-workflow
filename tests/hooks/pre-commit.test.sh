@@ -38,6 +38,7 @@ FF=docs/features/F001-b.md
 printf '# F001 甲\n\n## 验收标准\n- [ ] AC1 导出 xlsx\n\n## 任务\n- [x] T1 实现（覆盖 AC1；验证：单测）\n\n## 进度\n只追加，不修改\n- 任务：T1 完成\n- 代码审查：第 1 次，没有问题\n\n## 验证记录\n（实际验证时填写）\n\n## 审查记录\n### 第 1 次审查（2026-01-01，审查到提交 abc1234）\n没有问题。\n\n## 问题\n- 本地用内存数据库代替 PostgreSQL\n\n## 变更记录\n- 2026-01-01 方案变更：改用驱动 A（待确认）\n' > "$FF" && git add "$FF"
 expect_ok "规范的功能文件放行" git commit -q -m "docs: F001 功能文件"
 edit() { sed "$1" "$FF" > "$FF.tmp" && mv "$FF.tmp" "$FF" && git add "$FF"; }
+edit_after() { after_line "$1" "$2" "$FF" && git add "$FF"; }
 
 edit '/^- 代码审查：第 1 次/d'
 expect_fail "删除进度行被拒" git commit -q -m "docs: F001 删进度"
@@ -54,9 +55,9 @@ git reset -q --hard
 
 edit 's/^- 本地用内存数据库代替 PostgreSQL$/- 本地用内存数据库代替 PostgreSQL（已解决：改连真实 PostgreSQL）/; s/（待确认）$/（已确认）/; s/^（实际验证时填写）$/AC1：单测通过/'
 expect_ok "问题标已解决、待确认改为已确认、替换占位说明都放行" git commit -q -m "docs: F001 更新记录"
-edit '/^- 代码审查：第 1 次/a - 任务：T2 完成'
+edit_after '- 代码审查：第 1 次' '- 任务：T2 完成'
 expect_ok "追加进度行放行" git commit -q -m "docs: F001 追加进度"
-edit '/^只追加，不修改$/a ## 临时'
+edit_after '只追加，不修改' '## 临时'
 expect_fail "在进度中间插入标题（把原有记录划出进度一节）被拒" git commit -q -m "docs: F001 插标题"
 git reset -q --hard
 git config color.diff always
@@ -93,14 +94,14 @@ printf -- '- 2026-01-02 方案变更：AC1 补充真实环境（待确认）\n' 
 expect_ok "改写 AC 原文并新增变更记录放行" git commit -q -m "docs: F001 改 AC 并记录"
 
 # 登记实际验证或验收报告的提交里不能夹带代码
-edit '/^- 任务：T2 完成/a - 实际验证：第 1 次，全部通过'
+edit_after '- 任务：T2 完成' '- 实际验证：第 1 次，全部通过'
 echo 'code' > app.txt && git add app.txt
 expect_fail "登记实际验证时夹带代码被拒" git commit -q -m "feat: F001 验证并改代码"
 git reset -q app.txt && rm -f app.txt
 expect_ok "只登记实际验证放行" git commit -q -m "docs: F001 第 1 次实际验证"
 
 # status.sh 按“代码审查 / 实际验证 / 已处理审查”行的后半句判断下一步：新追加的这三类行必须用固定写法
-vocab() { git checkout -q -- "$FF"; edit "/^- 实际验证：第 1 次，全部通过/a $1"; }
+vocab() { git checkout -q -- "$FF"; edit_after '- 实际验证：第 1 次，全部通过' "$1"; }
 for bad in '- 代码审查：第 2 次，无问题' '- 实际验证：第 2 次,全部通过' '- 实际验证：第 2 次，全部验证通过' '- 已处理审查：第 2 次，已修复（只改了注释）'; do
   vocab "$bad"
   expect_fail "进度行写法不对被拒：$bad" git commit -q -m "docs: F001 进度"
@@ -112,13 +113,13 @@ for good in '- 代码审查：第 2 次，有 1 条必须改、2 条建议改' '
   git reset -q --hard HEAD~1
 done
 vocab '- 代码审查：第 2 次，无问题' && git commit -q --no-verify -m "docs: F001 旧版本写的进度" || abort "提交失败"
-edit '/^- 代码审查：第 2 次，无问题/a - 任务：T3 完成'
+edit_after '- 代码审查：第 2 次，无问题' '- 任务：T3 完成'
 expect_ok "已提交的旧写法不再检查，只查新追加的行" git commit -q -m "docs: F001 T3"
 git reset -q --hard HEAD~2
 
 # 撤回已提交的记录仍被 AGENTS.md §1 禁止，但 0.6.0 起钩子不再查 reflog，改由 status.sh 的 dropped_records 提醒（见 tests/status）
 git reset -q --hard HEAD~1
-edit '/^- 任务：T2 完成/a - 实际验证：第 1 次，中断（后端中途退出）'
+edit_after '- 任务：T2 完成' '- 实际验证：第 1 次，中断（后端中途退出）'
 expect_ok "撤回过提交后再提交功能文件，钩子不再拦截" git commit -q -m "docs: F001 第 1 次实际验证中断"
 git reset -q --hard
 git checkout -q main

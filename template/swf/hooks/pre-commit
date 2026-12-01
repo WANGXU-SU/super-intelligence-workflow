@@ -113,26 +113,40 @@ TMP_NEW="$GIT_DIR/swf-precommit-new"
 
 # 取某一节（## 标题）的内容，去掉行尾空白
 fsec() { awk -v h="## $1" '{ sub(/[ \t]+$/, "") } /^```/ { fc = !fc } !fc && $0 == h { f = 1; next } !fc && /^## / { f = 0 } f'; }
-# 记录类小节的规范化：去掉确认标记（“待确认”改为“已确认”是允许的），只保留需要保留的行。
-# 只跳过模板（含旧版模板）原有的占位行，按原文精确匹配：正文里的“……”“（子代理执行）”“无法复现”等仍受保护。
-# 跳过：空行；各节的占位说明（“（实际验证时……”“（P13 时……”“（代码审查……”“（开发过程中暴露的问题……”）；
-#   旧版“问题”一节的说明句；进度里的“只追加 / 仅追加”说明行；变更记录的模板示例行；“无”“（暂无）”这类空占位。
+# 记录只追加的检查（5.2）：一个 awk 读完新旧两份功能文件，逐节比对，原来要为每一节分别起七八个进程。
+# 检查的节：进度、审查记录、验证记录、实际验证、验收报告、问题、变更记录（按“## 标题”整行匹配，代码块里的 ## 不算）。
+# 规范化：去掉行尾空白和确认标记（“待确认”改为“已确认”是允许的），只跳过模板（含旧版模板）原有的占位行，按原文精确匹配：
+#   空行；各节的占位说明（“（实际验证时……”“（P13 时……”“（代码审查……”“（开发过程中暴露的问题……”）；旧版“问题”一节的说明句；
+#   进度里的“只追加 / 仅追加”说明行；变更记录的模板示例行；“无”“（暂无）”这类空占位。正文里的“……”“（子代理执行）”等仍受保护。
+# 旧内容的每一行都要按顺序出现在新内容中（允许在行尾追加文字，如“（已解决：……）”）；每一节输出第一条丢失的行：“节名<Tab>行”。
 # 正则里不在中文字符后直接用 ? 等量词（C 区域设置下量词只作用于最后一个字节），可选部分都写成分组。
-rec_norm() {
-  sed 's/（待确认）//g; s/（已确认）//g' | awk '
-    $0 == "" { next }
-    /^（(实际验证时|P13 时|代码审查|开发过程中暴露的问题)/ { next }
-    /^开发过程中暴露的问题、阻塞原因与待决(的)?疑问。$/ { next }
-    /^(只追加|仅追加)/ { next }
-    /^- 2026-01-01 需求变更 \/ 方案变更 \/ 缺陷修复/ { next }
-    /^(- )?(无|暂无|（无）|（暂无）)(。)?$/ { next }
-    { print }'
-}
-# 旧内容的每一行都要按顺序出现在新内容中（允许在行尾追加文字，如“（已解决：……）”）；输出第一条丢失的行
-lost_line() {
-  # 用 FILENAME 区分两个文件：旧内容为空时 NR == FNR 也会对第二个文件成立
-  awk 'FILENAME == ARGV[1] { old[++n] = $0; next } { new[++m] = $0 }
-    END { j = 1; for (i = 1; i <= n; i++) { while (j <= m && index(new[j], old[i]) != 1) j++; if (j > m) { print old[i]; exit } j++ } }' "$1" "$2"
+lost_records() {
+  awk -v list="进度 审查记录 验证记录 实际验证 验收报告 问题 变更记录" '
+    BEGIN { n = split(list, S, " "); for (i = 1; i <= n; i++) want["## " S[i]] = S[i] }
+    FNR == 1 { fc = 0; sec = ""; side = (FILENAME == ARGV[1]) ? "o" : "n" }
+    { sub(/[ \t]+$/, "") }
+    /^```/ { fc = !fc }
+    !fc && /^## / { sec = (($0) in want) ? want[$0] : ""; next }
+    sec == "" { next }
+    { l = $0; gsub(/（待确认）/, "", l); gsub(/（已确认）/, "", l) }
+    l == "" { next }
+    l ~ /^（(实际验证时|P13 时|代码审查|开发过程中暴露的问题)/ { next }
+    l ~ /^开发过程中暴露的问题、阻塞原因与待决(的)?疑问。$/ { next }
+    l ~ /^(只追加|仅追加)/ { next }
+    l ~ /^- 2026-01-01 需求变更 \/ 方案变更 \/ 缺陷修复/ { next }
+    l ~ /^(- )?(无|暂无|（无）|（暂无）)(。)?$/ { next }
+    side == "o" { o[sec, ++on[sec]] = l; next }
+    { w[sec, ++wn[sec]] = l }
+    END {
+      for (k = 1; k <= n; k++) {
+        s = S[k]; j = 1
+        for (i = 1; i <= on[s]; i++) {
+          while (j <= wn[s] && index(w[s, j], o[s, i]) != 1) j++
+          if (j > wn[s]) { print s "\t" o[s, i]; break }
+          j++
+        }
+      }
+    }' "$1" "$2"
 }
 
 # 批准记录（swf/bin/approve.sh 在开发者确认后写入，AGENTS.md §1）：取暂存区中最后一条匹配记录的第 4 列（指纹或提交）
@@ -213,16 +227,18 @@ $BAD_WORD
     if [ "$PURE_ADD" != "1" ] || case "$BRANCH" in feat/*) true ;; *) false ;; esac; then
       OLD_CONTENT=$(git show "HEAD:$ffile" | LC_ALL=C tr -d '\r')
     fi
-    [ "$PURE_ADD" = "1" ] || for sec in 进度 审查记录 验证记录 实际验证 验收报告 问题 变更记录; do
-      printf '%s\n' "$OLD_CONTENT" | fsec "$sec" | rec_norm > "$TMP_OLD"
-      printf '%s\n' "$NEW_CONTENT" | fsec "$sec" | rec_norm > "$TMP_NEW"
-      LOST=$(lost_line "$TMP_OLD" "$TMP_NEW")
-      if [ -n "$LOST" ]; then
+    if [ "$PURE_ADD" != "1" ]; then
+      printf '%s\n' "$OLD_CONTENT" > "$TMP_OLD"
+      printf '%s\n' "$NEW_CONTENT" > "$TMP_NEW"
+      LOSTS=$(lost_records "$TMP_OLD" "$TMP_NEW")
+      [ -z "$LOSTS" ] || while IFS="$(printf '\t')" read -r sec LOST; do
         fail "$ffile 的“$sec”只能追加，不能删除或改写已有内容（AGENTS.md §1）。被删除或改写的行：
   $LOST
   → 恢复这一行，需要更正时在后面追加新的一行说明；问题解决了在原行末尾补“（已解决：……）”"
-      fi
-    done
+      done <<EOF
+$LOSTS
+EOF
+    fi
 
     # 5.3 AC 原文只能经变更记录修改（功能分支上；勾选 / 取消勾选不算修改）
     case "$BRANCH" in

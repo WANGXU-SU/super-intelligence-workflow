@@ -52,11 +52,11 @@ echo req > docs/inputs/req.md && git add docs/inputs/req.md && git commit -q -m 
 printf '# 待确认事项\n\n状态：草稿\n\n1. 部署位置\n' > docs/open-questions.md && git add docs/open-questions.md && git commit -q -m "docs: oq" || abort "提交失败"
 expect_ok "草稿时 status 提示开发者在终端运行 approve" sh -c "sh swf/bin/status.sh | grep -q 'approve.sh docs/open-questions.md'"
 printf '# 技术方案\n\n状态：草稿\n\n后端 Java\n' > docs/project.md && git add docs/project.md && git commit -q -m "docs: project 草稿" || abort "提交失败"
-sed -i 's/状态：草稿/状态：已确认/' docs/project.md && git add docs/project.md
+sedi 's/状态：草稿/状态：已确认/' docs/project.md && git add docs/project.md
 expect_fail "没有批准就把核心文档改为已确认被拒" git commit -q -m "docs: 确认 project"
 git checkout -q -- docs/project.md 2>/dev/null; git reset -q --hard
 appr docs/approvals/docs.md doc docs/project.md "$(H doc docs/project.md)" || abort "批准记录提交失败"
-sed -i 's/状态：草稿/状态：已确认/' docs/project.md && git add docs/project.md
+sedi 's/状态：草稿/状态：已确认/' docs/project.md && git add docs/project.md
 expect_ok "批准当前内容后改为已确认放行" git commit -q -m "docs: 确认 project"
 
 appr docs/approvals/docs.md doc docs/open-questions.md "$(H doc docs/open-questions.md)" || abort "批准记录提交失败"
@@ -64,11 +64,11 @@ expect_ok "批准后 status 提示把状态改为已确认" st "approval: 已批
 printf '# 待确认事项\n\n状态：已确认\n\n1. 部署位置：内网\n' > docs/open-questions.md && git add docs/open-questions.md
 expect_fail "批准之后内容又改过，改为已确认被拒" git commit -q -m "docs: 确认 oq"
 git reset -q --hard
-sed -i 's/状态：草稿/状态：已确认/' docs/open-questions.md && git add docs/open-questions.md
+sedi 's/状态：草稿/状态：已确认/' docs/open-questions.md && git add docs/open-questions.md
 expect_ok "按批准的内容改为已确认放行" git commit -q -m "docs: 确认 oq"
 
 # 4. 批准记录只追加、格式由 approve.sh 决定
-sed -i 's/tester/someone/' docs/approvals/docs.md && git add docs/approvals/docs.md
+sedi 's/tester/someone/' docs/approvals/docs.md && git add docs/approvals/docs.md
 expect_fail "改写已有的批准记录被拒" git commit -q -m "docs: 改批准记录"
 git reset -q --hard
 printf -- '- 已确认 F001\n' >> docs/approvals/docs.md && git add docs/approvals/docs.md
@@ -80,18 +80,18 @@ printf '# 功能清单\n\n状态：已确认\n\n| 编号 | 功能 | 状态 | 备
 feature ' ' '后端生成' '' '' ''
 git add -A && git commit --no-verify -q -m "docs: F001 待确认" || abort "提交失败"
 expect_ok "未批准时 status 显示 approval: 未批准" st "approval: 未批准"
-sed -i 's/| 待确认 |/| 开发中 |/' docs/backlog.md && git add docs/backlog.md
+sedi 's/| 待确认 |/| 开发中 |/' docs/backlog.md && git add docs/backlog.md
 expect_fail "没有批准功能文件就改为开发中被拒" git commit -q -m "docs: F001 开发中"
 git reset -q --hard
 appr docs/approvals/F001.md feature F001 "$(H feature "$FF")" || abort "批准记录提交失败"
 expect_ok "批准后 status 显示 approval: 已批准" st "approval: 已批准"
 feature ' ' '前端生成' '' '' '' && git add "$FF" && git commit -q -m "docs: F001 改方案" || abort "提交失败"
 expect_ok "批准后又改了功能文件，status 显示批准后又有改动" st "approval: 批准后又有改动"
-sed -i 's/| 待确认 |/| 开发中 |/' docs/backlog.md && git add docs/backlog.md
+sedi 's/| 待确认 |/| 开发中 |/' docs/backlog.md && git add docs/backlog.md
 expect_fail "批准后功能文件又改过，改为开发中被拒" git commit -q -m "docs: F001 开发中"
 git reset -q --hard
 appr docs/approvals/F001.md feature F001 "$(H feature "$FF")" || abort "批准记录提交失败"
-sed -i 's/| 待确认 |/| 开发中 |/' docs/backlog.md && git add docs/backlog.md
+sedi 's/| 待确认 |/| 开发中 |/' docs/backlog.md && git add docs/backlog.md
 expect_ok "重新批准后改为开发中放行" git commit -q -m "docs: F001 开发中"
 
 # 6. 功能分支：批准过的“要做什么 / 验收标准 / 方案”改动要有待确认的变更记录；改为已确认之前要先批准变更
@@ -136,7 +136,7 @@ CHG="$(printf '%s\n%s' "$CHG1" '- 2026-01-03 方案变更：增加 T2（已确�
 
 # 7. 已完成：要有合并批准，且合并进来的正是批准的提交
 feature ' ' '前端生成，改用模板' "$T2" '- 验收报告：已提交，等待开发者确认' "$CHG"
-sed -i 's/^- \[ \] T\([0-9]\)/- [x] T\1/' "$FF"
+sedi 's/^- \[ \] T\([0-9]\)/- [x] T\1/' "$FF"
 git add "$FF" && git commit -q -m "docs: F001 验收报告" || abort "提交失败"
 expect_ok "验收报告后 status 提示 approve --merge" sh -c "sh swf/bin/status.sh | grep -q 'approve.sh F001 --merge'"
 appr docs/approvals/F001.md merge F001 "$(git rev-parse HEAD)" || abort "批准记录提交失败"
@@ -147,7 +147,7 @@ git merge -q --no-ff -m "merge: F001" feat/F001 >/dev/null 2>&1 || abort "合并
 git checkout -q -b hotfix-x && echo fix > hotfix.txt && git add hotfix.txt && git commit --no-verify -q -m "fix: 其他修复" || abort "提交失败"
 git checkout -q main && git merge -q --no-ff -m "merge: hotfix-x" hotfix-x >/dev/null 2>&1 || abort "合并失败"
 git branch -q -D hotfix-x
-sed -i 's/| 开发中 |/| 已完成 |/' docs/backlog.md && git add docs/backlog.md
+sedi 's/| 开发中 |/| 已完成 |/' docs/backlog.md && git add docs/backlog.md
 expect_ok "合并了批准的提交后标为已完成放行（之后又合进别的分支也放行）" git commit -q -m "docs: F001 已完成"
 
 # 没有合并批准、或批准之后又改了代码
@@ -155,7 +155,7 @@ printf '| F002 | 乙 | 开发中 | |\n' >> docs/backlog.md && git add docs/backl
 git checkout -q -b feat/F002
 echo v1 > app.txt && git add app.txt && git commit -q -m "feat: F002 v1" || abort "提交失败"
 git checkout -q main && git merge -q --no-ff -m "merge: F002" feat/F002 >/dev/null 2>&1 || abort "合并失败"
-sed -i 's/| F002 | 乙 | 开发中 |/| F002 | 乙 | 已完成 |/' docs/backlog.md && git add docs/backlog.md
+sedi 's/| F002 | 乙 | 开发中 |/| F002 | 乙 | 已完成 |/' docs/backlog.md && git add docs/backlog.md
 expect_fail "没有合并批准就标为已完成被拒" git commit -q -m "docs: F002 已完成"
 git reset -q --hard
 git checkout -q feat/F002
@@ -163,28 +163,28 @@ V1=$(git rev-parse HEAD)
 echo v2 > app.txt && git add app.txt && git commit -q -m "feat: F002 v2" || abort "提交失败"
 appr docs/approvals/F002.md merge F002 "$V1" || abort "批准记录提交失败"
 git checkout -q main && git merge -q --no-ff -m "merge: F002 again" feat/F002 >/dev/null 2>&1 || abort "合并失败"
-sed -i 's/| F002 | 乙 | 开发中 |/| F002 | 乙 | 已完成 |/' docs/backlog.md && git add docs/backlog.md
+sedi 's/| F002 | 乙 | 开发中 |/| F002 | 乙 | 已完成 |/' docs/backlog.md && git add docs/backlog.md
 expect_fail "批准合并之后又改了代码，标为已完成被拒" git commit -q -m "docs: F002 已完成"
 git reset -q --hard
 
 # 7.1 阻塞恢复：阻塞前从没批准过的功能，不能借阻塞直接改为开发中；批准过的照常恢复
 F4=docs/features/F004-d.md
-sed -i 's/| F002 | 乙 | 开发中 |/| F002 | 乙 | 阻塞 |/' docs/backlog.md
+sedi 's/| F002 | 乙 | 开发中 |/| F002 | 乙 | 阻塞 |/' docs/backlog.md
 printf '| F004 | 丁 | 阻塞 | |\n' >> docs/backlog.md
 printf '# F004 丁\n\n## 要做什么\n导入\n\n## 验收标准\n- [ ] AC1 导入 xlsx\n\n## 方案\n后端解析\n\n## 任务\n- [ ] T1 实现（覆盖 AC1；验证：单测）\n\n## 进度\n\n## 变更记录\n' > "$F4"
 git add -A && git commit --no-verify -q -m "docs: F002、F004 阻塞" || abort "提交失败"
-sed -i 's/| F004 | 丁 | 阻塞 |/| F004 | 丁 | 开发中 |/' docs/backlog.md && git add docs/backlog.md
+sedi 's/| F004 | 丁 | 阻塞 |/| F004 | 丁 | 开发中 |/' docs/backlog.md && git add docs/backlog.md
 expect_fail "阻塞前没批准过的功能直接改为开发中被拒" git commit -q -m "docs: F004 恢复"
 git reset -q --hard
 appr docs/approvals/F004.md feature F004 "$(H feature "$F4")" || abort "批准记录提交失败"
-sed -i 's/| F004 | 丁 | 阻塞 |/| F004 | 丁 | 开发中 |/' docs/backlog.md && git add docs/backlog.md
+sedi 's/| F004 | 丁 | 阻塞 |/| F004 | 丁 | 开发中 |/' docs/backlog.md && git add docs/backlog.md
 expect_ok "批准过的功能从阻塞恢复为开发中放行" git commit -q -m "docs: F004 恢复"
 
 # 对话确认与窗口批准用的功能 F003：在 main 上、backlog 为“待确认”（与 F004 同时进行中，只为测试，跳过钩子）
 F3=docs/features/F003-c.md
 printf '# F003 丙\n\n## 要做什么\n需求来源：第 5 章。导出报表。\n\n## 验收标准\n- [ ] AC1 点击导出后下载 xlsx 文件\n- [ ] AC2 没有数据时提示“暂无数据”\n\n## 方案\n- **导出接口**（ReportController）：生成 xlsx\n\n## 任务\n- [ ] T1 导出接口：先写测试再实现（覆盖 AC1、AC2；验证：单测）\n\n## 进度\n\n## 变更记录\n' > "$F3"
 printf '| F003 | 丙 | 待确认 | |\n' >> docs/backlog.md
-sed -i 's/| F004 | 丁 | 开发中 |/| F004 | 丁 | 阻塞 |/' docs/backlog.md
+sedi 's/| F004 | 丁 | 开发中 |/| F004 | 丁 | 阻塞 |/' docs/backlog.md
 git add -A && git commit -q --no-verify -m "docs: F003 待确认" || abort "提交失败"
 
 # 8. 窗口批准（approval: window）：AI 运行 approve.sh 时先做前置检查，再弹出独立窗口由开发者作答，结果交回给 AI
@@ -262,7 +262,7 @@ REPORT_LINES='- 任务：T1 完成
 - 实际验证：第 1 次，全部通过
 - 验收报告：已提交，等待开发者确认'
 git checkout -q feat/F003
-sed -i 's/：生成 xlsx$/：用模板生成 xlsx/' "$F3"
+sedi 's/：生成 xlsx$/：用模板生成 xlsx/' "$F3"
 printf -- '- 2026-01-02 方案变更：改用模板生成（待确认）\n' >> "$F3"
 git add "$F3" && git commit -q -m "docs: F003 登记方案变更" || abort "提交失败"
 CODE=$(sh swf/bin/approve.sh F003 --change | sed -n 's/^版本码：//p')
@@ -271,7 +271,7 @@ expect_ok "确认变更：同一次提交里记录批准并把（待确认）改
 expect_fail "确认变更后不再有待确认的项" sh -c "git show HEAD:$F3 | grep -q '（待确认）'"
 
 echo v1 > report.txt && git add report.txt && git commit -q -m "feat: F003 导出" || abort "提交失败"
-sed -i 's/^- \[ \] T1/- [x] T1/' "$F3" && prog "$F3" "$REPORT_LINES"
+sedi 's/^- \[ \] T1/- [x] T1/' "$F3" && prog "$F3" "$REPORT_LINES"
 git add "$F3" && git commit -q -m "docs: F003 实际验证与验收报告" || abort "提交失败"
 sh swf/bin/approve.sh F001 --record-only > "$R/.ap" 2>&1; RC=$?
 expect_ok "--record-only 只用于 --merge（退出码 2）" test "$RC" -eq 2
@@ -285,10 +285,10 @@ expect_ok "合并用的是 --no-ff 合并提交" sh -c "git log -1 --format=%P H
 expect_ok "合并后工作区干净" test -z "$(git status --porcelain)"
 
 # 合并有冲突：撤销合并、留下批准记录，交给 AI 手动合并；手动合并后照常标为已完成
-sed -i 's/| F004 | 丁 | 阻塞 |/| F004 | 丁 | 开发中 |/' docs/backlog.md && git add docs/backlog.md && git commit -q -m "docs: F004 恢复" || abort "提交失败"
+sedi 's/| F004 | 丁 | 阻塞 |/| F004 | 丁 | 开发中 |/' docs/backlog.md && git add docs/backlog.md && git commit -q -m "docs: F004 恢复" || abort "提交失败"
 git checkout -q -b feat/F004
 echo feat > conflict.txt && git add conflict.txt && git commit -q --no-verify -m "feat: F004 实现" || abort "提交失败"
-sed -i 's/^- \[ \] T1/- [x] T1/' "$F4" && prog "$F4" "$REPORT_LINES"
+sedi 's/^- \[ \] T1/- [x] T1/' "$F4" && prog "$F4" "$REPORT_LINES"
 git add "$F4" && git commit -q --no-verify -m "docs: F004 验收报告" || abort "提交失败"
 git checkout -q main && echo main > conflict.txt && git add conflict.txt && git commit -q --no-verify -m "chore: main 上的冲突改动" || abort "提交失败"
 git checkout -q feat/F004
@@ -299,7 +299,7 @@ expect_ok "合并有冲突后 status 显示已批准合并" st "approval: 已批
 git checkout -q main
 git merge -q --no-ff -m "merge: F004" feat/F004 >/dev/null 2>&1
 echo feat > conflict.txt && git add conflict.txt && git commit -q --no-edit >/dev/null 2>&1 || abort "解决冲突失败"
-sed -i 's/| F004 | 丁 | 开发中 |/| F004 | 丁 | 已完成 |/' docs/backlog.md && git add docs/backlog.md
+sedi 's/| F004 | 丁 | 开发中 |/| F004 | 丁 | 已完成 |/' docs/backlog.md && git add docs/backlog.md
 expect_ok "手动解决冲突合并后标为已完成放行" git commit -q -m "docs: F004 已完成"
 
 # 9. 只改 docs/ 的提交不跑项目快速检查（快速检查失败不应让开发者的批准落空，登记记录也不必等构建工具）

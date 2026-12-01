@@ -84,12 +84,28 @@ if [ -n "$CRLF" ]; then
 else
   ok "脚本与钩子均为 LF 换行"
 fi
-for rule in '*.sh text eol=lf' 'swf/hooks/* text eol=lf'; do
-  LC_ALL=C tr -d '\r' < .gitattributes 2>/dev/null | grep -Fqx "$rule" || warn ".gitattributes 缺少规则 \"$rule\" → 运行 sh swf/bin/init.sh 补齐"
-done
-for ign in 'spike/' '.swf.local.md' '.claude/settings.local.json' '*.swf-bak' 'swf.swf-bak/'; do
-  LC_ALL=C tr -d '\r' < .gitignore 2>/dev/null | grep -Fqx "$ign" || warn ".gitignore 缺少 \"$ign\" → 运行 sh swf/bin/init.sh 补齐"
-done
+# 文件里缺了哪些整行（去掉行尾回车后按原文比较）；一个 awk 查完一个文件，文件不存在时全部算缺
+# missing_lines <文件> <行>...
+missing_lines() {
+  _mf=$1; shift
+  [ -f "$_mf" ] || _mf=/dev/null
+  WANT=$(printf '%s\n' "$@") awk 'BEGIN { n = split(ENVIRON["WANT"], w, "\n") }
+    { sub(/\r$/, ""); have[$0] = 1 }
+    END { for (i = 1; i <= n; i++) if (w[i] != "" && !(w[i] in have)) print w[i] }' "$_mf"
+}
+# 用 here-document 读结果（不用管道），warn 的计数才留在当前 shell 里
+MISS=$(missing_lines .gitattributes '*.sh text eol=lf' 'swf/hooks/* text eol=lf')
+while IFS= read -r rule; do
+  [ -z "$rule" ] || warn ".gitattributes 缺少规则 \"$rule\" → 运行 sh swf/bin/init.sh 补齐"
+done <<EOF
+$MISS
+EOF
+MISS=$(missing_lines .gitignore 'spike/' '.swf.local.md' '.claude/settings.local.json' '*.swf-bak' 'swf.swf-bak/')
+while IFS= read -r ign; do
+  [ -z "$ign" ] || warn ".gitignore 缺少 \"$ign\" → 运行 sh swf/bin/init.sh 补齐"
+done <<EOF
+$MISS
+EOF
 
 # 4. 项目配套文件
 [ -f scripts/project-checks.sh ] && ok "scripts/project-checks.sh 存在" || warn "缺少 scripts/project-checks.sh → 运行 sh swf/bin/init.sh 生成骨架"
