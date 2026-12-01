@@ -264,8 +264,10 @@ EOF
           printf '%s\n' "$NEW_CONTENT" > "$TMP_NEW"
           NEW_TICK=$(awk '
             FNR == 1 { fc = 0; f = 0 }
-            /^```/ { fc = !fc }
+            { sub(/[ \t]+$/, "") }
+            /^```/ { fc = !fc; next }
             !fc && /^## / { f = ($0 == "## 验收标准"); next }
+            fc { next }
             f && match($0, /^- \[[xX]\] AC[0-9]+/) {
               id = substr($0, 7, RLENGTH - 6)
               if (FILENAME == ARGV[1]) old[id] = 1; else if (!(id in old)) printf "%s ", id

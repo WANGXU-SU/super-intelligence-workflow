@@ -3,7 +3,7 @@
 . "$(dirname "$0")/../lib.sh"
 enter_new_repo
 # 测试的临时输出写在仓库根目录，不让它们弄脏工作区（approve.sh --merge 要求工作区干净）
-printf '.ap\n.local.bak\n.launched\n.fake-term\n' >> .git/info/exclude
+printf '.ap\n.local.bak\n.launched\n.fake-term\n.blk\n' >> .git/info/exclude
 
 H() { git show "HEAD:$2" | sh swf/bin/approval-hash.sh "$1"; }
 # 模拟 approve.sh 写出的一行批准记录并提交：appr <记录文件> <类型> <对象> <指纹或提交>
@@ -302,6 +302,20 @@ git reset -q --hard HEAD~1
 after_line '- [x] T1' '- [ ] T2 补日志（覆盖 AC1；验证：单测）' "$F3" && git add "$F3" && git commit -q -m "docs: F003 追加 T2" || abort "提交失败"
 sh swf/bin/approve.sh F003 --merge > "$R/.ap" 2>&1; RC=$?
 expect_ok "还有未勾选的任务时拒绝批准合并" sh -c "test $RC -eq 1 && grep -q '未勾选的任务：T2' '$R/.ap'"
+sedi 's/^## 任务$/## 任务 /' "$F3" && git add "$F3" && git commit -q -m "docs: F003 标题行尾带空格" || abort "提交失败"
+sh swf/bin/approve.sh F003 --merge > "$R/.ap" 2>&1; RC=$?
+expect_ok "“## 任务”行尾带空格时仍能发现未勾选的任务" sh -c "test $RC -eq 1 && grep -q '未勾选的任务：T2' '$R/.ap'"
+git reset -q --hard HEAD~2
+printf '```\n- [ ] T9 示例写法\n```\n' > "$R/.blk" && awk -v f="$R/.blk" '{ print } /^- \[x\] T1/ { while ((getline l < f) > 0) print l }' "$F3" > "$F3.tmp" && mv "$F3.tmp" "$F3"
+git add "$F3" && git commit -q -m "docs: F003 任务下补示例" || abort "提交失败"
+sh swf/bin/approve.sh F003 --merge > "$R/.ap" 2>&1; RC=$?
+expect_ok "代码块里的“- [ ] T9”示例不算未勾选的任务" sh -c "test $RC -eq 0 && grep -q '^版本码：' '$R/.ap'"
+git reset -q --hard HEAD~1
+# 返工之后只登记了免复审、没有代码审查：不能批准合并（返工要整份复审）
+awk '/^- 验收报告：/ { print "- 返工：第 1 次，漏做"; print "- 已处理审查：第 2 次，已修复（免复审：只改了注释）" } { print }' "$F3" > "$F3.tmp" && mv "$F3.tmp" "$F3"
+git add "$F3" && git commit --no-verify -q -m "docs: F003 返工后只登记免复审" || abort "提交失败"
+sh swf/bin/approve.sh F003 --merge > "$R/.ap" 2>&1; RC=$?
+expect_ok "返工之后没有代码审查时拒绝批准合并" sh -c "test $RC -eq 1 && grep -q '登记返工之后还没有做过代码审查' '$R/.ap'"
 git reset -q --hard HEAD~1
 sh swf/bin/approve.sh F001 --record-only > "$R/.ap" 2>&1; RC=$?
 expect_ok "--record-only 只用于 --merge（退出码 2）" test "$RC" -eq 2

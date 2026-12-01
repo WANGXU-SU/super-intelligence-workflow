@@ -111,7 +111,14 @@ ARGS="$TARGET${MODE:+ $MODE}${RO:+ $RO}"
 CMD_TEXT="sh swf/bin/approve.sh $ARGS"
 SHORT=$(git rev-parse --short HEAD)
 
-sec() { awk -v h="## $1" '/^```/ { fc = !fc } !fc && $0 == h { f = 1; next } !fc && /^## / { f = 0 } f'; }
+# 取某一节（## 标题）的内容：去掉行尾空白（标题行尾多个空格也能认出），代码块里的示例默认不输出；
+# 第 2 个参数为 1 时连代码块一起原样输出（给开发者看的验收报告）
+sec() { awk -v h="## $1" -v keep="${2:-0}" '
+  { sub(/[ \t]+$/, "") }
+  /^```/ { fc = !fc; if (f && keep) print; next }
+  !fc && $0 == h { f = 1; next }
+  !fc && /^## / { f = 0 }
+  f && (!fc || keep)'; }
 clean_or_die() {
   git diff --quiet HEAD -- "$1" 2>/dev/null || die "$1 有未提交的改动：批准的是已提交的版本，先让 AI 提交后再运行"
 }
@@ -489,6 +496,9 @@ case "$TARGET" in
         REV=$REV_A
         if [ -n "$REV_B" ] && { [ -z "$REV" ] || git merge-base --is-ancestor "$REV" "$REV_B" 2>/dev/null; }; then REV=$REV_B; fi
         [ -n "$REV" ] || die "$F 里没有代码审查的记录，不能批准合并（先按 P10 审查）"
+        # 返工要整份复审、不能登记免复审（swf/guide/feature.md §4.7，与 status.sh 的路由一致）：最近一次“返工：”之后必须有“代码审查：”
+        REWORK_UNREVIEWED=$(printf '%s\n' "$CONTENT" | sec 进度 | awk '/^- 返工：/ { rw = NR } /^- 代码审查：/ { rv = NR } END { print (rw > 0 && rv < rw) ? 1 : 0 }')
+        [ "$REWORK_UNREVIEWED" = 0 ] || die "最近一次登记返工之后还没有做过代码审查（返工不能登记免复审），不能批准合并 → 按 P10 复审，重新核对整份方案，再验证、出验收报告"
         AFTER_REV=$(own_changes "$REV" HEAD | tr '\n' ' ')
         [ -z "$AFTER_REV" ] || die "最后一次代码审查之后，功能分支又改了 docs/ 以外的内容（提交 ${AFTER_REV% }），这些改动没有审查过、也不在验收报告里，不能批准合并 → 把它们补登记为任务，按 P10 复审、P12 重新验证后再出验收报告"
         C=$(git rev-parse HEAD)
@@ -500,7 +510,7 @@ case "$TARGET" in
           AFTER=after_merge
           NEXT_AFTER="已合并到 main（merge --no-ff），$FID 已标为“已完成”，feat/$FID 已删除：按 sh swf/bin/status.sh 继续"
         fi
-        REPORT=$(printf '%s\n' "$CONTENT" | sec 验收报告 | awk '/^### /{ buf = "" } { buf = buf $0 "\n" } END { printf "%s", buf }' | grep -v '^[[:space:]]*$' | head -n 15 | indent)
+        REPORT=$(printf '%s\n' "$CONTENT" | sec 验收报告 1 | awk '/^### /{ buf = "" } { buf = buf $0 "\n" } END { printf "%s", buf }' | grep -v '^[[:space:]]*$' | head -n 15 | indent)
         SUMMARY=$(printf '==== 待确认：试用通过，合并 %s 到 main（%s，提交 %s）====\n最近一次验收报告（最多显示 15 行）：\n%s\n批准后：脚本把批准记录提交在 feat/%s 上，然后%s' \
           "${TITLE:-$FID}" "feat/$FID" "$SHORT" "${REPORT:-  （没有验收报告）}" "$FID" "$AFTER_TEXT")
         finish "$AF" merge "$FID" "$C" "已试用通过，批准合并" "试用通过，批准合并" "approve: $FID 试用通过，批准合并"

@@ -157,6 +157,13 @@ expect_fail "功能分支上删除未完成的任务被拒" git commit -q -m "do
 git reset -q --hard
 sedi 's/^- \[ \] T1/- [x] T1/' "$FT" && printf -- '- [ ] T3 补日志（覆盖 AC1；验证：单测）\n' > "$R/.t3" && after_line '- [ ] T2' "$(cat "$R/.t3")" "$FT" && git add "$FT"
 expect_ok "功能分支上勾选任务、追加任务放行" git commit -q -m "docs: F009 勾选 T1、追加 T3"
+sedi 's/^## 验收标准$/## 验收标准 /; s/^- \[ \] AC1 导出/- [x] AC1 导出/' "$FT" && git add "$FT"
+expect_fail "“## 验收标准”行尾带空格时，不随实际验证勾选 AC 仍被拒" git commit -q -m "docs: F009 勾选 AC1"
+git reset -q --hard
+printf '```\n- [x] AC9 示例写法\n```\n' > "$R/.blk" && awk -v f="$R/.blk" '{ print } /^- \[ \] AC1 导出/ { while ((getline l < f) > 0) print l }' "$FT" > "$FT.tmp" && mv "$FT.tmp" "$FT"
+printf -- '- 2026-01-02 方案变更：AC 下补充写法示例（待确认）\n' >> "$FT" && git add "$FT"
+expect_ok "代码块里的“- [x] AC9”示例不算勾选 AC" git commit -q -m "docs: F009 补示例"
+git reset -q --hard HEAD~1
 after_line '- [ ] AC1 导出' '```' "$FT" && git add "$FT"
 expect_fail "插入没闭合的 \`\`\`（把后面各节吞进代码块）被拒" git commit -q -m "docs: F009 插代码块"
 git reset -q --hard
