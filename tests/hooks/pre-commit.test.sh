@@ -87,7 +87,9 @@ expect_ok "替换“无”与模板占位说明放行" git commit -q -m "docs: F
 
 # AC 原文只能经变更记录修改（功能分支上）
 edit 's/^- \[ \] AC1 导出 xlsx$/- [x] AC1 导出 xlsx/'
-expect_ok "只勾选 AC 放行" git commit -q -m "docs: F001 勾选 AC1"
+expect_fail "不在实际验证时勾选 AC 被拒（会缩小重新验证的范围）" git commit -q -m "docs: F001 勾选 AC1"
+edit_after '- 任务：T2 完成' '- 实际验证：第 1 次，AC2 无法验证（缺测试数据），等待开发者决定'
+expect_ok "随实际验证进度行一起勾选 AC 放行" git commit -q -m "docs: F001 勾选 AC1"
 edit 's/^- \[x\] AC1 导出 xlsx$/- [x] AC1 导出 xlsx（已在真实环境通过）/'
 expect_fail "改写 AC 原文且没有新增变更记录被拒" git commit -q -m "docs: F001 改 AC"
 printf -- '- 2026-01-02 方案变更：AC1 补充真实环境（待确认）\n' >> "$FF" && git add "$FF"
@@ -130,6 +132,43 @@ printf '# 功能清单\n\n状态：已确认\n\n| 编号 | 功能 | 状态 | 备
 expect_fail "两个功能同时在进行中被拒" git commit -q -m "docs: 两个进行中"
 printf '# 功能清单\n\n状态：已确认\n\n| 编号 | 功能 | 状态 | 备注 |\n|---|---|---|---|\n| F001 | 甲 | 开发中 | |\n| F002 | 乙 | 阻塞 | |\n| F003 | 丙 | 阻塞 | |\n' > docs/backlog.md && git add docs/backlog.md
 expect_ok "一个进行中、其余阻塞放行" git commit -q -m "docs: 一个进行中"
+
+# main 上不改开发中或已完成的功能的“要做什么 / 验收标准 / 方案”；未开始、阻塞等的功能照常可以改
+FM=docs/features/F001-m.md
+printf '# F001 甲\n\n## 要做什么\n导出\n\n## 验收标准\n- [ ] AC1 导出 xlsx\n\n## 方案\n后端生成\n\n## 任务\n- [ ] T1 实现（覆盖 AC1；验证：单测）\n\n## 进度\n\n## 变更记录\n' > "$FM"
+sed 's/F001 甲/F003 丙/' "$FM" > docs/features/F003-m.md
+git add docs/features && git commit --no-verify -q -m "docs: 功能文件" || abort "提交失败"
+sedi 's/AC1 导出 xlsx/AC1 导出 csv/' "$FM" && git add "$FM"
+expect_fail "main 上改开发中的功能的 AC 被拒" git commit -q -m "docs: F001 改 AC"
+git reset -q --hard
+printf -- '- 2026-01-02 缺陷修复：导出编码\n' >> "$FM" && git add "$FM"
+expect_ok "main 上给开发中的功能追加变更记录（不改方案）放行" git commit -q -m "docs: F001 追加记录"
+sedi 's/AC1 导出 xlsx/AC1 导出 csv/' docs/features/F003-m.md && git add docs/features/F003-m.md
+expect_ok "main 上改阻塞的功能的 AC 放行" git commit -q -m "docs: F003 改 AC"
+
+# 功能分支上：已有任务只能改勾选；插入没闭合的 ``` 不能借“纯追加”跳过检查；解决冲突的合并提交也要保留记录
+git checkout -q -b feat/F009
+FT=docs/features/F009-t.md
+printf '# F009 庚\n\n## 验收标准\n- [ ] AC1 导出\n\n## 任务\n- [ ] T1 实现（覆盖 AC1；验证：单测）\n- [ ] T2 补测试（覆盖 AC1；验证：单测）\n\n## 进度\n- 任务：T1 完成\n\n## 变更记录\n' > "$FT"
+echo base > clash.txt
+git add "$FT" clash.txt && git commit --no-verify -q -m "docs: F009 功能文件" || abort "提交失败"
+sedi '/T2 补测试/d' "$FT" && git add "$FT"
+expect_fail "功能分支上删除未完成的任务被拒" git commit -q -m "docs: F009 删任务"
+git reset -q --hard
+sedi 's/^- \[ \] T1/- [x] T1/' "$FT" && printf -- '- [ ] T3 补日志（覆盖 AC1；验证：单测）\n' > "$R/.t3" && after_line '- [ ] T2' "$(cat "$R/.t3")" "$FT" && git add "$FT"
+expect_ok "功能分支上勾选任务、追加任务放行" git commit -q -m "docs: F009 勾选 T1、追加 T3"
+after_line '- [ ] AC1 导出' '```' "$FT" && git add "$FT"
+expect_fail "插入没闭合的 \`\`\`（把后面各节吞进代码块）被拒" git commit -q -m "docs: F009 插代码块"
+git reset -q --hard
+echo feat > clash.txt && git add clash.txt && git commit --no-verify -q -m "feat: F009 改 clash" || abort "提交失败"
+git checkout -q main && echo main > clash.txt && git add clash.txt && git commit --no-verify -q -m "chore: main 改 clash" || abort "提交失败"
+git checkout -q feat/F009
+git merge -q main >/dev/null 2>&1
+echo merged > clash.txt && sedi '/^- 任务：T1 完成$/d' "$FT" && git add clash.txt "$FT"
+expect_fail "解决冲突的合并提交删掉进度记录被拒" git commit -q --no-edit
+git checkout -q HEAD -- "$FT"
+expect_ok "解决冲突的合并提交保留记录放行" git commit -q --no-edit
+git checkout -q main
 
 mkdir -p spike && echo x > spike/a.txt && git add -f spike/a.txt
 expect_fail "提交 spike/ 被拒" git commit -q -m "chore: F001 spike"

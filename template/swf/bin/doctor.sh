@@ -114,7 +114,7 @@ EOF
 # 4.1 docs/project.md §4 引用的脚本必须真的存在：否则实际验证时容易私自替换命令，“冒烟测试”名存实亡
 if [ -f docs/project.md ]; then
   SCRIPTS=$(LC_ALL=C tr -d '\r' < docs/project.md \
-    | awk '/^## 4(\.|、|．| )/ { f = 1; next } /^## / { f = 0 } f' \
+    | awk '/^```/ { fc = !fc } !fc && /^## 4(\.|、|．| )/ { f = 1; next } !fc && /^## / { f = 0 } f' \
     | grep -o '`[^`]*`' | tr -d '`' | tr ' \t;|&' '\n\n\n\n\n' \
     | grep -E '^(\./)?[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*\.(sh|ps1|cmd|bat|py)$' | sed 's#^\./##' | sort -u || true)
   MISSING=""
@@ -125,7 +125,7 @@ if [ -f docs/project.md ]; then
     ok "docs/project.md §4 引用的脚本都存在"
   fi
   # 4.2 §4 要有一键启动整个系统的命令（swf/guide/stages.md §3.3）：没有它，冒烟测试与手工验证只能临时起停服务，验证容易中途中断
-  S4=$(LC_ALL=C tr -d '\r' < docs/project.md | awk '/^## 4(\.|、|．| )/ { f = 1; next } /^## / { f = 0 } f')
+  S4=$(LC_ALL=C tr -d '\r' < docs/project.md | awk '/^```/ { fc = !fc } !fc && /^## 4(\.|、|．| )/ { f = 1; next } !fc && /^## / { f = 0 } f')
   if [ -n "$S4" ]; then
     if printf '%s\n' "$S4" | grep -Eq '^[-*] +(\*\*)?(一键)?启动'; then
       ok "docs/project.md §4 有一键启动命令"

@@ -14,7 +14,8 @@
 #     3. 开发者在之后的回复里明确确认后，AI 运行 sh swf/bin/approve.sh <对象> --chat <版本码> "<开发者的原话>"：
 #        版本码与当前内容一致才写入记录（预览之后内容改过，要重新预览给开发者看）。
 #   window（窗口批准，更严格）：AI 运行后弹出独立的终端窗口，开发者在窗口里看同样的摘要、按 y 批准；
-#     AI 的命令行连不到这个窗口，无法代答。也可以加 --window 临时使用。
+#     AI 的命令行连不到这个窗口，不能在窗口里代答。也可以加 --window 临时使用。
+#     两种方式写出的记录格式相同，pre-commit 分不出来：都防不住绕开本脚本直接写记录（swf/guide/confirm.md §9.5）。
 #
 # 用法：
 #   sh swf/bin/approve.sh Fxxx                确认功能文件（P6 之前，在 main 上）
@@ -115,6 +116,14 @@ clean_or_die() {
   git diff --quiet HEAD -- "$1" 2>/dev/null || die "$1 有未提交的改动：批准的是已提交的版本，先让 AI 提交后再运行"
 }
 indent() { sed 's/^/  /'; }
+# 功能分支在 <起点>..<终点> 之间自己改了 docs/ 以外内容的提交（与 status.sh 的 own_changes 相同）：
+#   只看第一父提交链（合并 main 带进来的提交不算）；合并提交本身有改动（解决冲突时改的）也算
+own_changes() {
+  git log --first-parent --no-merges --format=%h "$1..$2" -- . ':(exclude)docs' 2>/dev/null
+  for m in $(git rev-list --first-parent --merges "$1..$2" 2>/dev/null); do
+    [ -z "$(git diff-tree --cc --no-commit-id --name-only -r "$m" -- . ':(exclude)docs' 2>/dev/null)" ] || git rev-parse --short "$m"
+  done
+}
 # 已提交的 docs/backlog.md 中某个功能的状态（按表头找“编号”“状态”两列，与 status.sh 一致）
 backlog_state() {
   git show HEAD:docs/backlog.md 2>/dev/null | LC_ALL=C tr -d '\r' | awk -F'|' -v t="$1" '
@@ -416,16 +425,16 @@ case "$TARGET" in
             for (i = 1; i <= n; i++) { j = index(s, d[i]); if (j > 1 && j < p) p = j }
             return substr(s, 1, p - 1)
           }
-          !title && /^# / { title = substr($0, 3) }
+          !fc && !title && /^# / { title = substr($0, 3) }
           /^```/ { fc = !fc }
           !fc && /^## / { sec = $0; next }
           sec == "## 要做什么" && $0 !~ /^[[:space:]]*$/ && nw < 3 { what = what "\n  " $0; nw++ }
-          sec == "## 验收标准" && /^- \[[ xX]\] AC[0-9]+/ { l = $0; sub(/^- \[[ xX]\] /, "", l); acs = acs "\n  " l; na++ }
+          !fc && sec == "## 验收标准" && /^- \[[ xX]\] AC[0-9]+/ { l = $0; sub(/^- \[[ xX]\] /, "", l); acs = acs "\n  " l; na++ }
           sec == "## 方案" {
             if ($0 != "") npl++
-            if (/^(- |[0-9]+\. |### )/ && np < 12) { plan = plan "\n  " cut($0); np++ }
+            if (!fc && /^(- |[0-9]+\. |### )/ && np < 12) { plan = plan "\n  " cut($0); np++ }
           }
-          sec == "## 任务" && /^- \[[ xX]\] T[0-9]+/ { l = $0; sub(/^- \[[ xX]\] /, "", l); tasks = tasks "\n  " cut(l); nt++ }
+          !fc && sec == "## 任务" && /^- \[[ xX]\] T[0-9]+/ { l = $0; sub(/^- \[[ xX]\] /, "", l); tasks = tasks "\n  " cut(l); nt++ }
           END {
             print na + 0
             if (!na) exit
@@ -467,6 +476,21 @@ case "$TARGET" in
           *) die "进度的最后一行不是“验收报告：”（现在是：${LAST:-无}），还不能批准合并" ;;
         esac
         [ -z "$(git status --porcelain)" ] || die "工作区有未提交的改动，先让 AI 提交后再批准合并"
+        # 批准合并前核对：开发者看到的验收报告确实对应现在要合并的代码
+        UNDONE=$(printf '%s\n' "$CONTENT" | sec 任务 | grep -oE '^- \[ \] T[0-9]+' | sed 's/^- \[ \] //' | tr '\n' ' ' || true)
+        [ -z "$UNDONE" ] || die "还有未勾选的任务：${UNDONE% }，不能批准合并（先按 P7 完成，再审查、验证）"
+        ! printf '%s\n' "$CONTENT" | sec 变更记录 | grep -q '（待确认）' || die "变更记录里还有“（待确认）”的项，先运行 sh swf/bin/approve.sh $FID --change 请开发者确认"
+        APPR_F=$(git show "HEAD:$AF" 2>/dev/null | LC_ALL=C tr -d '\r' | awk -F' [|] ' '/^- / && $2 ~ /^(feature|change)$/ { h = $4 } END { print h }')
+        [ -z "$APPR_F" ] || [ "$(printf '%s\n' "$CONTENT" | sh swf/bin/approval-hash.sh feature)" = "$APPR_F" ] \
+          || die "$F 的“要做什么 / 验收标准 / 方案”和开发者最后批准的版本不一致，不能批准合并：先在变更记录中登记并标“（待确认）”，经 $FID --change 批准后重新审查、验证"
+        # 最后一次代码审查（或登记免复审）之后，功能分支自己又改了 docs/ 以外的内容：这些改动没审查过，验收报告也不覆盖它们
+        REV_A=$(git log -1 --format=%H -G'^- 代码审查：' HEAD -- "$F" 2>/dev/null || true)
+        REV_B=$(git log -1 --format=%H -G'^- 已处理审查：.*免复审' HEAD -- "$F" 2>/dev/null || true)
+        REV=$REV_A
+        if [ -n "$REV_B" ] && { [ -z "$REV" ] || git merge-base --is-ancestor "$REV" "$REV_B" 2>/dev/null; }; then REV=$REV_B; fi
+        [ -n "$REV" ] || die "$F 里没有代码审查的记录，不能批准合并（先按 P10 审查）"
+        AFTER_REV=$(own_changes "$REV" HEAD | tr '\n' ' ')
+        [ -z "$AFTER_REV" ] || die "最后一次代码审查之后，功能分支又改了 docs/ 以外的内容（提交 ${AFTER_REV% }），这些改动没有审查过、也不在验收报告里，不能批准合并 → 把它们补登记为任务，按 P10 复审、P12 重新验证后再出验收报告"
         C=$(git rev-parse HEAD)
         if [ -n "$RO" ]; then
           AFTER_TEXT="只记录批准（--record-only），不合并"

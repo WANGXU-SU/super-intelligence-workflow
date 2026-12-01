@@ -35,11 +35,11 @@ CONTENT=$(LC_ALL=C tr -d '\r' < "$F")
 # 最后一行“N<Tab>AC 条数”。按“## 标题”分节，代码块（```）里的 ## 不算标题
 CHECKS=$(printf '%s\n' "$CONTENT" | LC_ALL=C awk '
   function ids(arr, n,   i, o) { o = ""; for (i = 1; i <= n; i++) o = o arr[i] " "; return o }
-  { line[NR] = $0 }
-  # 1. 必备章节（整行等于“## 标题”即可）
-  { have[$0] = 1 }
   /^```/ { fc = !fc }
-  !fc && /^## / { sec = $0; next }
+  # 1. 必备章节（整行等于“## 标题”即可；代码块里的不算）
+  !fc && /^## / { have[$0] = 1; sec = $0; next }
+  # 代码块里的内容是示例，不当作 AC、任务或占位
+  fc { next }
   sec == "## 验收标准" && match($0, /^- \[[ xX]\] AC[0-9]+/) {
     id = substr($0, 7, RLENGTH - 6); acs[++na] = id; cnt[id]++
     if ($0 ~ /[0-9]+\.[0-9]+\.[0-9]+/) ver[++nv] = id
@@ -73,7 +73,7 @@ CHECKS=$(printf '%s\n' "$CONTENT" | LC_ALL=C awk '
       if (task_text !~ ("(^|[^A-Za-z0-9])" acs[i] "([^A-Za-z0-9]|$)"))
         print "E\t" acs[i] " 没有对应的任务（在任务中写明“覆盖 " acs[i] "”）"
     if (placeholder) print "W\t仍有模板占位内容（只写了编号或以 … 占位的条目）"
-    print "N\t" na
+    print "N\t" na + 0
   }')
 NAC=0
 TAB=$(printf '\t')

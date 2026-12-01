@@ -106,6 +106,10 @@ expect_ok "guide.sh 接受 § 前缀，代码块里的 ## 不截断章节" sh -c
 expect_fail "guide.sh 找不到的章节返回失败" sh swf/bin/guide.sh 99
 expect_fail "guide.sh 4.10 不会当成 4.1（章节号按文字比较）" sh swf/bin/guide.sh 4.10
 expect_fail "guide.sh 参数不对时返回失败" sh swf/bin/guide.sh abc
+mv swf/guide "$R/.guide.bak"
+sh swf/bin/guide.sh 4.8 > "$R/.g" 2>&1; RC=$?
+expect_ok "swf/guide/ 不存在时 guide.sh 说明原因、不泄漏 awk 报错" sh -c "test $RC -eq 1 && grep -q '找不到 swf/guide/' '$R/.g' && ! grep -qi 'awk' '$R/.g'"
+mv "$R/.guide.bak" swf/guide
 # 提示词拆分：P0–P17 各一个文件且都在索引里，仓库内不再有指向旧 prompts.md 某一节的引用
 for n in 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17; do
   expect_ok "prompts/P$n.md 存在且被索引引用" sh -c "test -f swf/prompts/P$n.md && grep -q 'swf/prompts/P$n.md' swf/prompts/README.md"

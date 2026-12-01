@@ -66,6 +66,22 @@ appr_from() {
 fp() { printf '%s\n' "$2" | sh swf/bin/approval-hash.sh "$1"; }
 APPROVE_CMD="sh swf/bin/approve.sh"
 
+# 功能分支在 <起点>..<分支> 之间自己改动的 docs/ 以外的内容：own_changes commits|files <起点> <分支>
+#   只看第一父提交链（合并 main 带进来的提交，如 P16 小修复，不算）；合并提交本身有改动时也算：
+#   git diff-tree --cc 只列出合并结果和每个父提交都不同的文件，即解决冲突时自己改的内容
+own_changes() {
+  if [ "$1" = commits ]; then
+    git log --first-parent --no-merges --format=%h "$2..$3" -- . ':(exclude)docs' 2>/dev/null
+  else
+    git log --first-parent --no-merges --name-only --format= "$2..$3" -- . ':(exclude)docs' 2>/dev/null
+  fi
+  for m in $(git rev-list --first-parent --merges "$2..$3" 2>/dev/null); do
+    mf=$(git diff-tree --cc --no-commit-id --name-only -r "$m" -- . ':(exclude)docs' 2>/dev/null)
+    [ -n "$mf" ] || continue
+    if [ "$1" = commits ]; then git rev-parse --short "$m"; else printf '%s\n' "$mf"; fi
+  done
+}
+
 # 输出下一步与一行给人看的进度（summary）；钩子未启用时优先提示初始化
 SUMMARY=""
 next_step() {
@@ -199,8 +215,9 @@ if [ -f docs/project.md ]; then
   # §4 里反引号中的每个词，是 .sh / .ps1 / .cmd / .bat / .py 路径的就检查（一个 awk 完成，少起进程）
   for s in $(awk '
     { sub(/\r$/, "") }
-    /^## 4(\.|、|．| )/ { f = 1; next }
-    /^## / { f = 0 }
+    /^```/ { fc = !fc }
+    !fc && /^## 4(\.|、|．| )/ { f = 1; next }
+    !fc && /^## / { f = 0 }
     f {
       line = $0
       while (match(line, /`[^`]*`/)) {
@@ -245,11 +262,19 @@ reverify_ac() {
 #   第 2 行：第一个依赖都已完成的“未开始”功能编号（阻塞时提示可以先做哪个），没有则为空
 #   第 3 行：第一个还在等前置功能的“未开始”功能：编号 \037 没完成的依赖，没有则为空
 PICK=$(printf '%s\n' "$BROWS" | awk -F"$SEP" -v sep="$SEP" '
-  function waiting(d,   s, t, w) {
-    s = d; w = ""
+  # 依赖列里的功能编号：前后不能紧挨字母或数字（UTF8、PDF1、F001a 都不算）；
+  # 先用 in 判断有没有这个功能，再取状态（awk 里直接读 st_of[t] 会顺手建出一个空的键）
+  function waiting(d,   s, t, w, pre, post, pre_next) {
+    s = d; w = ""; pre = ""
     while (match(s, /F[0-9]+/)) {
-      t = substr(s, RSTART, RLENGTH); s = substr(s, RSTART + RLENGTH)
-      if (st_of[t] != "已完成") w = w (w == "" ? "" : " ") t "（" ((t in st_of) ? st_of[t] : "backlog 里没有") "）"
+      t = substr(s, RSTART, RLENGTH)
+      if (RSTART > 1) pre = substr(s, RSTART - 1, 1)
+      post = substr(s, RSTART + RLENGTH, 1)
+      s = substr(s, RSTART + RLENGTH); pre_next = substr(t, length(t), 1)
+      if (pre ~ /[A-Za-z0-9]/ || post ~ /[A-Za-z0-9]/) { pre = pre_next; continue }
+      pre = pre_next
+      if (!(t in st_of)) w = w (w == "" ? "" : " ") t "（backlog 里没有）"
+      else if (st_of[t] != "已完成") w = w (w == "" ? "" : " ") t "（" st_of[t] "）"
     }
     return w
   }
@@ -347,6 +372,7 @@ EOF
         eval "$(printf '%s\n' "$FCONTENT" | awk '
           /^```/ { fc = !fc }
           !fc && /^## / { sec = $0; next }
+          fc { next }
           index(sec, "## 变更记录") == 1 && index($0, "（待确认）") > 0 { pc++ }
           index(sec, "## 任务") == 1 && /^- \[ \]/ { un++ }
           index(sec, "## 任务") == 1 && /^- \[[xX]\]/ { ck++ }
@@ -379,8 +405,7 @@ EOF
             REV=$REV_B
           fi
           if [ -n "$REV" ]; then
-            # --first-parent：只看功能分支自己的提交，合并 main 带进来的提交（如 P16 小修复）不算
-            CODE_AFTER_REVIEW=$(git log --first-parent --no-merges --format=%h "$REV..$FBRANCH" -- . ':(exclude)docs' 2>/dev/null | tr '\n' ' ' | sed 's/ *$//')
+            CODE_AFTER_REVIEW=$(own_changes commits "$REV" "$FBRANCH" | tr '\n' ' ' | sed 's/ *$//')
           fi
         fi
         printf 'code_after_review: %s\n' "${CODE_AFTER_REVIEW:-无}"
@@ -390,7 +415,9 @@ EOF
         REFLOG_LIST=$(git reflog show --format=%H "refs/heads/$FBRANCH" 2>/dev/null | awk '!s[$0]++' || true)
         UNREACH_LIST=""
         # shellcheck disable=SC2086
-        [ -z "$REFLOG_LIST" ] || UNREACH_LIST=$(git rev-list $REFLOG_LIST --not "$FBRANCH" 2>/dev/null || true)
+        # 从标准输入传入并加 --ignore-missing：reflog 里有已被回收的对象时不会整条命令失败（那样会把撤回记录静默报成“无”），
+        # reflog 很长时也不会超出 Windows 的命令行长度上限
+        [ -z "$REFLOG_LIST" ] || UNREACH_LIST=$(printf '%s\n' "$REFLOG_LIST" | git rev-list --ignore-missing --stdin --not "$FBRANCH" 2>/dev/null || true)
         KEPT_IDS=""
         for c in $REFLOG_LIST; do
           case "$UNREACH_LIST" in *"$c"*) ;; *) continue ;; esac
@@ -432,7 +459,7 @@ EOF
               else
                 # 审查之后改了哪些文件：全部是测试与验证脚本时提示可登记免复审（AGENTS.md §4，AI 仍要看一眼 diff 确认）
                 FIX_FILES=""
-                [ -z "${REV:-}" ] || FIX_FILES=$(git log --first-parent --no-merges --name-only --format= "$REV..$FBRANCH" -- . ':(exclude)docs' 2>/dev/null | grep -v '^$' | sort -u || true)
+                [ -z "${REV:-}" ] || FIX_FILES=$(own_changes files "$REV" "$FBRANCH" | grep -v '^$' | sort -u || true)
                 NON_TEST=$(printf '%s\n' "$FIX_FILES" | grep -v '^$' | grep -Ev "$TEST_PATH_RE" || true)
                 if [ -n "$FIX_FILES" ] && [ -z "$NON_TEST" ]; then
                   printf 'fix_scope: 只改测试与验证脚本（%s）\n' "$(printf '%s\n' "$FIX_FILES" | tr '\n' ' ' | sed 's/ *$//')"

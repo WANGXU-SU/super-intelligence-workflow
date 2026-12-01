@@ -21,6 +21,10 @@ good; sedi 's/^- \[ \] AC1/- [X] AC1/; s/^- \[ \] T1/- [X] T1/' "$FF"
 chk F001
 expect_ok "大写 [X] 勾选的 AC 与任务同样识别" says "ok F001 通过机械检查（共 2 条验收标准）"
 
+good; sedi '/^## 变更记录$/d' "$FF"; printf '\n## 方案补充\n```\n## 变更记录\n```\n' >> "$FF"
+chk F001
+expect_ok "代码块里的 ## 变更记录 不算必备章节" says "error 缺少章节「## 变更记录」"
+
 good; sedi 's/覆盖 AC1、AC2/覆盖 AC1/' "$FF"
 chk F001
 expect_ok "AC2 未被任务覆盖时报错" says "error AC2 没有对应的任务"

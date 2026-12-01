@@ -8,16 +8,23 @@ $ErrorActionPreference = 'Stop'
 # Scoop / Chocolatey put a shim elsewhere, so fall back to `git --exec-path` (<GitRoot>/mingw64/libexec/git-core).
 function Find-GitSh {
   $git = (Get-Command git -ErrorAction Stop).Source
-  $starts = @(Split-Path $git -Parent)
-  try { $exec = & git --exec-path 2>$null } catch { $exec = $null }
-  if ($exec) { $starts += ($exec.Trim() -replace '/', '\') }
-  foreach ($start in $starts) {
+  # Look for bin\sh.exe in the given directory and up to 4 parents
+  $search = {
+    param($start)
     $dir = $start
     for ($i = 0; $i -lt 5 -and $dir; $i++) {
       $candidate = Join-Path $dir 'bin\sh.exe'
       if (Test-Path $candidate) { return $candidate }
       $dir = Split-Path $dir -Parent
     }
+  }
+  # Try the directory of git.exe first (works for normal installs); only ask git --exec-path when that fails, to save a process
+  $found = & $search (Split-Path $git -Parent)
+  if ($found) { return $found }
+  try { $exec = & git --exec-path 2>$null | Select-Object -First 1 } catch { $exec = $null }
+  if ($exec) {
+    $found = & $search (([string]$exec).Trim() -replace '/', '\')
+    if ($found) { return $found }
   }
   throw "sh.exe from Git for Windows not found near: $git"
 }

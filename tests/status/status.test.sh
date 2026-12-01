@@ -45,6 +45,10 @@ expect_ok "跳过依赖没完成的功能，选依赖都已完成的" has "activ
 printf "$BH"'| F001 | 甲 | — | 已完成 | |\n| F002 | 乙 | F003 | 未开始 | |\n| F003 | 丙 | F002 | 未开始 | |\n' > docs/backlog.md
 expect_ok "剩下的功能都在等前置功能时不算全部已完成" has "active_feature: 无（剩下的功能都在等前置功能）"
 expect_fail "剩下的功能都在等前置功能时不提示交付" has "next_hint: 全部功能已完成，汇报可交付的状态和遗留项"
+printf "$BH"'| F001 | 甲 | — | 已完成 | |\n| F002 | 乙 | F999 | 未开始 | |\n' > docs/backlog.md
+expect_ok "依赖写了 backlog 里没有的编号时说明“backlog 里没有”" sh -c "sh swf/bin/status.sh | grep -q '^next_hint: .*F002 等 F999（backlog 里没有）'"
+printf "$BH"'| F001 | 甲 | — | 已完成 | |\n| F002 | 乙 | 导出 UTF8、PDF1 与 F001a 格式 | 未开始 | |\n' > docs/backlog.md
+expect_ok "依赖列里 UTF8、PDF1、F001a 这类词不当作功能编号" has "active_feature: F002 乙 (未开始)"
 
 # “开发中”细分路由：在 feat/F003 上放功能文件
 printf '# 功能清单\n\n状态：已确认\n\n| 编号 | 功能 | 状态 | 备注 |\n|---|---|---|---|\n| F003 | 丙 | 开发中 | |\n' > docs/backlog.md
@@ -197,6 +201,21 @@ expect_ok "登记撤回的提交号后不再提醒" has "dropped_records: 无"
 git checkout -q main && echo r > rebase.txt && git add rebase.txt && git commit -q -m "chore: main 上的新提交" || abort "main 提交失败"
 git checkout -q feat/F003 && git rebase -q main >/dev/null 2>&1 || abort "rebase 失败"
 expect_ok "内容不变的 rebase 不算撤回的记录" has "dropped_records: 无"
+
+# 合并 main 时解决冲突自己改的内容，算作审查之后的改动；照搬一边的干净合并不算
+echo feat > clash.txt && git add clash.txt && git commit --no-verify -q -m "feat: F003 clash" || abort "feat 提交失败"
+printf -- '- 代码审查：第 9 次，没有问题\n' >> "$FF" && git commit --no-verify -q -am "docs: F003 第 9 次代码审查" || abort "feat 提交失败"
+expect_ok "审查之后没有改动时 code_after_review 为无" has "code_after_review: 无"
+git checkout -q main && echo main > clash.txt && git add clash.txt && git commit --no-verify -q -m "chore: main 改 clash" || abort "main 提交失败"
+git checkout -q feat/F003
+BEFORE_MERGE=$(git rev-parse HEAD)
+git merge -q main >/dev/null 2>&1
+echo '两边合起来另写的内容' > clash.txt && git add clash.txt && git commit --no-verify -q --no-edit || abort "合并提交失败"
+expect_ok "解决冲突时自己改的内容算作审查之后的改动" has "code_after_review: $(git rev-parse --short HEAD)"
+git reset -q --hard "$BEFORE_MERGE"
+git merge -q main >/dev/null 2>&1
+git checkout -q --ours clash.txt && git add clash.txt && git commit --no-verify -q --no-edit || abort "合并提交失败"
+expect_ok "解决冲突时照搬功能分支一边，不算审查之后的改动" has "code_after_review: 无"
 git checkout -q main
 
 # Windows：PowerShell 包装能找到 Git 自带的 sh 并正常输出中文
