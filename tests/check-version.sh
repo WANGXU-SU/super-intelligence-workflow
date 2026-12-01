@@ -29,3 +29,41 @@ if [ "$SIZE" -gt "$MAX" ]; then
   exit 1
 fi
 printf 'AGENTS.md 体积：%s / %s 字节\n' "$SIZE" "$MAX"
+
+# 插件清单必须是合法的 JSON（清单写坏了工具会直接跳过这个插件）。用本机有的 python 或 node 解析，都没有时跳过并说明
+JSON_TOOL=""
+for t in python3 python node; do
+  if command -v "$t" >/dev/null 2>&1 && "$t" --version >/dev/null 2>&1; then JSON_TOOL=$t; break; fi
+done
+JBAD=""
+if [ -n "$JSON_TOOL" ]; then
+  for f in "$ROOT"/.*-plugin/*.json "$ROOT"/.agents/plugins/*.json "$ROOT"/gemini-extension.json "$ROOT"/hooks/hooks.json "$ROOT"/template/.gemini/settings.json; do
+    [ -f "$f" ] || continue
+    case "$JSON_TOOL" in
+      node) node -e 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))' "$f" 2>/dev/null || JBAD="$JBAD ${f#"$ROOT"/}" ;;
+      *) "$JSON_TOOL" -c 'import json,sys; json.load(open(sys.argv[1], encoding="utf-8"))' "$f" 2>/dev/null || JBAD="$JBAD ${f#"$ROOT"/}" ;;
+    esac
+  done
+  [ -z "$JBAD" ] || { printf '插件清单不是合法的 JSON：%s\n' "$JBAD" >&2; exit 1; }
+  printf '插件清单都是合法的 JSON\n'
+else
+  printf '跳过插件清单的 JSON 检查：本机没有 python 或 node\n'
+fi
+
+# 文档里的相对链接必须指向存在的文件：Markdown 的 ](路径)，以及 flow.html 的 href。
+# 跳过代码块里的示例、网址、页内锚点；模板里指向项目运行时才有的 docs/ 的链接不查
+LBAD=""
+for f in "$ROOT"/README.md "$ROOT"/CHANGELOG.md $(find "$ROOT/template" "$ROOT/skills" -name '*.md' -not -path '*/swf-dist/*') "$ROOT/template/swf/flow.html"; do
+  [ -f "$f" ] || continue
+  d=$(dirname "$f")
+  for l in $(LC_ALL=C tr -d '\r' < "$f" | awk '/^```/ { fc = !fc; next } !fc' \
+      | grep -oE '\]\([^)[:space:]]+\)|href="[^"]+"' | sed -e 's/^](//' -e 's/)$//' -e 's/^href="//' -e 's/"$//'); do
+    case "$l" in http:*|https:*|mailto:*|\#*) continue ;; esac
+    p=${l%%#*}
+    [ -n "$p" ] || continue
+    case "$f:$p" in "$ROOT"/template/*:docs/*|"$ROOT"/template/*:*/docs/*) continue ;; esac
+    [ -e "$d/$p" ] || LBAD="$LBAD ${f#"$ROOT"/} → $l;"
+  done
+done
+[ -z "$LBAD" ] || { printf '文档里有指向不存在文件的链接：%s\n' "$LBAD" >&2; exit 1; }
+printf '文档里的相对链接都能找到文件\n'

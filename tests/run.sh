@@ -33,6 +33,8 @@ pick_tests() {
       template/swf/bin/check-feature.sh|template/swf/bin/export-questions.sh) echo check-feature ;;
       skills/swf-1-session/scripts/session-start.sh) echo check-feature ;;
       skills/swf-1-session/scripts/*) echo onboard; echo install ;;
+      # 各工具的入口文件：接入、安装与体检都会检查
+      template/.claude/CLAUDE.md|template/.gemini/settings.json|template/AGENTS.md) echo onboard; echo install; echo doctor ;;
       # 测试里直接读取的文档
       template/swf/guide/feature.md) echo pre-commit; echo install; echo doctor ;;
       template/swf/prompts/P12.md) echo status; echo install; echo doctor ;;

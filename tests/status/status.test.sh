@@ -33,7 +33,18 @@ expect_ok "排队待恢复时下一步为 swf-6-change P9" next swf-6-change P9
 
 printf '# 功能清单\n\n状态：已确认\n\n| 编号 | 功能 | 状态 | 备注 |\n|---|---|---|---|\n| F001 | 甲 | 阻塞 | 等答复 |\n| F003 | 丙 | 未开始 | |\n' > docs/backlog.md
 expect_ok "阻塞且有未开始功能时下一步为起草 P5" next swf-3-feature P5
-expect_ok "提示可先起草的功能编号" has "next_hint: F001 阻塞中，可先起草 F003 功能文件（先核对前置依赖已完成）"
+expect_ok "提示可先起草的功能编号" has "next_hint: F001 阻塞中，可先起草 F003 功能文件（它依赖的功能都已完成）"
+
+# “未开始”只选依赖的功能都已完成的
+BH='# 功能清单\n\n状态：已确认\n\n| 编号 | 功能 | 依赖的功能 | 状态 | 备注 |\n|---|---|---|---|---|\n'
+printf "$BH"'| F001 | 甲 | — | 阻塞 | 等答复 |\n| F003 | 丙 | F001 | 未开始 | |\n' > docs/backlog.md
+expect_ok "剩下的未开始功能都依赖阻塞的功能时，等答复（P15）" next swf-6-change P15
+expect_ok "等答复时说明未开始的功能在等哪个前置功能" sh -c "sh swf/bin/status.sh | grep -q '^next_hint: .*F003 等 F001（阻塞）'"
+printf "$BH"'| F001 | 甲 | — | 已完成 | |\n| F002 | 乙 | F004 | 未开始 | |\n| F003 | 丙 | F001 | 未开始 | |\n| F004 | 丁 | F001、F002 | 未开始 | |\n' > docs/backlog.md
+expect_ok "跳过依赖没完成的功能，选依赖都已完成的" has "active_feature: F003 丙 (未开始)"
+printf "$BH"'| F001 | 甲 | — | 已完成 | |\n| F002 | 乙 | F003 | 未开始 | |\n| F003 | 丙 | F002 | 未开始 | |\n' > docs/backlog.md
+expect_ok "剩下的功能都在等前置功能时不算全部已完成" has "active_feature: 无（剩下的功能都在等前置功能）"
+expect_fail "剩下的功能都在等前置功能时不提示交付" has "next_hint: 全部功能已完成，汇报可交付的状态和遗留项"
 
 # “开发中”细分路由：在 feat/F003 上放功能文件
 printf '# 功能清单\n\n状态：已确认\n\n| 编号 | 功能 | 状态 | 备注 |\n|---|---|---|---|\n| F003 | 丙 | 开发中 | |\n' > docs/backlog.md
@@ -86,6 +97,17 @@ git checkout -q feat/F003
 printf '# F003 丙\n\n## 任务\n- [x] T1 实现\n- [ ] T2 补做\n\n## 进度\n- 任务：T1 完成\n- 代码审查：第 1 次，没有问题\n- 返工：第 1 次，漏做\n\n## 审查记录\n### 第 1 次\n' > "$FF"
 git commit --no-verify -q -am "docs: F003 登记返工第 1 次" || abort "feat 提交失败"
 expect_ok "返工登记完成后下一步为 P7" next swf-3-feature P7
+# 新的做法：先只登记返工（不加任务），进度最后一行是“返工：”，下一步是拟定任务并请开发者确认
+printf '# F003 丙\n\n## 任务\n- [x] T1 实现\n\n## 进度\n- 任务：T1 完成\n- 代码审查：第 1 次，没有问题\n- 返工：第 1 次，漏做\n\n## 审查记录\n### 第 1 次\n' > "$FF"
+expect_ok "只登记了返工、还没加任务时下一步为 P17" next swf-6-change P17
+expect_ok "只登记返工时提示先请开发者确认任务" sh -c "sh swf/bin/status.sh | grep -q '^next_hint: F003 已登记返工：拟定修复任务'"
+# 返工的任务做完、只改了测试：也要复审，不能登记免复审
+mkdir -p src && echo t > src/a.test.js && git add src/a.test.js && git commit --no-verify -q -m "test: F003 返工补测试" || abort "feat 提交失败"
+printf '# F003 丙\n\n## 任务\n- [x] T1 实现\n- [x] T2 补测试\n\n## 进度\n- 任务：T1 完成\n- 代码审查：第 1 次，没有问题\n- 返工：第 1 次，漏做\n- 任务：T2 完成\n\n## 审查记录\n### 第 1 次\n' > "$FF"
+expect_ok "返工后只改了测试也要复审（P10，不是 P11 免复审）" next swf-4-review P10
+expect_ok "返工后的复审提示重新核对整份方案" sh -c "sh swf/bin/status.sh | grep -q '^next_hint: 对 F003 做返工后的复审'"
+git rm -q --cached src/a.test.js && rm -rf src && git commit --no-verify -q -m "test: F003 撤回测试文件" || abort "feat 提交失败"
+git checkout -q -- "$FF"
 
 # 审查之后又改了代码：要先复审，不能直接进入验证；合并 main 带进来的改动不算
 P1='- 任务：T1 完成\n- 代码审查：第 1 次，没有问题\n- 返工：第 1 次，漏做\n- 任务：T2 完成\n- 代码审查：第 2 次，没有问题'

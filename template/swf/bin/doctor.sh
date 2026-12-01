@@ -85,10 +85,10 @@ else
   ok "脚本与钩子均为 LF 换行"
 fi
 for rule in '*.sh text eol=lf' 'swf/hooks/* text eol=lf'; do
-  grep -Fqx "$rule" .gitattributes 2>/dev/null || warn ".gitattributes 缺少规则 \"$rule\" → 运行 sh swf/bin/init.sh 补齐"
+  LC_ALL=C tr -d '\r' < .gitattributes 2>/dev/null | grep -Fqx "$rule" || warn ".gitattributes 缺少规则 \"$rule\" → 运行 sh swf/bin/init.sh 补齐"
 done
 for ign in 'spike/' '.swf.local.md' '.claude/settings.local.json' '*.swf-bak' 'swf.swf-bak/'; do
-  grep -Fqx "$ign" .gitignore 2>/dev/null || warn ".gitignore 缺少 \"$ign\" → 运行 sh swf/bin/init.sh 补齐"
+  LC_ALL=C tr -d '\r' < .gitignore 2>/dev/null | grep -Fqx "$ign" || warn ".gitignore 缺少 \"$ign\" → 运行 sh swf/bin/init.sh 补齐"
 done
 
 # 4. 项目配套文件
@@ -98,7 +98,7 @@ done
 # 4.1 docs/project.md §4 引用的脚本必须真的存在：否则实际验证时容易私自替换命令，“冒烟测试”名存实亡
 if [ -f docs/project.md ]; then
   SCRIPTS=$(LC_ALL=C tr -d '\r' < docs/project.md \
-    | awk '/^## 4[.、． ]/ { f = 1; next } /^## / { f = 0 } f' \
+    | awk '/^## 4(\.|、|．| )/ { f = 1; next } /^## / { f = 0 } f' \
     | grep -o '`[^`]*`' | tr -d '`' | tr ' \t;|&' '\n\n\n\n\n' \
     | grep -E '^(\./)?[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*\.(sh|ps1|cmd|bat|py)$' | sed 's#^\./##' | sort -u || true)
   MISSING=""
@@ -109,7 +109,7 @@ if [ -f docs/project.md ]; then
     ok "docs/project.md §4 引用的脚本都存在"
   fi
   # 4.2 §4 要有一键启动整个系统的命令（swf/guide/stages.md §3.3）：没有它，冒烟测试与手工验证只能临时起停服务，验证容易中途中断
-  S4=$(LC_ALL=C tr -d '\r' < docs/project.md | awk '/^## 4[.、． ]/ { f = 1; next } /^## / { f = 0 } f')
+  S4=$(LC_ALL=C tr -d '\r' < docs/project.md | awk '/^## 4(\.|、|．| )/ { f = 1; next } /^## / { f = 0 } f')
   if [ -n "$S4" ]; then
     if printf '%s\n' "$S4" | grep -Eq '^[-*] +(\*\*)?(一键)?启动'; then
       ok "docs/project.md §4 有一键启动命令"

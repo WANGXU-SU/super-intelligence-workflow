@@ -32,7 +32,7 @@ F=$FILES
 CONTENT=$(LC_ALL=C tr -d '\r' < "$F")
 
 # 取某个二级标题下的内容
-section() { printf '%s\n' "$CONTENT" | awk -v h="## $1" '$0 == h { f = 1; next } /^## / { f = 0 } f'; }
+section() { printf '%s\n' "$CONTENT" | awk -v h="## $1" '/^```/ { fc = !fc } !fc && $0 == h { f = 1; next } !fc && /^## / { f = 0 } f'; }
 
 # 1. 必备章节
 for h in 要做什么 验收标准 方案 任务 进度 变更记录; do
@@ -69,7 +69,7 @@ fi
 # 4. 每条验收标准都要被至少一个任务覆盖（任务中写出 ACx，如“覆盖 AC1”）
 TASK_TEXT=$(section 任务)
 for ac in $ACS; do
-  printf '%s\n' "$TASK_TEXT" | LC_ALL=C grep -Eq "(^|[^A-Za-z0-9])${ac}([^0-9]|\$)" || err "$ac 没有对应的任务（在任务中写明“覆盖 $ac”）"
+  printf '%s\n' "$TASK_TEXT" | LC_ALL=C grep -Eq "(^|[^A-Za-z0-9])${ac}([^A-Za-z0-9]|\$)" || err "$ac 没有对应的任务（在任务中写明“覆盖 $ac”）"
 done
 
 # 5. 模板占位符未替换（只写了编号、或以 … 占位的条目，以及 Fxxx）

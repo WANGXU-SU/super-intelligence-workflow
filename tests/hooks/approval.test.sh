@@ -41,6 +41,11 @@ feature ' ' '前端生成' '' '' ''
 expect_fail "方案改动会改变功能文件指纹" test "$A" = "$(sh swf/bin/approval-hash.sh feature < "$FF")"
 printf '# 技术方案\n\n状态：草稿\n\nJava\n' > "$R/.d1"; printf '# 技术方案\r\n\r\n状态：已确认\r\n\r\nJava\r\n' > "$R/.d2"
 expect_ok "状态行与换行符不影响文档指纹" test "$(sh swf/bin/approval-hash.sh doc < "$R/.d1")" = "$(sh swf/bin/approval-hash.sh doc < "$R/.d2")"
+# 方案里的示例代码有 “## ” 开头的行时，它后面的方案内容仍算进指纹（不会被当成新的一节截掉）
+feature ' ' '示例：\n```\n## 不是标题\n```\n用驱动 A' '' '' ''
+B=$(sh swf/bin/approval-hash.sh feature < "$FF")
+feature ' ' '示例：\n```\n## 不是标题\n```\n用驱动 B' '' '' ''
+expect_fail "代码块里的 ## 不截断方案，之后的改动仍会改变指纹" test "$B" = "$(sh swf/bin/approval-hash.sh feature < "$FF")"
 
 # 3. 核心文档：草稿改为已确认要有对当前内容的批准
 echo req > docs/inputs/req.md && git add docs/inputs/req.md && git commit -q -m "docs: 登记需求材料" || abort "提交失败"
@@ -138,8 +143,12 @@ appr docs/approvals/F001.md merge F001 "$(git rev-parse HEAD)" || abort "批准�
 expect_ok "批准合并后 status 显示已批准合并" st "approval: 已批准合并"
 git checkout -q main
 git merge -q --no-ff -m "merge: F001" feat/F001 >/dev/null 2>&1 || abort "合并失败"
+# 用 PR 合并时，改 backlog 之前可能又合进了别的分支（它从 main 拉出，也含批准的提交）：不能因此判定没合进来
+git checkout -q -b hotfix-x && echo fix > hotfix.txt && git add hotfix.txt && git commit --no-verify -q -m "fix: 其他修复" || abort "提交失败"
+git checkout -q main && git merge -q --no-ff -m "merge: hotfix-x" hotfix-x >/dev/null 2>&1 || abort "合并失败"
+git branch -q -D hotfix-x
 sed -i 's/| 开发中 |/| 已完成 |/' docs/backlog.md && git add docs/backlog.md
-expect_ok "合并了批准的提交后标为已完成放行" git commit -q -m "docs: F001 已完成"
+expect_ok "合并了批准的提交后标为已完成放行（之后又合进别的分支也放行）" git commit -q -m "docs: F001 已完成"
 
 # 没有合并批准、或批准之后又改了代码
 printf '| F002 | 乙 | 开发中 | |\n' >> docs/backlog.md && git add docs/backlog.md && git commit --no-verify -q -m "docs: F002 开发中" || abort "提交失败"

@@ -48,7 +48,7 @@ if [ -f "$TARGET/install/install.sh" ] && [ -d "$TARGET/template/swf" ]; then
   block "目标是 SWF 发布仓库本身（$TARGET），不在发布仓库里安装工作流"
 fi
 
-is_swf_file() { grep -Eq 'Super Intelligence Workflow|@AGENTS\.md' "$1" 2>/dev/null; }
+is_swf_file() { grep -q 'Super Intelligence Workflow' "$1" 2>/dev/null; }
 project_version() { tr -d '\r\n' < "$TARGET/swf/VERSION" 2>/dev/null || echo unknown; }
 
 # 3. 定位 SWF 发布包：环境变量 SWF_HOME > Skill 附带的 swf-dist/ > 插件或发布仓库根目录 > ~/.swf

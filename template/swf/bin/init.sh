@@ -126,7 +126,7 @@ touch .gitignore
 [ ! -s .gitignore ] || [ -z "$(tail -c 1 .gitignore)" ] || printf '
 ' >> .gitignore
 for ign in 'spike/' '.swf.local.md' '.claude/settings.local.json' '*.swf-bak' 'swf.swf-bak/'; do
-  if ! grep -Fqx "$ign" .gitignore 2>/dev/null; then
+  if ! LC_ALL=C tr -d '\r' < .gitignore 2>/dev/null | grep -Fqx "$ign"; then
     printf '%s\n' "$ign" >> .gitignore
     printf '[init] 已在 .gitignore 追加 %s\n' "$ign"
   fi
@@ -139,8 +139,9 @@ touch .gitattributes
 if ! LC_ALL=C tr -d '\r' < .gitattributes | grep -Fqx '* text=auto'; then
   { printf '* text=auto\n'; cat .gitattributes; } > .gitattributes.swf-tmp && mv .gitattributes.swf-tmp .gitattributes
 fi
+[ ! -s .gitattributes ] || [ -z "$(tail -c 1 .gitattributes)" ] || printf '\n' >> .gitattributes
 for rule in 'swf/hooks/* text eol=lf' '*.sh text eol=lf'; do
-  if ! grep -Fqx "$rule" .gitattributes 2>/dev/null; then
+  if ! LC_ALL=C tr -d '\r' < .gitattributes 2>/dev/null | grep -Fqx "$rule"; then
     printf '%s\n' "$rule" >> .gitattributes
   fi
 done

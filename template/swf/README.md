@@ -153,7 +153,8 @@ sequenceDiagram
     rect rgba(245, 158, 11, 0.10)
         Note over Human,Git: ③ 独立审查与修复（自动推进，需要确认时才停）
         Dev->>Rev: P10 初审（默认只读子代理；不能派时当前会话以审查人视角）
-        Rev->>Git: 只读 diff，追加审查记录并提交
+        Rev-->>Dev: 只读 diff，带回问题表与“AC 核对”表
+        Dev->>Git: 写入审查记录并提交
         opt 审查发现问题
             Dev->>Dev: P11 逐条核实（有不成立或要改方案的，请开发者决定）
             Dev->>Git: P7 修复并提交

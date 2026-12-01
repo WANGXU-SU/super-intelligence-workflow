@@ -9,7 +9,7 @@ description: 【1 会话开始与交接】SWF 工作流：新会话开始时查�
 
 ## 开始前（含自动接入）
 
-1. 项目根目录（Git 仓库根；不是 Git 仓库时为当前目录）缺少 `AGENTS.md` 或 `swf/` 时，运行本 Skill 目录下的接入脚本 `sh <本 Skill 目录>/scripts/onboard.sh`。Windows PowerShell 找不到 `sh` 时，改用 `powershell -NoProfile -File <本 Skill 目录>/scripts/sh.ps1 <本 Skill 目录>/scripts/onboard.sh`；不要用 `bash`，它可能指向 WSL。脚本会找到 SWF 发布包，复制 `AGENTS.md`、`.claude/CLAUDE.md`、`.gemini/settings.json`、`swf/` 并运行 `swf/bin/init.sh`。按输出中以 `onboard:` 开头的行处理：
+1. 以下三种情况运行本 Skill 目录下的接入脚本 `sh <本 Skill 目录>/scripts/onboard.sh`：项目根目录（Git 仓库根；不是 Git 仓库时为当前目录）缺少 `AGENTS.md` 或 `swf/`；本会话第一次调用 SWF 的 Skill（已接入的项目由它检查要不要升级，已是最新版时它只输出 `present`）；开发者问版本或要升级。同一会话里之后再说“继续”不必重跑。Windows PowerShell 找不到 `sh` 时，改用 `powershell -NoProfile -File <本 Skill 目录>/scripts/sh.ps1 <本 Skill 目录>/scripts/onboard.sh`；不要用 `bash`，它可能指向 WSL。脚本会找到 SWF 发布包，复制 `AGENTS.md`、`.claude/CLAUDE.md`、`.gemini/settings.json`、`swf/` 并运行 `swf/bin/init.sh`。按输出中以 `onboard:` 开头的行处理：
    - `installed <版本>`：告诉开发者“已自动接入 SWF（版本 x）”和生成了哪些文件，再弹一个框：提交（推荐）/ 我先看看。选提交时只提交这次生成的文件（`git add AGENTS.md .claude/CLAUDE.md .gemini/settings.json swf docs scripts .gitignore .gitattributes`，`init.sh` 新生成了 `.claude/settings.json` 时一并加上，提交说明 `chore: 初始化工作流与项目目录`）；开发者选择之前不提交。
    - `present`：已接入，继续。
    - `version-mismatch <项目版本> <发布包版本>`：发布包比项目新。把随后的 `change` 行整理成 3–5 条“升级后有什么不同”告诉开发者，再弹一个框：
@@ -31,7 +31,7 @@ description: 【1 会话开始与交接】SWF 工作流：新会话开始时查�
 |---|---|---|
 | 查看进度 | P0 | 默认：没有参数，或开发者问现在到哪了、下一步做什么 |
 | 查看版本 | — | 开发者问版本、是否需要升级：运行 `sh swf/bin/version.sh`，把输出原样转告；结论要求升级或更新 Skill 时，按其中的提示给出下一步 |
-| 继续 | 转交 `next_skill` | 开发者说“继续”“下一步”“接着来”，且没有指定其他任务 |
+| 继续 | 转交 `next_skill` | 开发者说“继续”“下一步”“接着来”，且没有指定其他任务；但有功能“开发中”、本会话还没核对过基线时，先做 P8 接续再转交 |
 | 接续 | P8 | 开发者指定了要接续的功能编号；或 `status.sh` 显示有功能“开发中”，且本会话还没核对过基线 |
 | 收尾 | P14 | 开发者表示要结束、上下文将满，或同一问题反复纠正仍未达到预期 |
 

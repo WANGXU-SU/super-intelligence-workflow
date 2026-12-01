@@ -110,15 +110,9 @@ ARGS="$TARGET${MODE:+ $MODE}${RO:+ $RO}"
 CMD_TEXT="sh swf/bin/approve.sh $ARGS"
 SHORT=$(git rev-parse --short HEAD)
 
-sec() { awk -v h="## $1" '$0 == h { f = 1; next } /^## / { f = 0 } f'; }
+sec() { awk -v h="## $1" '/^```/ { fc = !fc } !fc && $0 == h { f = 1; next } !fc && /^## / { f = 0 } f'; }
 clean_or_die() {
   git diff --quiet HEAD -- "$1" 2>/dev/null || die "$1 有未提交的改动：批准的是已提交的版本，先让 AI 提交后再运行"
-}
-# 摘要用：只保留每行开头到第一个“：（；。”之前的部分（按完整字符切，不会切坏中文）
-head_cut() {
-  awk '{ p = length($0) + 1; n = split("：|（|；|。", s, "|")
-         for (i = 1; i <= n; i++) { j = index($0, s[i]); if (j > 1 && j < p) p = j }
-         print substr($0, 1, p - 1) }'
 }
 indent() { sed 's/^/  /'; }
 # 已提交的 docs/backlog.md 中某个功能的状态（按表头找“编号”“状态”两列，与 status.sh 一致）
@@ -273,7 +267,7 @@ set_backlog_state() {
 }
 # 功能文件：“## 变更记录”一节中的“（待确认）”全部改为“（已确认）”
 mark_changes_confirmed() {
-  rewrite "$1" '{ l = $0; sub(/[ \t\r]+$/, "", l) } l ~ /^## / { f = (l == "## 变更记录") } f { gsub(/（待确认）/, "（已确认）") } { print }'
+  rewrite "$1" '{ l = $0; sub(/[ \t\r]+$/, "", l) } l ~ /^```/ { fc = !fc } !fc && l ~ /^## / { f = (l == "## 变更记录") } f { gsub(/（待确认）/, "（已确认）") } { print }'
 }
 
 # 追加一行批准记录，连同 APPLY 改好的状态文件（STATE_FILE）一起提交，不带上暂存区里的其他改动；
@@ -423,7 +417,8 @@ case "$TARGET" in
             return substr(s, 1, p - 1)
           }
           !title && /^# / { title = substr($0, 3) }
-          /^## / { sec = $0; next }
+          /^```/ { fc = !fc }
+          !fc && /^## / { sec = $0; next }
           sec == "## 要做什么" && $0 !~ /^[[:space:]]*$/ && nw < 3 { what = what "\n  " $0; nw++ }
           sec == "## 验收标准" && /^- \[[ xX]\] AC[0-9]+/ { l = $0; sub(/^- \[[ xX]\] /, "", l); acs = acs "\n  " l; na++ }
           sec == "## 方案" {
@@ -455,7 +450,7 @@ case "$TARGET" in
         DIFF=""
         LAST_APPROVE=$(git log -1 --format=%H -- "$AF" 2>/dev/null || true)
         if [ -n "$LAST_APPROVE" ]; then
-          DL=$(git --no-pager diff --no-color "$LAST_APPROVE" HEAD -- "$F" | grep -E '^[+-]' | grep -vE '^(\+\+\+|---)' || true)
+          DL=$(git --no-pager diff --no-color --no-ext-diff "$LAST_APPROVE" HEAD -- "$F" | grep -E '^[+-]' | grep -vE '^(\+\+\+|---)' || true)
           DN=$(printf '%s\n' "$DL" | grep -c . || true)
           DIFF=$(printf '\n上次批准（%s）以来功能文件的改动（共 %s 行，最多显示 20 行）：\n%s' \
             "$(git rev-parse --short "$LAST_APPROVE")" "$DN" "$(printf '%s\n' "$DL" | head -n 20 | indent)")
@@ -475,7 +470,7 @@ case "$TARGET" in
         C=$(git rev-parse HEAD)
         if [ -n "$RO" ]; then
           AFTER_TEXT="只记录批准（--record-only），不合并"
-          NEXT_AFTER="批准已记录在 feat/$FID 上：按分支保护的要求提 PR / MR 合并 feat/$FID，合并进 main 后再把 docs/backlog.md 中 $FID 改为“已完成”并提交"
+          NEXT_AFTER="批准已记录在 feat/$FID 上：按分支保护的要求提 PR / MR 合并 feat/$FID（合并方式选普通的合并提交，不要压缩合并或变基合并），合并进 main 后再把 docs/backlog.md 中 $FID 改为“已完成”并提交"
         else
           AFTER_TEXT="切回 main，git merge --no-ff feat/$FID，把 backlog 中 $FID 改为“已完成”并提交，删除 feat/$FID"
           AFTER=after_merge

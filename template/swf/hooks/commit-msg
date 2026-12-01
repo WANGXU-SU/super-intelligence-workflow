@@ -19,7 +19,7 @@ case "$BRANCH" in
     if [ -n "$FID" ]; then
       FIRST_LINE=$(LC_ALL=C tr -d '\r' < "$MSG_FILE" | head -n 1)
       # 首行须包含完整的 Fxxx（前后不能紧贴字母或数字，避免 feat/F1 上写 F12 也放行）；合并提交已在上方放行
-      if printf '%s\n' "$FIRST_LINE" | LC_ALL=C grep -Eq "(^|[^A-Za-z0-9])${FID}([^0-9]|\$)"; then
+      if printf '%s\n' "$FIRST_LINE" | LC_ALL=C grep -Eq "(^|[^A-Za-z0-9])${FID}([^A-Za-z0-9]|\$)"; then
         exit 0
       fi
       printf '[commit-msg] 失败：当前在功能分支 %s，提交说明首行必须包含功能编号 %s\n' "$BRANCH" "$FID" >&2

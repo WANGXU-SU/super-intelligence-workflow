@@ -2,8 +2,11 @@
 # 一键体检（swf/bin/doctor.sh）与 guide 拆分后的结构检查
 . "$(dirname "$0")/../lib.sh"
 enter_new_repo
+# 体检会扫用户目录（~/.claude/skills 等）：只在运行体检时换成临时的 HOME，结果不受本机已装的 Skill 影响
+# （git 本身仍用原来的 HOME，读得到本机的全局配置）
+mkdir -p "$R/.home" && printf '.home/\n' >> .git/info/exclude
 
-doc() { sh swf/bin/doctor.sh > "$R/.doc" 2>&1; }
+doc() { HOME="$R/.home" sh swf/bin/doctor.sh > "$R/.doc" 2>&1; }
 says() { grep -q "^doctor: $1" "$R/.doc"; }
 
 expect_ok "健康项目体检通过" doc
@@ -39,6 +42,14 @@ rm -f .claude/settings.local.json x.swf-bak
 printf 'target/' > .gitignore
 sh swf/bin/init.sh > /dev/null 2>&1
 expect_ok "末尾没有换行的 .gitignore 追加后原规则不被弄坏" sh -c "grep -Fqx 'target/' .gitignore && grep -Fqx 'spike/' .gitignore"
+git checkout -q -- .gitignore
+# Windows 上 core.autocrlf 检出的 CRLF 文件：不重复追加，体检也不误报
+LC_ALL=C sed 's/$/\r/' .gitignore > .gitignore.crlf && mv .gitignore.crlf .gitignore
+N0=$(wc -l < .gitignore)
+sh swf/bin/init.sh > /dev/null 2>&1
+expect_ok "CRLF 的 .gitignore 不重复追加规则" test "$(wc -l < .gitignore)" -eq "$N0"
+doc
+expect_fail "CRLF 的 .gitignore 体检不误报缺规则" says "warn  .gitignore 缺少"
 git checkout -q -- .gitignore
 
 # init.sh：补 “* text=auto” 时不能盖掉项目原有的规则；在子目录运行也以仓库根目录为准

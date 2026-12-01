@@ -157,7 +157,7 @@ fi
 printf 'stage: E 功能开发\n'
 
 # 只解析一次 backlog：首个同时含“编号”和“状态”列的表格。第一行输出 #table 表示找到了表格，
-# 之后每个功能一行：编号、功能、状态、备注，用 \037 分隔（备注里可能有 Tab）
+# 之后每个功能一行：编号、功能、状态、备注、依赖的功能，用 \037 分隔（备注里可能有 Tab）
 SEP=$(printf '\037')
 BROWS=$(printf '%s\n' "$B_CONTENT" | awk -F'|' -v sep="$SEP" '
   function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
@@ -165,17 +165,18 @@ BROWS=$(printf '%s\n' "$B_CONTENT" | awk -F'|' -v sep="$SEP" '
     if (in_table) {
       if ($0 !~ /^\|/) exit
       if ($0 ~ /^\|[ \t:-]+\|/) next
-      print trim($idcol) sep (namecol > 0 ? trim($namecol) : "") sep trim($scol) sep (notecol > 0 ? trim($notecol) : "")
+      print trim($idcol) sep (namecol > 0 ? trim($namecol) : "") sep trim($scol) sep (notecol > 0 ? trim($notecol) : "") sep (depcol > 0 ? trim($depcol) : "")
       next
     }
     if ($0 ~ /^\|/) {
-      idcol = 0; namecol = 0; scol = 0; notecol = 0
+      idcol = 0; namecol = 0; scol = 0; notecol = 0; depcol = 0
       for (i = 2; i < NF; i++) {
         h = trim($i)
         if (h == "编号") idcol = i
         if (h == "功能") namecol = i
         if (h == "状态") scol = i
         if (h == "备注") notecol = i
+        if (h == "依赖的功能") depcol = i
       }
       if (idcol > 0 && scol > 0) { in_table = 1; print "#table" }
     }
@@ -198,7 +199,7 @@ if [ -f docs/project.md ]; then
   # §4 里反引号中的每个词，是 .sh / .ps1 / .cmd / .bat / .py 路径的就检查（一个 awk 完成，少起进程）
   for s in $(awk '
     { sub(/\r$/, "") }
-    /^## 4[.、． ]/ { f = 1; next }
+    /^## 4(\.|、|．| )/ { f = 1; next }
     /^## / { f = 0 }
     f {
       line = $0
@@ -231,36 +232,51 @@ reverify_ac() {
     printf 'reverify_ac: 全部（第 1 次验证）\n'
     return 0
   fi
-  UNCHK=$(printf '%s\n' "$FCONTENT" | awk '/^## 验收标准/{f=1;next} /^## /{f=0} f && /^- \[ \] AC[0-9]+/' | grep -oE '^- \[ \] AC[0-9]+' | grep -oE 'AC[0-9]+' || true)
+  UNCHK=$(printf '%s\n' "$FCONTENT" | awk '/^```/{fc=!fc} !fc && /^## 验收标准/{f=1;next} !fc && /^## /{f=0} f && /^- \[ \] AC[0-9]+/' | grep -oE '^- \[ \] AC[0-9]+' | grep -oE 'AC[0-9]+' || true)
   NEWT=$(git diff --no-color --no-ext-diff -U100000 "$LASTV" "$FBRANCH" -- "$FFILE" 2>/dev/null | LC_ALL=C tr -d '\r' | awk '/^[+ ]## /{t=(index($0, "## 任务") == 2)} t && /^\+- \[[ xX]\] T[0-9]+/' | grep -oE 'AC[0-9]+' || true)
   RV=$(printf '%s\n%s\n' "$UNCHK" "$NEWT" | grep -v '^$' | sed 's/^AC//' | sort -n -u | sed 's/^/AC/' | tr '\n' ' ' | sed 's/ *$//')
   printf 'reverify_ac: %s\n' "${RV:-无（自动化验证整套重跑即可）}"
   REVERIFY_NOTE="（重新验证：自动化验证整套重跑，手工验证只重做 ${RV:-（无）}，其余沿用上次证据）"
 }
 
-# 第一个处于某状态的功能（编号 \037 功能 \037 状态 \037 备注）；“阻塞”优先选备注里写了“排队待恢复”的
-pick_feature() {
-  printf '%s\n' "$BROWS" | awk -F"$SEP" -v t="$1" '
-    NR > 1 && $3 == t {
-      if (t != "阻塞" || index($4, "排队待恢复") > 0) { print; found = 1; exit }
-      if (first == "") first = $0
+# 按“设计中 → 待确认 → 开发中 → 阻塞 → 未开始”的顺序取第一个功能，只扫一遍表格；“阻塞”优先选备注里写了“排队待恢复”的。
+# “未开始”只选“依赖的功能”都已完成的（依赖列里的 Fxxx 逐个核对）。输出三行：
+#   第 1 行：选中的功能（编号 \037 功能 \037 状态 \037 备注 \037 依赖），没有则为空
+#   第 2 行：第一个依赖都已完成的“未开始”功能编号（阻塞时提示可以先做哪个），没有则为空
+#   第 3 行：第一个还在等前置功能的“未开始”功能：编号 \037 没完成的依赖，没有则为空
+PICK=$(printf '%s\n' "$BROWS" | awk -F"$SEP" -v sep="$SEP" '
+  function waiting(d,   s, t, w) {
+    s = d; w = ""
+    while (match(s, /F[0-9]+/)) {
+      t = substr(s, RSTART, RLENGTH); s = substr(s, RSTART + RLENGTH)
+      if (st_of[t] != "已完成") w = w (w == "" ? "" : " ") t "（" ((t in st_of) ? st_of[t] : "backlog 里没有") "）"
     }
-    END { if (!found && first != "") print first }'
-}
-
-# 按“设计中 → 待确认 → 开发中 → 阻塞 → 未开始”的顺序取第一个功能（同 pick_feature 的规则），只扫一遍表格
-HIT=$(printf '%s\n' "$BROWS" | awk -F"$SEP" '
-  BEGIN { n = split("设计中 待确认 开发中 阻塞 未开始", o, " ") }
-  NR > 1 {
-    for (k = 1; k <= n; k++) if ($3 == o[k]) {
-      if (!(k in h)) h[k] = $0
-      if (o[k] == "阻塞" && !(k in q) && index($4, "排队待恢复") > 0) q[k] = $0
-    }
+    return w
   }
-  END { for (k = 1; k <= n; k++) if (k in h) { print ((k in q) ? q[k] : h[k]); exit } }')
+  NR > 1 { m++; row[m] = $0; st[m] = $3; note[m] = $4; dep[m] = $5; st_of[$1] = $3; id[m] = $1 }
+  END {
+    n = split("设计中 待确认 开发中 阻塞 未开始", o, " ")
+    for (r = 1; r <= m; r++) if (st[r] == "未开始") {
+      w = waiting(dep[r])
+      if (w == "") { if (ready == "") ready = id[r] } else if (wait == "") wait = id[r] sep w
+    }
+    for (k = 1; k <= n && hit == ""; k++) {
+      first = ""
+      for (r = 1; r <= m; r++) if (st[r] == o[k]) {
+        if (o[k] == "未开始") { if (id[r] == ready) { hit = row[r]; break } continue }
+        if (o[k] != "阻塞" || index(note[r], "排队待恢复") > 0) { hit = row[r]; break }
+        if (first == "") first = row[r]
+      }
+      if (hit == "" && first != "") hit = first
+    }
+    print hit; print ready; print wait
+  }')
+HIT=$(printf '%s\n' "$PICK" | sed -n 1p)
+READY_NEW=$(printf '%s\n' "$PICK" | sed -n 2p)
+WAIT_NEW=$(printf '%s\n' "$PICK" | sed -n 3p)
 for _ in once; do
   if [ -n "$HIT" ]; then
-    IFS=$SEP read -r FID FNAME st FNOTE <<EOF
+    IFS=$SEP read -r FID FNAME st FNOTE FDEPS <<EOF
 $HIT
 EOF
     printf 'active_feature: %s %s (%s)\n' "$FID" "$FNAME" "$st"
@@ -283,7 +299,7 @@ EOF
         if [ -n "$S4_MISSING" ]; then
           next_step swf-3-feature P5 "起草 $FID 功能文件（先核对前置依赖已完成）；注意 docs/project.md §4 引用的脚本不存在（$S4_MISSING）：下一个起草的应是补齐它们的功能（swf/guide/stages.md §3.4），$FID 不是这一项时先请开发者决定调整 backlog 顺序或修改 §4"
         else
-          next_step swf-3-feature P5 "起草 $FID 功能文件（先核对前置依赖已完成）"
+          next_step swf-3-feature P5 "起草 $FID 功能文件（它依赖的功能都已完成）"
         fi
         ;;
       阻塞)
@@ -291,11 +307,12 @@ EOF
         case "$FNOTE" in
           *排队待恢复*) next_step swf-6-change P9 "恢复 $FID 的开发" ;;
           *)
-            NEXT_NEW=$(pick_feature "未开始" | cut -d "$SEP" -f1)
-            if [ -n "$NEXT_NEW" ]; then
-              next_step swf-3-feature P5 "$FID 阻塞中，可先起草 $NEXT_NEW 功能文件（先核对前置依赖已完成）"
+            if [ -n "$READY_NEW" ]; then
+              next_step swf-3-feature P5 "$FID 阻塞中，可先起草 $READY_NEW 功能文件（它依赖的功能都已完成）"
             else
-              next_step swf-6-change P15 "等待 $FID 的答复；收到后先登记答复，再解除阻塞（P15、P9）"
+              WAIT_NOTE=""
+              [ -z "$WAIT_NEW" ] || WAIT_NOTE="；剩下未开始的功能都在等前置功能（如 ${WAIT_NEW%%"$SEP"*} 等 ${WAIT_NEW#*"$SEP"}），现在不能先做"
+              next_step swf-6-change P15 "等待 $FID 的答复；收到后先登记答复，再解除阻塞（P15、P9）$WAIT_NOTE"
             fi
             ;;
         esac
@@ -328,19 +345,23 @@ EOF
         # 一次读完功能文件要用的各项：变更记录里的待确认数、任务勾选情况、进度最后一行、审查次数、
         # 已登记的返工次数、进度末尾连续几行“实际验证：…中断”
         eval "$(printf '%s\n' "$FCONTENT" | awk '
-          /^## / { sec = $0; next }
+          /^```/ { fc = !fc }
+          !fc && /^## / { sec = $0; next }
           index(sec, "## 变更记录") == 1 && index($0, "（待确认）") > 0 { pc++ }
           index(sec, "## 任务") == 1 && /^- \[ \]/ { un++ }
           index(sec, "## 任务") == 1 && /^- \[[xX]\]/ { ck++ }
           index(sec, "## 审查记录") == 1 && /^### / { rv++ }
           index(sec, "## 进度") == 1 && /^- / {
             last = $0
-            if (/^- 返工：/) rw++
+            if (/^- 返工：/) { rw++; rwat = NR }
+            if (/^- 代码审查：/) rvat = NR
             if (/^- 实际验证：/ && index($0, "，中断") > 0) intr++; else intr = 0
           }
           END {
             gsub(/'\''/, "'\''\\'\'''\''", last)
             printf "PENDING_CHANGE=%d\nUNCHECKED=%d\nCHECKED=%d\nHAS_REVIEW=%d\nREWORK_DONE=%d\nINTR=%d\nLAST_PROG='\''%s'\''\n", pc, un, ck, rv, rw, intr, last
+            # 最近一次返工登记之后还没有过代码审查：返工要整份复审，不能登记免复审（swf/guide/feature.md §4.7）
+            printf "REWORK_UNREVIEWED=%d\n", (rw > 0 && rvat < rwat)
           }')"
         SUMMARY="$SUMMARY，任务 $CHECKED/$((CHECKED + UNCHECKED))"
         printf 'feature_file: %s\n' "$FFILE"
@@ -374,7 +395,7 @@ EOF
               # 只算一次：功能分支自己的提交（main 存在时为 main..分支，否则最近 200 个）的补丁指纹
               if [ "$HAS_MAIN" -eq 1 ]; then KEPT_RANGE="main..$FBRANCH"; else KEPT_RANGE="-n 200 $FBRANCH"; fi
               # shellcheck disable=SC2086
-              KEPT_IDS=" $(git log --no-merges -p $KEPT_RANGE 2>/dev/null | git patch-id --stable 2>/dev/null | cut -d' ' -f1 | tr '\n' ' ')"
+              KEPT_IDS=" $(git log --no-color --no-ext-diff --no-merges -p $KEPT_RANGE 2>/dev/null | git patch-id --stable 2>/dev/null | cut -d' ' -f1 | tr '\n' ' ')"
             fi
             pid=$(git show --no-color --no-ext-diff "$c" 2>/dev/null | git patch-id --stable 2>/dev/null | cut -d' ' -f1)
             if [ -n "$pid" ]; then
@@ -402,6 +423,8 @@ EOF
             "- 任务："*)
               if [ "$HAS_REVIEW" -eq 0 ]; then
                 next_step swf-4-review P10 "对 $FID 做初审（能派子代理就交给只读子代理，否则在当前会话按只读视角审查）"
+              elif [ "$REWORK_UNREVIEWED" -eq 1 ]; then
+                next_step swf-4-review P10 "对 $FID 做返工后的复审：范围从登记返工的提交算起，并重新核对整份方案；返工不能登记免复审（swf/guide/feature.md §4.7）"
               else
                 # 审查之后改了哪些文件：全部是测试与验证脚本时提示可登记免复审（AGENTS.md §4，AI 仍要看一眼 diff 确认）
                 FIX_FILES=""
@@ -440,7 +463,7 @@ EOF
               fi
               ;;
             "- 试用反馈："*) next_step swf-5-deliver P13 "为 $FID 的试用反馈逐条核实并拟定修复任务，请开发者确认（swf/guide/feature.md §4.8）" ;;
-            "- 返工："*) next_step swf-6-change P17 "为 $FID 登记返工任务并请开发者确认（swf/guide/feature.md §4.7）" ;;
+            "- 返工："*) next_step swf-6-change P17 "$FID 已登记返工：拟定修复任务和要取消勾选的 AC，先在回复正文中请开发者确认，确认后再写进功能文件并提交（P17 返工第 4–5 步，swf/guide/feature.md §4.7）" ;;
             *) next_step swf-1-session P8 "从 $FID 的进度判断不出下一步，先核对接续" ;;
           esac
         fi
@@ -457,5 +480,10 @@ EOF
   fi
 done
 
+if [ -n "$WAIT_NEW" ]; then
+  printf 'active_feature: 无（剩下的功能都在等前置功能）\n'
+  next_step - - "剩下未开始的功能都在等前置功能（如 ${WAIT_NEW%%"$SEP"*} 等 ${WAIT_NEW#*"$SEP"}），没有能开始的：先核对 docs/backlog.md 的“依赖的功能”与状态是否写对，有误时请开发者确认后修改"
+  exit 0
+fi
 printf 'active_feature: 全部已完成\n'
 next_step - - "全部功能已完成，汇报可交付的状态和遗留项"

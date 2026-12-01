@@ -112,7 +112,7 @@ TMP_OLD="$GIT_DIR/swf-precommit-old"
 TMP_NEW="$GIT_DIR/swf-precommit-new"
 
 # 取某一节（## 标题）的内容，去掉行尾空白
-fsec() { awk -v h="## $1" '{ sub(/[ \t]+$/, "") } $0 == h { f = 1; next } /^## / { f = 0 } f'; }
+fsec() { awk -v h="## $1" '{ sub(/[ \t]+$/, "") } /^```/ { fc = !fc } !fc && $0 == h { f = 1; next } !fc && /^## / { f = 0 } f'; }
 # 记录类小节的规范化：去掉确认标记（“待确认”改为“已确认”是允许的），只保留需要保留的行。
 # 只跳过模板（含旧版模板）原有的占位行，按原文精确匹配：正文里的“……”“（子代理执行）”“无法复现”等仍受保护。
 # 跳过：空行；各节的占位说明（“（实际验证时……”“（P13 时……”“（代码审查……”“（开发过程中暴露的问题……”）；
@@ -164,8 +164,9 @@ for ffile in $FEATURE_FILES; do
 
   # 5.1 “## 进度”列表项的固定前缀
   BAD_PROG=$(printf '%s\n' "$NEW_CONTENT" | awk '
-    /^## 进度[ \t]*$/ { in_sec = 1; next }
-    /^## / { in_sec = 0 }
+    /^```/ { fc = !fc }
+    !fc && /^## 进度[ \t]*$/ { in_sec = 1; next }
+    !fc && /^## / { in_sec = 0 }
     in_sec && /^- / {
       if ($0 !~ /^- (任务：|代码审查：|已处理审查：|实际验证：|验收报告：|试用反馈：|返工：)/) {
         printf "第 %d 行：%s\n", NR, $0
@@ -203,11 +204,15 @@ $BAD_WORD
   #     登记进度、审查与验证记录的提交大多是这种纯追加，逐节比对在 Windows 上要多花两秒左右。
   #     但新增的行里有 “## ” 标题时不能跳过：插一个标题会把后面原有的记录划到别的节里，按节解析时就看不到了
   if [ "$HAS_HEAD" -eq 1 ] && [ "$IN_MERGE" -eq 0 ] && git cat-file -e "HEAD:$ffile" 2>/dev/null; then
-    OLD_CONTENT=$(git show "HEAD:$ffile" | LC_ALL=C tr -d '\r')
     PURE_ADD=$(git diff --cached --no-color --no-ext-diff -U0 -- "$ffile" | LC_ALL=C tr -d '\r' | awk '
       /^@@/ { h = 1; next }
       h && (/^-/ || /^\+##+ /) { bad = 1 }
       END { print (bad ? 0 : 1) }')
+    # 旧内容只在逐节比对（5.2）或功能分支上核对 AC（5.3）时要用；main 上的纯追加提交不必读
+    OLD_CONTENT=""
+    if [ "$PURE_ADD" != "1" ] || case "$BRANCH" in feat/*) true ;; *) false ;; esac; then
+      OLD_CONTENT=$(git show "HEAD:$ffile" | LC_ALL=C tr -d '\r')
+    fi
     [ "$PURE_ADD" = "1" ] || for sec in 进度 审查记录 验证记录 实际验证 验收报告 问题 变更记录; do
       printf '%s\n' "$OLD_CONTENT" | fsec "$sec" | rec_norm > "$TMP_OLD"
       printf '%s\n' "$NEW_CONTENT" | fsec "$sec" | rec_norm > "$TMP_NEW"
@@ -329,20 +334,24 @@ backlog_states() {
         if (idcol > 0 && scol > 0) in_table = 1 }
     }'
 }
-# 合并批准的提交 c 是否已经合进当前分支：看最近一次带进 c 的合并（从新到旧），
-# 它的第二个父提交与 c 之间只能差批准记录本身；批准之后功能分支又有代码提交并被合并的，不算
+# 功能 fid 的合并批准提交 c 是否已经合进当前分支（含正在进行的合并 MERGE_HEAD）：
+#   1. c 本身要在当前分支上（压缩合并、变基合并会改写提交，找不到 c，所以 PR / MR 只能用普通的合并提交）；
+#   2. c 之后当前分支上不能再有这个功能自己的提交（提交说明带 fid，commit-msg 钩子保证功能分支上的提交都带），
+#      只改批准记录的提交除外：批准之后功能分支又改了代码并被合并的，要重新试用并批准。
+#   从 main 拉出的其他分支（修复等）之后合进来时，它的提交不带 fid，不影响判断
 merged_ok() {
-  c=$1; cands=""
-  [ ! -f "$GIT_DIR/MERGE_HEAD" ] || cands=$(cat "$GIT_DIR/MERGE_HEAD")
-  for m in $(git rev-list --first-parent --merges -n 50 HEAD 2>/dev/null); do
-    cands="$cands $(git rev-parse -q --verify "$m^2" 2>/dev/null || true)"
+  c=$1; fid=$2; tips="HEAD"
+  [ ! -f "$GIT_DIR/MERGE_HEAD" ] || tips="HEAD $(cat "$GIT_DIR/MERGE_HEAD")"
+  reach=0
+  for t in $tips; do git merge-base --is-ancestor "$c" "$t" 2>/dev/null && reach=1; done
+  [ "$reach" -eq 1 ] || return 1
+  for t in $tips; do
+    if git log --no-merges --format=%s "$c..$t" -- . ':(exclude)docs/approvals' 2>/dev/null \
+        | LC_ALL=C grep -Eq "(^|[^A-Za-z0-9])${fid}([^A-Za-z0-9]|\$)"; then
+      return 1
+    fi
   done
-  for p in $cands; do
-    git merge-base --is-ancestor "$c" "$p" 2>/dev/null || continue
-    [ -z "$(git diff --name-only "$c" "$p" | grep -v '^docs/approvals/' || true)" ] && return 0
-    return 1
-  done
-  return 1
+  return 0
 }
 if in_list docs/backlog.md "$STAGED_FILES" && [ "$(git show :docs/backlog.md | doc_state)" = "已确认" ]; then
   : > "$GIT_DIR/swf-backlog-old"
@@ -377,8 +386,8 @@ if in_list docs/backlog.md "$STAGED_FILES" && [ "$(git show :docs/backlog.md | d
         mc=$(appr_last "docs/approvals/$bid.md" merge)
         if [ -z "$mc" ]; then
           fail "docs/backlog.md 把 $bid 改为“已完成”，但开发者还没有批准合并（AGENTS.md §1）→ 开发者说试用通过后，在 feat/$bid 上运行 sh swf/bin/approve.sh $bid --merge 给开发者看待确认内容，开发者确认后用 --chat 记录批准，脚本会合并并标为已完成"
-        elif ! merged_ok "$mc"; then
-          fail "docs/backlog.md 把 $bid 改为“已完成”，但开发者批准合并的提交 $(printf '%.7s' "$mc") 还没有合进来，或者批准之后功能分支又有了新的提交 → 先 merge --no-ff 合并；批准后又改过代码的，请开发者重新试用并批准"
+        elif ! merged_ok "$mc" "$bid"; then
+          fail "docs/backlog.md 把 $bid 改为“已完成”，但开发者批准合并的提交 $(printf '%.7s' "$mc") 还没有合进来，或者批准之后功能分支又有了新的提交 → 先 merge --no-ff 合并；批准后又改过代码的，请开发者重新试用并批准；用 PR / MR 合并时只能选普通的合并提交（Merge commit），压缩合并（Squash）和变基合并（Rebase）会找不到这次合并"
         fi
         ;;
     esac

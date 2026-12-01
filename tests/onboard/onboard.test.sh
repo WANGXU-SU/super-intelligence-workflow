@@ -104,6 +104,15 @@ newgit "$R/p5b" && mkdir -p "$R/p5b/.claude" && echo '# 团队约定' > "$R/p5b/
 run "$R/p5b"
 expect_ok "已有未转发的 .claude/CLAUDE.md 时给出 warn" says "warn .claude/CLAUDE.md"
 expect_ok "原 .claude/CLAUDE.md 保留" grep -qx '# 团队约定' "$R/p5b/.claude/CLAUDE.md"
+newgit "$R/p5c" && mkdir -p "$R/p5c/.gemini" && echo '{}' > "$R/p5c/.gemini/settings.json"
+run "$R/p5c"
+expect_ok "已有没加载 AGENTS.md 的 .gemini/settings.json 时给出 warn" says "warn .gemini/settings.json"
+# 0.13.1 之前的项目：根目录与旧模板一样的转发文件被删掉，输出 removed 行，Skill 据此一并提交删除
+newgit "$R/p5d"
+printf '%s\n\n@AGENTS.md\n' '本项目通用开发规范见 `AGENTS.md`，开始任何任务前须先完整阅读并严格遵守；项目级技术约定见 `docs/project.md`（阶段 C 生成，按需加载）。请勿在本文件内追加额外规范。' > "$R/p5d/CLAUDE.md"
+cp "$R/p5d/CLAUDE.md" "$R/p5d/GEMINI.md"
+run "$R/p5d"
+expect_ok "删掉旧版根目录转发文件时输出 removed 行" sh -c "grep -qx 'onboard: removed CLAUDE.md' '$R/out' && grep -qx 'onboard: removed GEMINI.md' '$R/out'"
 
 # 8. SWF 发布仓库本身、用户主目录：拒绝
 newgit "$R/p6" && mkdir -p "$R/p6/template/swf" "$R/p6/install" && : > "$R/p6/install/install.sh"

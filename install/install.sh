@@ -50,7 +50,9 @@ link_dir() {
 
 while [ $# -gt 0 ]; do
   case "$1" in
-    --tools) TOOLS="$2"; shift 2 ;;
+    --tools)
+      [ $# -ge 2 ] || { printf '[install] --tools 后面要跟工具名，如 --tools claude,codex（支持 claude,codex,gemini,cursor,copilot,all）\n' >&2; exit 2; }
+      TOOLS="$2"; shift 2 ;;
     --tools=*) TOOLS="${1#--tools=}"; shift ;;
     --force) FORCE=1; shift ;;
     --user) USER_MODE=1; shift ;;
@@ -65,6 +67,16 @@ while [ $# -gt 0 ]; do
       ;;
   esac
 done
+
+# 工具名在写入任何文件之前检查：认不出的直接停止（项目级原来只提示一句、照常安装，容易漏看）
+if [ -n "$TOOLS" ] && [ "$TOOLS" != "all" ]; then
+  for tool in $(printf '%s' "$TOOLS" | tr ',' ' '); do
+    case "$tool" in
+      claude|codex|gemini|cursor|copilot) ;;
+      *) printf '[install] 未知工具：%s（支持 claude,codex,gemini,cursor,copilot）\n' "$tool" >&2; exit 2 ;;
+    esac
+  done
+fi
 
 # 用户级安装：各工具读取的用户级 Skill 目录有重叠，只装必要的目录，避免同一工具读到两份：
 #   ~/.claude/skills  Claude Code（Cursor、Copilot CLI 也读取）
@@ -313,12 +325,6 @@ if [ -n "$TOOLS" ]; then
   [ "$TOOLS" != "all" ] || TOOLS=$ALL_TOOLS
   PSEL=",$TOOLS,"
   psel() { case "$PSEL" in *",$1,"*) return 0 ;; esac; return 1; }
-  for tool in $(printf '%s' "$TOOLS" | tr ',' ' '); do
-    case "$tool" in
-      claude|codex|gemini|cursor|copilot) ;;
-      *) printf '[install] 未知工具：%s（支持 claude,codex,gemini,cursor,copilot）\n' "$tool" >&2 ;;
-    esac
-  done
   P_CLAUDE=0; P_AGENTS=0
   if psel claude; then P_CLAUDE=1; copy_project_skills .claude/skills "Claude Code，Cursor、Copilot 也读取"; fi
   if psel codex || psel gemini; then P_AGENTS=1; copy_project_skills .agents/skills "Codex、Gemini CLI，Copilot 也读取"; fi
