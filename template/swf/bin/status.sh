@@ -20,8 +20,9 @@ BRANCH=$(git symbolic-ref --short HEAD 2>/dev/null || echo "DETACHED")
 # （如合并后改了 backlog 状态却没提交，下一步先提醒提交）
 eval "$(git -c core.quotepath=false status --porcelain 2>/dev/null | awk '
   { n++ }
+  $1 == "??" && ($NF == "AGENTS.md" || $NF ~ /^swf(\/|$)/) { swf_untracked = 1 }
   $1 != "??" && ($NF == "docs/open-questions.md" || $NF == "docs/project.md" || $NF == "docs/backlog.md") { u = u (u == "" ? "" : " ") $NF }
-  END { printf "DIRTY_COUNT=%d\nUNCOMMITTED_DOCS='\''%s'\''\n", n, u }')"
+  END { printf "DIRTY_COUNT=%d\nUNTRACKED_SWF=%d\nUNCOMMITTED_DOCS='\''%s'\''\n", n, swf_untracked + 0, u }')"
 HOOKS_PATH=$(git config core.hooksPath 2>/dev/null || echo "")
 if [ "$HOOKS_PATH" = "swf/hooks" ]; then
   HOOKS_STATE="enabled"
@@ -87,6 +88,8 @@ SUMMARY=""
 next_step() {
   if [ "$HOOKS_STATE" = "disabled" ] && [ -f swf/bin/init.sh ]; then
     set -- swf-1-session P0 "先运行 sh swf/bin/init.sh 启用钩子，再$3"
+  elif [ "$UNTRACKED_SWF" -eq 1 ]; then
+    set -- swf-1-session - "SWF 接入文件（AGENTS.md、swf/ 等）尚未提交：停下请开发者选择 1. 提交（推荐）/ 2. 我先看看，提交前不进入下一步"
   elif [ "$HAS_MAIN" -eq 0 ] && [ "$BRANCH" != "main" ]; then
     set -- "$1" "$2" "仓库没有 main 分支（SWF 的核心文档、功能分支与合并都以 main 为准），先请开发者决定是否改名（如 git branch -m $BRANCH main），再$3"
   elif [ -n "$UNCOMMITTED_DOCS" ]; then
@@ -235,7 +238,7 @@ if [ -f docs/project.md ]; then
 fi
 printf 's4_missing_scripts: %s\n' "${S4_MISSING:-无}"
 S4_P12_NOTE=""
-[ -z "$S4_MISSING" ] || S4_P12_NOTE="；docs/project.md §4 引用的脚本不存在（$S4_MISSING），先停下请开发者选择：新增任务补齐（推荐；只新增脚本的免复审，同时改了业务代码或配置的走复审，再验证）/ 经同意后用替代方式验证 / 修改 §4"
+[ -z "$S4_MISSING" ] || S4_P12_NOTE="；docs/project.md §4 引用的脚本不存在（$S4_MISSING），先停下请开发者选择：1. 新增任务补齐（推荐；只新增脚本的免复审，同时改了业务代码或配置的走复审，再验证）/ 2. 经同意后用替代方式验证 / 3. 修改 §4"
 
 # 测试与验证脚本的路径（fix_scope 用）：测试目录、*.test.* / *.spec.*、*Test.java 之类，以及 scripts/ 下名字含 test、smoke、check、verify 的脚本
 TEST_PATH_RE='(^|/)(test|tests|__tests__|spec|specs|e2e)/|\.(test|spec)\.[A-Za-z0-9]+$|(Test|Tests|IT|Spec)\.(java|kt|groovy|scala|cs)$|_test\.(go|py|rb)$|(^|/)test_[^/]*\.py$|^scripts/[^/]*(test|smoke|check|verify)[^/]*$'

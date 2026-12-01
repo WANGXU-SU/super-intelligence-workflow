@@ -240,4 +240,10 @@ git config --unset core.hooksPath
 expect_ok "未启用钩子时输出 disabled" has "hooks: disabled"
 expect_ok "未启用钩子时下一步优先为初始化" next swf-1-session P0
 expect_ok "未启用钩子时提示里保留原本的下一步" sh -c "sh swf/bin/status.sh | grep -q '^next_hint: 先运行 sh swf/bin/init.sh 启用钩子，再..*'"
+git config core.hooksPath swf/hooks
+# SWF 接入文件（AGENTS.md / swf/）尚未提交时，禁止继续 P1 或后续步骤
+git rm -q --cached AGENTS.md
+expect_ok "SWF 接入文件未提交时下一步停在 swf-1-session（不进入后续步骤）" next swf-1-session -
+expect_ok "SWF 接入文件未提交时提示 1. 提交 / 2. 我先看看" sh -c "sh swf/bin/status.sh | grep -q '^next_hint: SWF 接入文件.*1\. 提交（推荐）/ 2\. 我先看看'"
+git reset -q HEAD -- AGENTS.md
 finish

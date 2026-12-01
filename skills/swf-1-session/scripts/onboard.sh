@@ -179,3 +179,4 @@ for f in $HAD_ROOT; do
   [ -f "$TARGET/$f" ] || say "removed $f"
 done
 say "installed $(project_version)"
+say "next 停止本轮，先用编号选项请开发者选择：1. 提交（推荐）/ 2. 我先看看（开发者选定前禁止提交也禁止继续 P1 或后续步骤）"

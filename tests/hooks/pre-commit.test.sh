@@ -104,11 +104,20 @@ expect_ok "只登记实际验证放行" git commit -q -m "docs: F001 第 1 次�
 
 # status.sh 按“代码审查 / 实际验证 / 已处理审查”行的后半句判断下一步：新追加的这三类行必须用固定写法
 vocab() { git checkout -q -- "$FF"; edit_after '- 实际验证：第 1 次，全部通过' "$1"; }
-for bad in '- 代码审查：第 2 次，无问题' '- 实际验证：第 2 次,全部通过' '- 实际验证：第 2 次，全部验证通过' '- 已处理审查：第 2 次，已修复（只改了注释）'; do
+for bad in '- 任务：缺陷修复' '- 代码审查：第 2 次，无问题' '- 实际验证：第 2 次,全部通过' '- 实际验证：第 2 次，全部验证通过' '- 已处理审查：第 2 次，已修复（只改了注释）'; do
   vocab "$bad"
   expect_fail "进度行写法不对被拒：$bad" git commit -q -m "docs: F001 进度"
   git reset -q --hard
 done
+# 追加“验收报告：”进度行时，“## 验收报告”一节不能为空（防误写到“## 变更记录”下面）
+vocab '- 验收报告：已提交，等待开发者确认'
+printf '\n### 误写进变更记录的验收报告\n- 全部通过\n' >> "$FF" && git add "$FF"
+expect_fail "验收报告误写进变更记录（## 验收报告为空）被拒" git commit -q -m "docs: F001 验收报告写错节"
+git reset -q --hard
+vocab '- 验收报告：已提交，等待开发者确认'
+printf '\n## 验收报告\n### 第 1 次验收报告\n- 全部通过\n' >> "$FF" && git add "$FF"
+expect_ok "验收报告写在“## 验收报告”节下放行" git commit -q -m "docs: F001 验收报告"
+git reset -q --hard HEAD~1
 for good in '- 代码审查：第 2 次，有 1 条必须改、2 条建议改' '- 实际验证：第 2 次，全部通过（AC1 开发者接受为遗留）' '- 实际验证：第 2 次，AC1 无法验证（缺测试数据），等待开发者决定' '- 已处理审查：第 2 次，已修复（免复审：只改了注释）'; do
   vocab "$good"
   expect_ok "固定写法的进度行放行：$good" git commit -q -m "docs: F001 进度"

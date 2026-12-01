@@ -32,7 +32,7 @@ fi
 # 2. 内容指纹：勾选、任务、进度、状态行不影响；AC 与方案的改动会改变指纹
 FF=docs/features/F001-a.md
 mkdir -p docs/features
-feature() { printf '# F001 甲\n\n## 要做什么\n导出\n\n## 验收标准\n- [%s] AC1 导出 xlsx\n\n## 方案\n%s\n\n## 任务\n- [ ] T1 实现（覆盖 AC1；验证：单测）\n%s\n## 进度\n%s\n## 变更记录\n%s\n' "$1" "$2" "$3" "$4" "$5" > "$FF"; }
+feature() { printf '# F001 甲\n\n## 要做什么\n导出\n\n## 验收标准\n- [%s] AC1 导出 xlsx\n\n## 方案\n%s\n\n## 任务\n- [ ] T1 实现（覆盖 AC1；验证：单测）\n%s\n## 进度\n%s\n## 验收报告\n### 第 1 次验收报告\n- 全部通过\n\n## 变更记录\n%s\n' "$1" "$2" "$3" "$4" "$5" > "$FF"; }
 feature ' ' '后端生成' '' '' ''
 A=$(sh swf/bin/approval-hash.sh feature < "$FF")
 feature 'x' '后端生成' '- [ ] T2 补充（覆盖 AC1；验证：单测）' '- 任务：T1 完成' ''
@@ -84,6 +84,23 @@ appr docs/approvals/docs.md doc docs/backlog.md "$(H doc docs/backlog.md)" || ab
 sedi 's/状态：草稿/状态：已确认/' docs/backlog.md && git add docs/backlog.md
 expect_fail "第一次确认 backlog 时，没有合并批准的“已完成”被拒" git commit -q -m "docs: 确认 backlog"
 git reset -q --hard "$HEAD_B"
+
+# 3.1 核心文档预览摘要：open-questions、project、backlog 均输出实质内容，不输出“（没有分节）”，且统一对话确认提示词
+HEAD_SUM=$(git rev-parse HEAD)
+printf '# 待确认事项\n\n状态：草稿\n\n| 编号 | 事项 | 确认必要性与影响范围 | 确认前的临时方案 | 优先 | 答复状态 | 结论 |\n|---|---|---|---|---|---|---|\n| 1 | 币种精度 | 影响金额计算 | 保留两位小数 | 是 | 待答复 | |\n| 2 | 导出格式 | 影响报表 | 默认 xlsx | 否 | 已答复 | 仅支持 CSV |\n' > docs/open-questions.md
+printf '# docs/project.md — 测试项目\n\n状态：草稿\n\n## 2. 技术栈\n### 2.1 后端\n| 能力 | 选型 | 版本 | 维护与安全 | 推荐理由 | 依赖 |\n|---|---|---|---|---|---|\n| 开发框架 | Spring Boot | 3.4.0 | — | 成熟 | — |\n\n### 2.4 编码规范\n| 语言 / 文件类型 | 采用的规范（版本、链接） | 自动检查工具（版本、规则集） | 本项目的补充或例外 |\n|---|---|---|---|\n| Java | Google Java Style | Checkstyle 10 | — |\n\n## 4. 启动与验证命令\n- 启动：./mvnw spring-boot:run\n- 快速验证：./mvnw -q test\n\n## 5. 项目红线\n- 禁止引入未经确认的第三方依赖\n- 禁止修改历史迁移脚本\n' > docs/project.md
+printf '# 功能清单\n\n状态：草稿\n\n| 编号 | 功能 | 需求章节 | 依赖的待确认事项 | 依赖的功能 | 状态 | 备注 |\n|---|---|---|---|---|---|---|\n| F001 | 工程脚手架 | — | — | — | 未开始 | |\n| F002 | 记账 | §2 | 1 | F001 | 未开始 | |\n' > docs/backlog.md
+git add docs/open-questions.md docs/project.md docs/backlog.md && git commit --no-verify -q -m "docs: 核心文档预览测试" || abort "提交失败"
+sh swf/bin/approve.sh docs/open-questions.md > "$R/.ap" 2>&1; RC=$?
+expect_ok "open-questions 预览列出条目统计与临时方案/结论" sh -c "test $RC -eq 0 && grep -q '共 2 项（已答复 1 / 待答复 1）' '$R/.ap' && grep -q '币种精度.*临时方案：保留两位小数' '$R/.ap' && grep -q '导出格式.*结论：仅支持 CSV' '$R/.ap'"
+expect_fail "open-questions 预览不再出现（没有分节）" grep -q '没有分节' "$R/.ap"
+expect_ok "对话确认提示统一为确认/同意/编号，不再诱导回复“批准”" sh -c "grep -q '明确回复“确认”“同意”或选定确认编号' '$R/.ap' && ! grep -q '如“确认”“批准”' '$R/.ap'"
+sh swf/bin/approve.sh docs/project.md > "$R/.ap" 2>&1; RC=$?
+expect_ok "project 预览列出技术选型、编码规范、§4 命令与项目红线" sh -c "test $RC -eq 0 && grep -q '开发框架：Spring Boot 3.4.0' '$R/.ap' && grep -q 'Java：Google Java Style（工具：Checkstyle 10）' '$R/.ap' && grep -q '启动：./mvnw spring-boot:run' '$R/.ap' && grep -q '禁止引入未经确认的第三方依赖' '$R/.ap'"
+sh swf/bin/approve.sh docs/backlog.md > "$R/.ap" 2>&1; RC=$?
+expect_ok "backlog 预览列出功能清单条目" sh -c "test $RC -eq 0 && grep -q '【功能清单】共 2 个' '$R/.ap' && grep -q 'F002 记账.*依赖：F001' '$R/.ap'"
+expect_fail "backlog 预览不再出现（没有分节）" grep -q '没有分节' "$R/.ap"
+git reset -q --hard "$HEAD_SUM"
 
 # 4. 批准记录只追加、格式由 approve.sh 决定
 sedi 's/tester/someone/' docs/approvals/docs.md && git add docs/approvals/docs.md
@@ -192,7 +209,7 @@ git reset -q --hard
 F4=docs/features/F004-d.md
 sedi 's/| F002 | 乙 | 开发中 |/| F002 | 乙 | 阻塞 |/' docs/backlog.md
 printf '| F004 | 丁 | 阻塞 | |\n' >> docs/backlog.md
-printf '# F004 丁\n\n## 要做什么\n导入\n\n## 验收标准\n- [ ] AC1 导入 xlsx\n\n## 方案\n后端解析\n\n## 任务\n- [ ] T1 实现（覆盖 AC1；验证：单测）\n\n## 进度\n\n## 变更记录\n' > "$F4"
+printf '# F004 丁\n\n## 要做什么\n导入\n\n## 验收标准\n- [ ] AC1 导入 xlsx\n\n## 方案\n后端解析\n\n## 任务\n- [ ] T1 实现（覆盖 AC1；验证：单测）\n\n## 进度\n\n## 验收报告\n### 第 1 次验收报告\n- 全部通过\n\n## 变更记录\n' > "$F4"
 git add -A && git commit --no-verify -q -m "docs: F002、F004 阻塞" || abort "提交失败"
 sedi 's/| F004 | 丁 | 阻塞 |/| F004 | 丁 | 开发中 |/' docs/backlog.md && git add docs/backlog.md
 expect_fail "阻塞前没批准过的功能直接改为开发中被拒" git commit -q -m "docs: F004 恢复"
@@ -203,7 +220,7 @@ expect_ok "批准过的功能从阻塞恢复为开发中放行" git commit -q -m
 
 # 对话确认与窗口批准用的功能 F003：在 main 上、backlog 为“待确认”（与 F004 同时进行中，只为测试，跳过钩子）
 F3=docs/features/F003-c.md
-printf '# F003 丙\n\n## 要做什么\n需求来源：第 5 章。导出报表。\n\n## 验收标准\n- [ ] AC1 点击导出后下载 xlsx 文件\n- [ ] AC2 没有数据时提示“暂无数据”\n\n## 方案\n- **导出接口**（ReportController）：生成 xlsx\n\n## 任务\n- [ ] T1 导出接口：先写测试再实现（覆盖 AC1、AC2；验证：单测）\n\n## 进度\n\n## 变更记录\n' > "$F3"
+printf '# F003 丙\n\n## 要做什么\n需求来源：第 5 章。导出报表。\n\n## 验收标准\n- [ ] AC1 点击导出后下载 xlsx 文件\n- [ ] AC2 没有数据时提示“暂无数据”\n\n## 方案\n- **导出接口**（ReportController）：生成 xlsx\n\n## 任务\n- [ ] T1 导出接口：先写测试再实现（覆盖 AC1、AC2；验证：单测）\n\n## 进度\n\n## 验收报告\n（P13 时追加，P12 全通过时同次提交）\n\n## 变更记录\n' > "$F3"
 printf '| F003 | 丙 | 待确认 | |\n' >> docs/backlog.md
 sedi 's/| F004 | 丁 | 开发中 |/| F004 | 丁 | 阻塞 |/' docs/backlog.md
 git add -A && git commit -q --no-verify -m "docs: F003 待确认" || abort "提交失败"
@@ -293,6 +310,11 @@ expect_fail "确认变更后不再有待确认的项" sh -c "git show HEAD:$F3 |
 
 echo v1 > report.txt && git add report.txt && git commit -q -m "feat: F003 导出" || abort "提交失败"
 sedi 's/^- \[ \] T1/- [x] T1/' "$F3" && prog "$F3" "$REPORT_LINES"
+git add "$F3" && git commit --no-verify -q -m "docs: F003 报告写空占位" || abort "提交失败"
+sh swf/bin/approve.sh F003 --merge > "$R/.ap" 2>&1; RC=$?
+expect_ok "验收报告一节只有占位文字时拒绝批准合并" sh -c "test $RC -eq 1 && grep -q '验收报告.*为空' '$R/.ap'"
+git reset -q --hard HEAD~1
+sedi 's/^- \[ \] T1/- [x] T1/; s/^（P13 时追加，P12 全通过时同次提交）$/### 第 1 次验收报告/' "$F3" && after_line '### 第 1 次验收报告' '- 全部通过' "$F3" && prog "$F3" "$REPORT_LINES"
 git add "$F3" && git commit -q -m "docs: F003 实际验证与验收报告" || abort "提交失败"
 # 批准合并前核对：验收报告之后又改了代码、还有未勾选的任务时拒绝（开发者看到的报告不对应要合并的代码）
 echo v2 > report.txt && git add report.txt && git commit -q -m "feat: F003 报告后又改代码" || abort "提交失败"

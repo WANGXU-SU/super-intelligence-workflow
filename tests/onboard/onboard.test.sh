@@ -18,6 +18,7 @@ newgit() { mkdir -p "$1" && (cd "$1" && git init -q -b main); }
 newgit "$R/p1"
 run "$R/p1"
 expect_ok "空 Git 仓库自动接入" says "installed $(cat "$ROOT/VERSION")"
+expect_ok "接入后直接提示停下请开发者选择 1. 提交 / 2. 我先看看" says "next 停止本轮.*1\. 提交（推荐）/ 2\. 我先看看"
 expect_ok "接入后生成 AGENTS.md 与 swf/" test -f "$R/p1/AGENTS.md" -a -f "$R/p1/swf/bin/status.sh"
 expect_ok "接入后钩子已启用" test "$(cd "$R/p1" && git config core.hooksPath)" = "swf/hooks"
 

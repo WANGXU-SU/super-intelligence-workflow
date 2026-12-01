@@ -366,7 +366,7 @@ finish() {
   if [ "$WIN" -eq 0 ]; then
     if [ "$CHAT" -eq 0 ]; then
       printf '%s\n\n版本码：%s\n\n' "$SUMMARY" "$code_now"
-      printf '（给 AI）把上面“待确认”的内容原样放进回复正文，请开发者确认。开发者在之后的回复中明确表示确认（如“确认”“批准”）后，运行：\n'
+      printf '（给 AI）把上面“待确认”的内容原样放进回复正文，再用编号选项（第 1 项以“1. 确认…”开头）请开发者确认。开发者在之后的回复中明确回复“确认”“同意”或选定确认编号（如“1”）后，运行：\n'
       printf '  %s --chat %s "<开发者的原话>"\n' "$CMD_TEXT" "$code_now"
       printf '脚本会在记录批准的同时完成上面“批准后”列出的状态变更，不要再手工修改。开发者没有明确确认（包括只回复“继续”“好”）时不要运行；内容改过就重新运行本命令，给开发者看新的版本。\n'
       exit 0
@@ -399,9 +399,143 @@ case "$TARGET" in
     STATE_FILE=$TARGET; APPLY="set_doc_confirmed $TARGET"
     NEXT_AFTER="$TARGET 已改为“已确认”（与批准记录同一次提交），按 sh swf/bin/status.sh 继续"
     HASH=$(printf '%s\n' "$CONTENT" | sh swf/bin/approval-hash.sh doc)
-    OUTLINE=$(printf '%s\n' "$CONTENT" | grep -E '^##+ ' | head -n 20 | indent)
-    SUMMARY=$(printf '==== 待确认：%s（提交 %s，共 %s 行）====\n批准后：脚本在同一次提交里把状态改为“已确认”。各节：\n%s' \
-      "$TARGET" "$SHORT" "$(printf '%s\n' "$CONTENT" | grep -c .)" "${OUTLINE:-  （没有分节）}")
+    BODY=$(printf '%s\n' "$CONTENT" | awk -v target="$TARGET" '
+      function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
+      /^```/ { fc = !fc; next }
+      !fc && /^##+ / {
+        if (nh < 15) { heads = heads "\n  " $0; nh++ }
+        sec = $0; next
+      }
+      !fc && NR > 1 && $0 !~ /^# / && $0 != "状态：草稿" && $0 != "状态：已确认" && $0 !~ /^[[:space:]]*$/ {
+        if (nraw < 12) { raw = raw "\n  " $0; nraw++ }
+      }
+      !fc && target == "docs/open-questions.md" && $0 ~ /^\|/ {
+        n = split($0, a, "|")
+        if (!oq_tbl) {
+          c_id = c_item = c_tmp = c_st = c_res = 0
+          for (i = 2; i < n; i++) {
+            h = trim(a[i])
+            if (h == "编号") c_id = i
+            else if (h == "事项") c_item = i
+            else if (h ~ /临时方案/) c_tmp = i
+            else if (h == "答复状态" || h == "状态") c_st = i
+            else if (h == "结论") c_res = i
+          }
+          if (c_id && c_item) oq_tbl = 1
+          next
+        }
+        if ($0 ~ /^\|[ \t:-]+\|/) next
+        id = trim(a[c_id]); item = trim(a[c_item])
+        if (id == "" && item == "") next
+        st = (c_st ? trim(a[c_st]) : "")
+        res = (c_res ? trim(a[c_res]) : "")
+        tmp = (c_tmp ? trim(a[c_tmp]) : "")
+        oq_n++
+        if (st == "已答复") oq_ans++; else oq_pend++
+        if (oq_shown < 20) {
+          note = (res != "" ? "结论：" res : (tmp != "" ? "临时方案：" tmp : "无"))
+          oq_lines = oq_lines "\n  " id ". " item "｜" (st != "" ? st : "未标") "｜" note
+          oq_shown++
+        }
+        next
+      }
+      !fc && target == "docs/backlog.md" && $0 ~ /^\|/ {
+        n = split($0, a, "|")
+        if (!bl_tbl) {
+          c_id = c_fn = c_dep = c_st = 0
+          for (i = 2; i < n; i++) {
+            h = trim(a[i])
+            if (h == "编号") c_id = i
+            else if (h == "功能") c_fn = i
+            else if (h == "依赖的功能") c_dep = i
+            else if (h == "状态") c_st = i
+          }
+          if (c_id && c_fn) bl_tbl = 1
+          next
+        }
+        if ($0 ~ /^\|[ \t:-]+\|/) next
+        id = trim(a[c_id]); fn = trim(a[c_fn])
+        if (id == "" && fn == "") next
+        st = (c_st ? trim(a[c_st]) : "")
+        dep = (c_dep ? trim(a[c_dep]) : "")
+        bl_n++
+        if (bl_shown < 20) {
+          bl_lines = bl_lines "\n  " id " " fn "｜状态：" (st != "" ? st : "—") (dep != "" && dep != "—" ? "｜依赖：" dep : "")
+          bl_shown++
+        }
+        next
+      }
+      !fc && target == "docs/project.md" {
+        if ($0 ~ /^\|/) {
+          n = split($0, a, "|")
+          if (!pr_tbl && !cs_tbl) {
+            c_cap = c_pick = c_ver = 0
+            c_lang = c_std = c_tool = 0
+            for (i = 2; i < n; i++) {
+              h = trim(a[i])
+              if (h == "能力") c_cap = i
+              else if (h == "选型") c_pick = i
+              else if (h == "版本") c_ver = i
+              else if (h ~ /^语言/) c_lang = i
+              else if (h ~ /规范/) c_std = i
+              else if (h ~ /检查工具/) c_tool = i
+            }
+            if (c_cap && c_pick) pr_tbl = 1
+            else if (c_lang && c_std) cs_tbl = 1
+            next
+          }
+          if ($0 ~ /^\|[ \t:-]+\|/) next
+          if (pr_tbl) {
+            cap = trim(a[c_cap]); pick = trim(a[c_pick]); ver = (c_ver ? trim(a[c_ver]) : "")
+            if (cap != "" && pick != "" && pr_shown < 25) {
+              pr_lines = pr_lines "\n  " cap "：" pick (ver != "" && ver != "—" ? " " ver : "")
+              pr_shown++
+            }
+          } else if (cs_tbl) {
+            lang = trim(a[c_lang]); std = trim(a[c_std]); tool = (c_tool ? trim(a[c_tool]) : "")
+            if (lang != "" && std != "" && cs_shown < 10) {
+              cs_lines = cs_lines "\n  " lang "：" std (tool != "" && tool != "—" ? "（工具：" tool "）" : "")
+              cs_shown++
+            }
+          }
+          next
+        } else {
+          pr_tbl = 0; cs_tbl = 0
+        }
+        if (sec ~ /^## 4\./ && $0 ~ /^- / && ns4 < 6) {
+          s4_lines = s4_lines "\n  " $0; ns4++
+        }
+        if (sec ~ /^## 5\./ && $0 !~ /^[[:space:]]*$/ && ns5 < 10) {
+          s5_lines = s5_lines "\n  " $0; ns5++
+        }
+      }
+      END {
+        if (target == "docs/open-questions.md") {
+          if (oq_n > 0) {
+            printf "【待确认事项】共 %d 项（已答复 %d / 待答复 %d%s）%s", oq_n, oq_ans, oq_pend, (oq_n > 20 ? "，仅列前 20 项" : ""), oq_lines
+          } else {
+            printf "【内容摘要】%s", (raw != "" ? raw : "\n  （空）")
+          }
+        } else if (target == "docs/backlog.md") {
+          if (bl_n > 0) {
+            printf "【功能清单】共 %d 个%s%s", bl_n, (bl_n > 20 ? "（仅列前 20 个）" : ""), bl_lines
+          } else {
+            printf "【内容摘要】%s", (raw != "" ? raw : "\n  （空）")
+          }
+        } else {
+          out = ""
+          if (pr_shown > 0) out = out "【技术选型要点】" pr_lines "\n"
+          if (cs_shown > 0) out = out "【编码规范】" cs_lines "\n"
+          if (ns4 > 0) out = out "【启动与验证】" s4_lines "\n"
+          if (ns5 > 0) out = out "【项目红线】" s5_lines "\n"
+          if (heads != "") out = out "【各节】" heads
+          else if (out == "") out = "【内容摘要】" (raw != "" ? raw : "\n  （空）")
+          sub(/\n$/, "", out)
+          printf "%s", out
+        }
+      }')
+    SUMMARY=$(printf '==== 待确认：%s（提交 %s，共 %s 行）====\n%s\n批准后：脚本在同一次提交里把状态改为“已确认”。' \
+      "$TARGET" "$SHORT" "$(printf '%s\n' "$CONTENT" | grep -c .)" "$BODY")
     finish docs/approvals/docs.md doc "$TARGET" "$HASH" "批准 $TARGET 这一版" "确认 $TARGET" "approve: 确认 $TARGET"
     ;;
   F*)
@@ -510,9 +644,14 @@ case "$TARGET" in
           AFTER=after_merge
           NEXT_AFTER="已合并到 main（merge --no-ff），$FID 已标为“已完成”，feat/$FID 已删除：按 sh swf/bin/status.sh 继续"
         fi
+        REPORT_VALID=$(printf '%s\n' "$CONTENT" | sec 验收报告 1 | awk '
+          { l = $0; sub(/^[ \t]+/, "", l); sub(/[ \t]+$/, "", l) }
+          l == "" || l ~ /^（P13 时/ || l ~ /^（暂无）$/ { next }
+          { print }')
+        [ -n "$REPORT_VALID" ] || die "$F 的“## 验收报告”一节为空（或只有占位文字），不能批准合并 → 请把验收报告写进“## 验收报告”节下再运行 --merge"
         REPORT=$(printf '%s\n' "$CONTENT" | sec 验收报告 1 | awk '/^### /{ buf = "" } { buf = buf $0 "\n" } END { printf "%s", buf }' | grep -v '^[[:space:]]*$' | head -n 15 | indent)
         SUMMARY=$(printf '==== 待确认：试用通过，合并 %s 到 main（%s，提交 %s）====\n最近一次验收报告（最多显示 15 行）：\n%s\n批准后：脚本把批准记录提交在 feat/%s 上，然后%s' \
-          "${TITLE:-$FID}" "feat/$FID" "$SHORT" "${REPORT:-  （没有验收报告）}" "$FID" "$AFTER_TEXT")
+          "${TITLE:-$FID}" "feat/$FID" "$SHORT" "$REPORT" "$FID" "$AFTER_TEXT")
         finish "$AF" merge "$FID" "$C" "已试用通过，批准合并" "试用通过，批准合并" "approve: $FID 试用通过，批准合并"
         ;;
     esac
