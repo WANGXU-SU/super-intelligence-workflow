@@ -87,7 +87,8 @@ h1 .hl{background:linear-gradient(transparent 62%,var(--mark) 62%,var(--mark) 92
 .q li.rec{color:var(--ink)}
 .q li.rec em{font-style:normal;font-size:12px;color:var(--ok);margin-left:6px}
 .ap{border:1px solid var(--line-2);border-radius:10px;overflow:hidden;font:12.5px/1.75 var(--mono)}
-.ap-h{padding:8px 14px;background:#f4f4f1;border-bottom:1px solid var(--line);color:var(--ink-2);display:flex;justify-content:space-between}
+.ap-h{padding:8px 14px;background:#f4f4f1;border-bottom:1px solid var(--line);color:var(--ink-2);display:flex;justify-content:space-between;gap:16px}
+.ap-h span:last-child{flex:none;white-space:nowrap;color:var(--ink-3)}
 .ap-b{padding:10px 14px;color:var(--ink-2)}
 .ap-b b{font-weight:500;color:var(--ink)}
 .ap-b .after{margin-top:6px;padding-top:6px;border-top:1px dashed var(--line-2);color:var(--ink)}
@@ -332,7 +333,26 @@ h1 .hl{background:linear-gradient(transparent 62%,var(--mark) 62%,var(--mark) 92
             <div><code>AC4</code><span>手工：等锁定期满后登录成功</span><em>通过</em></div>
           </div>
           <div class="row sys"><span class="h">4d2a9b7</span> docs: F003 实际验证与验收报告</div>
-          <div class="row stop"><span class="tag">轮到你</span><span>验收报告已提交，里面有试用步骤。照着用一用：没问题就说“通过，合并”；哪里不对直接告诉我，我登记成试用反馈再修。</span></div>
+          <div class="row ai">验收报告提交了。合并要你批准，approve.sh 先把合并的待确认摘要给你看：</div>
+          <div class="row ap">
+            <div class="ap-h"><span>待确认：试用通过，合并 F003 用户登录 到 main（feat/F003，提交 4d2a9b7）</span><span>approve.sh F003 --merge</span></div>
+            <div class="ap-b">最近一次验收报告：<br>
+              &nbsp;&nbsp;完成：手机号密码登录、令牌签发、连续输错 5 次锁定 15 分钟<br>
+              &nbsp;&nbsp;AC 结果：见验证记录第 1 次，4 条全部通过<br>
+              &nbsp;&nbsp;审查：1 次，必须改 1 条，已修复<br>
+              &nbsp;&nbsp;遗留问题：无<br>
+              &nbsp;&nbsp;复盘：锁定期间清零计数是审查才发现的，T2 的测试漏了这个边界
+              <div class="after">批准后：脚本把批准记录提交在 feat/F003 上，然后切回 main，git merge --no-ff feat/F003，把 backlog 中 F003 改为“已完成”并提交，删除 feat/F003<br>版本码：8e21b7c0</div>
+            </div>
+          </div>
+          <div class="row stop"><span class="tag">轮到你</span><span>照验收报告里的试用步骤用一用：没问题就说“通过，合并”，我直接用上面这一版记录批准并合并；哪里不对直接告诉我，我登记成试用反馈再修。</span></div>
+
+          <div class="row sys" data-label="试用合并"># 你按试用步骤启动服务，登录、输错密码试了几次</div>
+          <div class="row you" data-type>通过，合并</div>
+          <div class="row sys" data-branch="main"><span class="cmd">$ sh swf/bin/approve.sh F003 --merge --chat 8e21b7c0 "通过，合并"</span><br>已批准并提交：approve: F003 试用通过，批准合并<br>下一步：<b>已合并到 main（merge --no-ff），F003 已标为“已完成”，feat/F003 已删除</b></div>
+          <div class="row sys"><span class="cmd">$ sh swf/bin/status.sh</span><br>summary: 阶段 E 功能开发｜功能 3/5 已完成｜F004 商品列表（未开始）｜下一步：<b>起草 F004 功能文件（它依赖的功能都已完成）</b></div>
+          <div class="row ai">F003 合并回 main 了。下一个是 F004 商品列表，它只依赖 F001，可以开始。还是从起草功能文件、一题一题问你开始，和 F003 一样走一轮。</div>
+          <div class="row stop"><span class="tag">轮到你</span><span>说“继续”就起草 F004。要先休息也行：进度都已提交进 Git，下次新开会话说“现在到哪了”就能接着做。</span></div>
         </div>
         <div class="input" id="input"><span class="typed" id="typed"></span><span class="caret"></span><span class="send">Enter</span></div>
       </div>
