@@ -219,7 +219,7 @@ flowchart LR
     subgraph Feat["feat/Fxxx：单个功能"]
         F1["P7 逐个完成任务<br/>每个任务一次提交"]
         F2["中途改方案<br/>标“待确认”，确认后继续"]
-        F3["P13 沉淀新约定<br/>project.md"]
+        F3["P13 写回新约定<br/>project.md"]
         F1 --> F2 --> F3
     end
 

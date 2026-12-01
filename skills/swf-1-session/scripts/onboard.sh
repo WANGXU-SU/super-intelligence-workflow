@@ -51,9 +51,10 @@ fi
 is_swf_file() { grep -Eq 'Super Intelligence Workflow|@AGENTS\.md' "$1" 2>/dev/null; }
 project_version() { tr -d '\r\n' < "$TARGET/swf/VERSION" 2>/dev/null || echo unknown; }
 
-# 3. 定位 SWF 发布包：环境变量 SWF_HOME > Skill 附带的 swf-dist/ > 插件或发布仓库根目录
+# 3. 定位 SWF 发布包：环境变量 SWF_HOME > Skill 附带的 swf-dist/ > 插件或发布仓库根目录 > ~/.swf
+#    ~/.swf 给只复制了 skills/ 的安装方式用（npx skills add、amp skill add 等），首次接入时按提示克隆一份
 SRC=""
-for c in "${SWF_HOME:-}" "$SKILL_DIR/swf-dist" "$SKILL_DIR/../.."; do
+for c in "${SWF_HOME:-}" "$SKILL_DIR/swf-dist" "$SKILL_DIR/../.." "${HOME:-/nonexistent}/.swf"; do
   [ -n "$c" ] || continue
   if [ -f "$c/install/install.sh" ] && [ -f "$c/template/swf/VERSION" ]; then
     SRC=$(cd "$c" && pwd)
@@ -153,7 +154,7 @@ if [ -f "$TARGET/AGENTS.md" ] && is_swf_file "$TARGET/AGENTS.md" && [ -d "$TARGE
 fi
 
 # 5. 未接入（或确认升级）：逐项检查能否安全自动安装
-[ -n "$SRC" ] || block "找不到 SWF 发布包（可设置环境变量 SWF_HOME 指向 SWF 仓库，或在 SWF 仓库运行 install/install.sh）"
+[ -n "$SRC" ] || block "找不到 SWF 发布包（Skill 是单独复制安装的）。经开发者同意后运行 git clone --depth 1 https://github.com/WANGXU-SU/super-intelligence-workflow.git ~/.swf 再重试；也可设置环境变量 SWF_HOME 指向已有的 SWF 仓库"
 if [ -f "$TARGET/AGENTS.md" ] && ! is_swf_file "$TARGET/AGENTS.md"; then
   block "项目已有非 SWF 的 AGENTS.md，需开发者决定手动合并或在 SWF 仓库运行 install/install.sh --force 覆盖"
 fi

@@ -1,14 +1,22 @@
 #!/bin/sh
-# 校验三处版本号一致：VERSION、template/swf/VERSION、.claude-plugin/plugin.json
+# 校验版本号一致：VERSION、template/swf/VERSION，以及各工具插件清单里的 version
 set -eu
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 V=$(tr -d '\r\n' < "$ROOT/VERSION")
 T=$(tr -d '\r\n' < "$ROOT/template/swf/VERSION")
-P=$(sed -n 's/.*"version"[ ]*:[ ]*"\([^"]*\)".*/\1/p' "$ROOT/.claude-plugin/plugin.json" | head -n 1)
-if [ "$V" = "$T" ] && [ "$V" = "$P" ]; then
+BAD=""
+[ "$V" = "$T" ] || BAD="$BAD template/swf/VERSION=$T"
+for f in .claude-plugin/plugin.json .claude-plugin/marketplace.json .grok-plugin/marketplace.json \
+         .cursor-plugin/plugin.json .cursor-plugin/marketplace.json .codex-plugin/plugin.json \
+         gemini-extension.json .antigravity-plugin/plugin.json .devin-plugin/plugin.json .kimi-plugin/plugin.json; do
+  [ -f "$ROOT/$f" ] || { BAD="$BAD $f=缺失"; continue; }
+  P=$(sed -n 's/.*"version"[ ]*:[ ]*"\([^"]*\)".*/\1/p' "$ROOT/$f" | head -n 1)
+  [ "$V" = "$P" ] || BAD="$BAD $f=${P:-无}"
+done
+if [ -z "$BAD" ]; then
   printf '版本一致：%s\n' "$V"
 else
-  printf '版本不一致：VERSION=%s template=%s plugin=%s\n' "$V" "$T" "$P" >&2
+  printf '版本不一致：VERSION=%s，以下不同：%s\n' "$V" "$BAD" >&2
   exit 1
 fi
 
