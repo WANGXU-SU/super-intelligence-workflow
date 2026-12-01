@@ -42,6 +42,9 @@ printf '# F003 丙\n\n## 任务\n- [ ] T1 实现\n\n## 进度\n' > "$FF"
 git add -A && git commit -q -m "docs: F003 功能文件" || abort "feat 提交失败"
 expect_ok "有未勾选任务时下一步为 swf-3-feature P7" next swf-3-feature P7
 expect_ok "开发中时输出一行进度（功能完成数与任务进度）" sh -c "sh swf/status.sh | grep -q '^summary: 阶段 E 功能开发｜功能 0/1 已完成｜F003 丙（开发中），任务 0/1｜下一步：'"
+printf '# F003 丙\n\n## 任务\n- [X] T1 实现\n- [ ] T2 补充\n\n## 进度\n- 任务：T1 完成\n' > "$FF"
+expect_ok "大写 [X] 勾选的任务计入已完成" sh -c "sh swf/status.sh | grep -q '^summary: .*任务 1/2｜'"
+git checkout -q -- "$FF"
 
 printf '# F003 丙\n\n## 任务\n- [x] T1 实现\n\n## 进度\n- 任务：T1 完成\n' > "$FF"
 git commit --no-verify -q -am "feat: F003 完成 T1" || abort "feat 提交失败"

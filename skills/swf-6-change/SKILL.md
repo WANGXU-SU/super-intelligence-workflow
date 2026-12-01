@@ -10,7 +10,7 @@ description: 【6 变更与异常】SWF 工作流：收到或补充需求材料�
 ## 开始前
 
 1. 项目根目录缺少 `AGENTS.md` 或 `swf/` 时，先运行同级 `swf-1-session` 的接入脚本 `<本 Skill 目录>/../swf-1-session/scripts/onboard.sh`，按 `swf-1-session`“开始前”第 1 条处理它的输出；输出 `blocked` 或 `failed` 时停止。
-2. 本会话还没读过 `AGENTS.md` 时，先完整读一遍（`CLAUDE.md` / `GEMINI.md` 已把它自动加载进上下文时不要再读）。上下文中已有以 `[SWF]` 开头的状态输出时直接使用，否则运行 `sh swf/status.sh`（Windows 的运行方式见 `AGENTS.md` §0 第 1 条）。
+2. 本会话还没读过 `AGENTS.md` 时，先完整读一遍（`CLAUDE.md` / `GEMINI.md` 已把它自动加载进上下文时不要再读）。然后按 `AGENTS.md` §0「Skill 的执行方式」执行：重新运行 `sh swf/status.sh` 取得当前状态（会话开始时的 `[SWF]` 输出只用于第一次判断），说明本次执行的 Px 与依据，按 `swf/prompts/Px.md` 执行，做完一步接着做下一步，只在确认节点停下。
 
 ## 选择子步骤
 
@@ -26,10 +26,6 @@ description: 【6 变更与异常】SWF 工作流：收到或补充需求材料�
 `status.sh` 的进度最后一行是“返工：”时，执行 P17 返工的第 4–5 步；`status.sh` 提示“已在 backlog 重开返工、功能文件还没登记”时，从第 3 步（功能分支不存在时先拉出分支）或第 4 步接着做，不要按功能文件里上一轮的进度去合并。
 
 一次答复既需要登记、又解除了阻塞时，先执行 P15，完成后停下给开发者确认，再按 P9 恢复。
-
-## 执行方式
-
-按 `AGENTS.md` §0「Skill 的执行方式」：先说明本次执行的 Px 与判断依据，按 `swf/prompts/Px.md` 执行；做完一个子步骤，下一步无需开发者确认就接着做，遇到确认节点才停下给出下一步、等开发者选择。
 
 ## 必须停下
 

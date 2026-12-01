@@ -88,9 +88,9 @@ doc_next() {
         printf 'approval: 已批准\n'
         next_step swf-2-plan P4 "开发者已批准 $2：把状态改为“已确认”并单独提交"
       elif [ "$2" = docs/project.md ]; then
-        next_step swf-2-plan P4 "在回复正文中完整列出 docs/project.md 的全部方案表（含编码规范）与本机环境核对表，末尾用编号文字选项（不弹框）请开发者整体采用或指出要调整的项；最后运行 $APPROVE_CMD $2 把待确认内容的摘要给开发者看，开发者确认后记录批准（swf/guide/confirm.md §9.5）"
+        next_step swf-2-plan P4 "在回复正文中完整列出 docs/project.md 的全部方案表（含编码规范）与本机环境核对表，末尾用编号文字选项（不弹框）请开发者整体采用或指出要调整的项；最后运行 $APPROVE_CMD $2 把待确认内容的摘要给开发者看，开发者确认后用 --chat 记录批准，脚本会在同一次提交里把状态改为“已确认”（swf/guide/confirm.md §9.5）"
       else
-        next_step swf-2-plan P4 "带开发者审阅 $2 草稿，或直接确认 / 提出修改意见；最后运行 $APPROVE_CMD $2 把待确认内容的摘要给开发者看，开发者确认后记录批准（swf/guide/confirm.md §9.5）"
+        next_step swf-2-plan P4 "带开发者审阅 $2 草稿，或直接确认 / 提出修改意见；最后运行 $APPROVE_CMD $2 把待确认内容的摘要给开发者看，开发者确认后用 --chat 记录批准，脚本会在同一次提交里把状态改为“已确认”（swf/guide/confirm.md §9.5）"
       fi ;;
     *) next_step swf-2-plan P4 "$2 的前 10 行缺少状态行，补上后再确认或修改" ;;
   esac
@@ -152,19 +152,32 @@ fi
 # 阶段 E：解析 docs/backlog.md（仅解析同时含“编号”和“状态”列的首个表格）
 printf 'stage: E 功能开发\n'
 
-HAS_BACKLOG_TABLE=$(printf '%s\n' "$B_CONTENT" | awk -F'|' '
+# 只解析一次 backlog：首个同时含“编号”和“状态”列的表格。第一行输出 #table 表示找到了表格，
+# 之后每个功能一行：编号、功能、状态、备注，用 \037 分隔（备注里可能有 Tab）
+SEP=$(printf '\037')
+BROWS=$(printf '%s\n' "$B_CONTENT" | awk -F'|' -v sep="$SEP" '
   function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
-  /^\|/ {
-    idcol = 0; scol = 0
-    for (i = 2; i < NF; i++) {
-      h = trim($i)
-      if (h == "编号") idcol = i
-      if (h == "状态") scol = i
+  {
+    if (in_table) {
+      if ($0 !~ /^\|/) exit
+      if ($0 ~ /^\|[ \t:-]+\|/) next
+      print trim($idcol) sep (namecol > 0 ? trim($namecol) : "") sep trim($scol) sep (notecol > 0 ? trim($notecol) : "")
+      next
     }
-    if (idcol > 0 && scol > 0) { print "1"; exit }
+    if ($0 ~ /^\|/) {
+      idcol = 0; namecol = 0; scol = 0; notecol = 0
+      for (i = 2; i < NF; i++) {
+        h = trim($i)
+        if (h == "编号") idcol = i
+        if (h == "功能") namecol = i
+        if (h == "状态") scol = i
+        if (h == "备注") notecol = i
+      }
+      if (idcol > 0 && scol > 0) { in_table = 1; print "#table" }
+    }
   }
 ')
-if [ "$HAS_BACKLOG_TABLE" != "1" ]; then
+if [ "$(printf '%s\n' "$BROWS" | head -n 1)" != "#table" ]; then
   SUMMARY="阶段 E 功能开发｜backlog 表格无法解析"
   printf 'active_feature: 无法解析 backlog 表格\n'
   next_step - - "docs/backlog.md 中没有同时含“编号”和“状态”列的表格，请先修正"
@@ -172,24 +185,7 @@ if [ "$HAS_BACKLOG_TABLE" != "1" ]; then
 fi
 
 # 功能完成数（用于 summary）
-FEAT_COUNTS=$(printf '%s\n' "$B_CONTENT" | awk -F'|' '
-  function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
-  {
-    if (in_table) {
-      if ($0 !~ /^\|/) exit
-      if ($0 ~ /^\|[ \t:-]+\|/) next
-      total++
-      if (trim($scol) == "已完成") done++
-      next
-    }
-    if ($0 ~ /^\|/) {
-      idcol = 0; scol = 0
-      for (i = 2; i < NF; i++) { h = trim($i); if (h == "编号") idcol = i; if (h == "状态") scol = i }
-      if (idcol > 0 && scol > 0) in_table = 1
-    }
-  }
-  END { printf "%d/%d", done, total }
-')
+FEAT_COUNTS=$(printf '%s\n' "$BROWS" | awk -F"$SEP" 'NR > 1 { total++; if ($3 == "已完成") done++ } END { printf "%d/%d", done, total }')
 SUMMARY="阶段 E 功能开发｜功能 $FEAT_COUNTS 已完成"
 
 # docs/project.md §4 引用的脚本是否都存在（与 doctor.sh 4.1 相同的规则；看当前工作区）
@@ -226,64 +222,22 @@ reverify_ac() {
   REVERIFY_NOTE="（重新验证：自动化验证整套重跑，手工验证只重做 ${RV:-（无）}，其余沿用上次证据）"
 }
 
+# 第一个处于某状态的功能（编号 \037 功能 \037 状态 \037 备注）；“阻塞”优先选备注里写了“排队待恢复”的
 pick_feature() {
-  target="$1"
-  printf '%s\n' "$B_CONTENT" | awk -F'|' -v t="$target" '
-    function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
-    {
-      if (in_table) {
-        if ($0 !~ /^\|/) exit
-        if ($0 ~ /^\|[ \t:-]+\|/) next
-        if (trim($scol) == t) {
-          id = trim($idcol)
-          name = (namecol > 0 ? trim($namecol) : "")
-          note = (notecol > 0 ? trim($notecol) : "")
-          if (t == "阻塞") {
-            if (!has_first) {
-              first_line = id "\t" name "\t" note
-              has_first = 1
-            }
-            if (index(note, "排队待恢复") > 0) {
-              printf "%s\t%s\t%s\n", id, name, note
-              printed = 1
-              exit
-            }
-          } else {
-            printf "%s\t%s\t%s\n", id, name, note
-            printed = 1
-            exit
-          }
-        }
-        next
-      }
-      if ($0 ~ /^\|/) {
-        idcol = 0; namecol = 0; scol = 0; notecol = 0
-        for (i = 2; i < NF; i++) {
-          h = trim($i)
-          if (h == "编号") idcol = i
-          if (h == "功能") namecol = i
-          if (h == "状态") scol = i
-          if (h == "备注") notecol = i
-        }
-        if (idcol > 0 && scol > 0) {
-          in_table = 1
-        }
-      }
+  printf '%s\n' "$BROWS" | awk -F"$SEP" -v t="$1" '
+    NR > 1 && $3 == t {
+      if (t != "阻塞" || index($4, "排队待恢复") > 0) { print; found = 1; exit }
+      if (first == "") first = $0
     }
-    END {
-      if (!printed && has_first) {
-        printf "%s\n", first_line
-      }
-    }
-  '
+    END { if (!found && first != "") print first }'
 }
 
 for st in "设计中" "待确认" "开发中" "阻塞" "未开始"; do
   HIT=$(pick_feature "$st")
   if [ -n "$HIT" ]; then
-    FID=$(printf '%s' "$HIT" | cut -f1)
-    FNAME=$(printf '%s' "$HIT" | cut -f2)
-    FNOTE=$(printf '%s' "$HIT" | cut -f3)
+    FID=$(printf '%s' "$HIT" | cut -d "$SEP" -f1)
+    FNAME=$(printf '%s' "$HIT" | cut -d "$SEP" -f2)
+    FNOTE=$(printf '%s' "$HIT" | cut -d "$SEP" -f4)
     printf 'active_feature: %s %s (%s)\n' "$FID" "$FNAME" "$st"
     SUMMARY="$SUMMARY｜$FID $FNAME（$st）"
 
@@ -297,7 +251,7 @@ for st in "设计中" "待确认" "开发中" "阻塞" "未开始"; do
           next_step swf-3-feature P6 "开发者已批准 $FID 的功能文件：把 backlog 改为“开发中”并提交，拉出 feat/$FID，然后连续执行任务"
         else
           if [ -n "$PA" ]; then printf 'approval: 批准后又有改动\n'; else printf 'approval: 未批准\n'; fi
-          next_step swf-3-feature P6 "完成开发前文档检查后，带开发者审阅 $FID 功能文件；最后运行 $APPROVE_CMD $FID 把待确认内容的摘要给开发者看，开发者确认后记录批准，再改为开发中、建分支并连续执行任务"
+          next_step swf-3-feature P6 "完成开发前文档检查后，带开发者审阅 $FID 功能文件；最后运行 $APPROVE_CMD $FID 把待确认内容的摘要给开发者看，开发者确认后用 --chat 记录批准（脚本会把 backlog 改为“开发中”并拉出 feat/$FID），再连续执行任务"
         fi
         ;;
       未开始)
@@ -312,7 +266,7 @@ for st in "设计中" "待确认" "开发中" "阻塞" "未开始"; do
         case "$FNOTE" in
           *排队待恢复*) next_step swf-6-change P9 "恢复 $FID 的开发" ;;
           *)
-            NEXT_NEW=$(pick_feature "未开始" | cut -f1)
+            NEXT_NEW=$(pick_feature "未开始" | cut -d "$SEP" -f1)
             if [ -n "$NEXT_NEW" ]; then
               next_step swf-3-feature P5 "$FID 阻塞中，可先起草 $NEXT_NEW 功能文件（先核对前置依赖已完成）"
             else
@@ -349,7 +303,7 @@ for st in "设计中" "待确认" "开发中" "阻塞" "未开始"; do
         PENDING_CHANGE=$(printf '%s\n' "$FCONTENT" | awk '/^## 变更记录/{f=1;next} /^## /{f=0} f && index($0, "（待确认）") > 0 {c++} END{print c+0}')
         UNCHECKED=$(printf '%s\n' "$FCONTENT" | awk '/^## 任务/{f=1;next} /^## /{f=0} f && /^- \[ \]/{c++} END{print c+0}')
         LAST_PROG=$(printf '%s\n' "$FCONTENT" | awk '/^## 进度/{f=1;next} /^## /{f=0} f && /^- /{last=$0} END{print last}')
-        CHECKED=$(printf '%s\n' "$FCONTENT" | awk '/^## 任务/{f=1;next} /^## /{f=0} f && /^- \[x\]/{c++} END{print c+0}')
+        CHECKED=$(printf '%s\n' "$FCONTENT" | awk '/^## 任务/{f=1;next} /^## /{f=0} f && /^- \[[xX]\]/{c++} END{print c+0}')
         SUMMARY="$SUMMARY，任务 $CHECKED/$((CHECKED + UNCHECKED))"
         HAS_REVIEW=$(printf '%s\n' "$FCONTENT" | awk '/^## 审查记录/{f=1;next} /^## /{f=0} f && /^### /{c++} END{print c+0}')
         REWORK_DONE=$(printf '%s\n' "$FCONTENT" | awk '/^## 进度/{f=1;next} /^## /{f=0} f && /^- 返工：/{c++} END{print c+0}')
@@ -401,16 +355,8 @@ for st in "设计中" "待确认" "开发中" "阻塞" "未开始"; do
           # backlog 已重开返工，功能文件还停在上一轮（最后一行可能是“验收报告”），不能按旧进度提示合并
           next_step swf-6-change P17 "$FID 已在 backlog 重开返工第 $REWORK_N 次，功能文件还没登记：在 $FBRANCH 上登记返工（swf/guide/feature.md §4.7 第 4 步）"
         elif [ "$PENDING_CHANGE" -gt 0 ]; then
-          CA=$(appr_from "$AFC" 'feature|change')
-          # 批准要在功能文件最后一次提交之后（按提交的先后判断，不比提交时间）
-          CA_C=$(git log -1 --format=%H "$FBRANCH" -- "docs/approvals/$FID.md" 2>/dev/null || true)
-          CF_C=$(git log -1 --format=%H "$FBRANCH" -- "$FFILE" 2>/dev/null || true)
-          if [ -n "$CA" ] && [ "$CA" = "$(fp feature "$FCONTENT")" ] && [ -n "$CA_C" ] && { [ -z "$CF_C" ] || git merge-base --is-ancestor "$CF_C" "$CA_C" 2>/dev/null; }; then
-            printf 'approval: 已批准\n'
-            next_step swf-3-feature - "开发者已批准 $FID 的变更：把变更记录中的“（待确认）”改为“（已确认）”并提交，再继续开发"
-          else
-            next_step swf-3-feature - "请开发者确认 $FID 变更记录中“待确认”的项：逐条讨论、运行 $APPROVE_CMD $FID --change 把待确认的变更给开发者看，开发者确认后记录批准，批准前不继续开发"
-          fi
+          # approve.sh --change 在记录批准的同一次提交里改标记，所以还有“（待确认）”就是还没批准
+          next_step swf-3-feature - "请开发者确认 $FID 变更记录中“待确认”的项：逐条讨论、运行 $APPROVE_CMD $FID --change 把待确认的变更给开发者看，开发者确认后用 --chat 记录批准（脚本会在同一次提交里把“（待确认）”改为“（已确认）”，不要手工改），批准前不继续开发"
         elif [ "$UNCHECKED" -gt 0 ]; then
           next_step swf-3-feature P7 "连续执行 $FID 未完成的任务（新会话先核对接续）"
         elif [ -n "$CODE_AFTER_REVIEW" ] && case "$LAST_PROG" in "- 代码审查："*没有问题*|"- 已处理审查："*|"- 实际验证："*|"- 验收报告："*) true ;; *) false ;; esac; then
@@ -455,7 +401,7 @@ for st in "设计中" "待确认" "开发中" "阻塞" "未开始"; do
                 printf 'approval: 已批准合并\n'
                 next_step swf-5-deliver P13 "开发者已批准合并 $FID：用 merge --no-ff 合回 main，标为“已完成”，删除功能分支"
               else
-                next_step swf-5-deliver P13 "等开发者试用 $FID：开发者说试用通过后，在 $FBRANCH 上运行 $APPROVE_CMD $FID --merge 把待确认内容给开发者看，开发者确认后记录批准，再合并；试用发现问题时登记试用反馈（swf/guide/feature.md §4.8）"
+                next_step swf-5-deliver P13 "等开发者试用 $FID：开发者说试用通过后，在 $FBRANCH 上运行 $APPROVE_CMD $FID --merge 把待确认内容给开发者看，开发者确认后用 --chat 记录批准（脚本会合并到 main、标为“已完成”并删除功能分支；main 有分支保护时加 --record-only，再提 PR / MR）；试用发现问题时登记试用反馈（swf/guide/feature.md §4.8）"
               fi
               ;;
             "- 试用反馈："*) next_step swf-5-deliver P13 "为 $FID 的试用反馈逐条核实并拟定修复任务，请开发者确认（swf/guide/feature.md §4.8）" ;;

@@ -174,6 +174,6 @@ fi
 
 # 9. 启用通用提交钩子
 git config core.hooksPath swf/hooks
-chmod +x swf/hooks/pre-commit swf/hooks/commit-msg swf/init.sh swf/status.sh swf/check-feature.sh swf/export-questions.sh swf/doctor.sh swf/version.sh swf/approve.sh swf/approval-hash.sh scripts/project-checks.sh 2>/dev/null || true
+chmod +x swf/hooks/pre-commit swf/hooks/commit-msg swf/init.sh swf/status.sh swf/check-feature.sh swf/export-questions.sh swf/doctor.sh swf/version.sh swf/approve.sh swf/approval-hash.sh swf/guide.sh scripts/project-checks.sh 2>/dev/null || true
 printf '[init] 已启用提交钩子：core.hooksPath = swf/hooks\n'
 printf '[init] 初始化完成。\n'
