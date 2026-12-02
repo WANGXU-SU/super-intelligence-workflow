@@ -17,6 +17,10 @@ good
 expect_ok "规范的功能文件通过检查" chk F001
 expect_ok "通过时输出 ok 与验收标准条数" says "ok F001 通过机械检查（共 2 条验收标准）"
 
+good; sedi 's/^## 验收标准$/## 验收标准 /; s/^## 任务$/## 任务 /' "$FF"
+chk F001
+expect_ok "“## 验收标准”与“## 任务”行尾带空格时仍通过检查" says "ok F001 通过机械检查（共 2 条验收标准）"
+
 good; sedi 's/^- \[ \] AC1/- [X] AC1/; s/^- \[ \] T1/- [X] T1/' "$FF"
 chk F001
 expect_ok "大写 [X] 勾选的 AC 与任务同样识别" says "ok F001 通过机械检查（共 2 条验收标准）"

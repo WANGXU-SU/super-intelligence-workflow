@@ -23,6 +23,7 @@
   --new: #17734b;
   --new-bg: rgba(31, 138, 91, .1);
   --mod: #9a6212;
+  --mod-bg: rgba(154, 98, 18, .12);
   --shadow: 0 1px 1px rgba(16, 18, 27, .03), 0 6px 12px rgba(16, 18, 27, .04), 0 24px 48px rgba(16, 18, 27, .06), 0 60px 120px rgba(16, 18, 27, .08);
   --sans: "Segoe UI", system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
   --mono: "Cascadia Mono", ui-monospace, "SF Mono", Menlo, Consolas, "Microsoft YaHei", monospace;
@@ -40,60 +41,56 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
 /* ---------- 整体：一屏，左边讲解，右边演示 ---------- */
 .stage {
   height: 100vh; min-height: 640px;
-  display: grid; grid-template-columns: minmax(420px, 30%) 1fr; gap: clamp(40px, 4.5vw, 96px);
-  padding: clamp(20px, 3.6vh, 40px) clamp(20px, 2.4vw, 44px) clamp(20px, 3.6vh, 40px) clamp(32px, 4.6vw, 96px);
+  display: grid; grid-template-columns: minmax(420px, 30%) 1fr; gap: clamp(36px, 4vw, 84px);
+  padding: clamp(16px, 2.4vh, 32px) clamp(20px, 2.4vw, 44px) clamp(16px, 2.4vh, 32px) clamp(28px, 4vw, 80px);
 }
-.side { display: flex; flex-direction: column; min-height: 0; padding-top: 8px; }
-.brand { font-size: 14px; font-weight: 600; letter-spacing: .02em; }
+.side { display: flex; flex-direction: column; min-height: 0; padding-top: 2px; }
+.brand { flex: none; font-size: 14px; font-weight: 600; letter-spacing: .02em; }
 .brand span { margin-left: 10px; font-weight: 400; color: var(--ink-3); }
-.mid { margin-top: clamp(32px, 9vh, 116px); }
-.side h1 { margin: 0; max-width: 14em; font-size: clamp(24px, 1.7vw, 31px); line-height: 1.4; font-weight: 400; letter-spacing: -.01em; }
-.side h1 span { color: var(--ink-3); }
+.mid { flex: none; margin-top: 16px; }
 
-/* 当前步骤：浅灰大号数字 + 常规字重标题 + 灰色说明。切换时旧的朝滚动方向退出，新的从另一边进来 */
-.cur { display: grid; margin-top: clamp(32px, 7.5vh, 88px); }
+/* 当前步骤：固定高度，无论哪一步文字长短，下方分割线和目录位置完全不动 */
+.cur { display: grid; height: 212px; align-content: start; overflow-y: auto; scrollbar-width: thin; }
 .pane { grid-area: 1 / 1; transition: opacity .45s ease .06s, transform .65s var(--ease-out) .06s; }
 .pane.pre { opacity: 0; transform: translateY(calc(var(--dir, 1) * 18px)); transition: none; }
 .pane.out { opacity: 0; transform: translateY(calc(var(--dir, 1) * -12px)); transition: opacity .16s ease, transform .22s ease; pointer-events: none; }
-.num { font: 300 clamp(44px, 3.3vw, 58px)/1 "Segoe UI", var(--sans); letter-spacing: -.02em; color: var(--ink-4); font-variant-numeric: tabular-nums; }
-.pane h2 { margin: 12px 0 0; font-size: clamp(28px, 2.05vw, 38px); line-height: 1.22; font-weight: 400; letter-spacing: -.015em; }
-.lead { margin: 14px 0 0; max-width: 26em; font-size: 16.5px; line-height: 1.75; color: var(--ink-2); }
+.pane-h { display: flex; align-items: baseline; gap: 12px; }
+.num { font: 300 clamp(26px, 2vw, 32px)/1 "Segoe UI", var(--sans); letter-spacing: -.02em; color: var(--ink-4); font-variant-numeric: tabular-nums; }
+.pane h2 { margin: 0; font-size: clamp(22px, 1.65vw, 27px); line-height: 1.22; font-weight: 500; letter-spacing: -.015em; }
+.lead { margin: 12px 0 0; font-size: 14.5px; line-height: 1.68; color: var(--ink-2); }
 .lead code { background: rgba(22, 22, 26, .055); }
-.say { margin-top: 18px; display: flex; align-items: center; gap: 10px; }
+.say { margin-top: 14px; min-height: 30px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .say-l { font-size: 13px; color: var(--ink-3); }
-.bub { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 12px 12px 4px 12px; background: var(--ink); color: #fff; font-size: 13.5px; line-height: 1.4; }
+.bub { display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px; border-radius: 12px 12px 4px 12px; background: var(--ink); color: #fff; font-size: 13px; line-height: 1.4; }
 .bub.do { border-radius: 9px; background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1px var(--line-2); }
 .bub.do .ic { width: 14px; height: 14px; color: var(--ink-3); }
-.note { margin: 16px 0 0; max-width: 29em; font-size: 13.5px; line-height: 1.7; color: var(--ink-3); }
-.replay { appearance: none; border: 0; background: none; padding: 0; margin-top: 18px; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-3); cursor: pointer; opacity: 0; transform: translateY(3px); pointer-events: none; transition: opacity .25s ease, transform .3s var(--ease-out), color .15s ease; }
+.note { margin: 12px 0 0; font-size: 13px; line-height: 1.62; color: var(--ink-3); }
+.replay { appearance: none; border: 0; background: none; padding: 0; margin-left: auto; align-self: center; display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--ink-3); cursor: pointer; opacity: 0; transform: translateY(2px); pointer-events: none; transition: opacity .25s ease, transform .3s var(--ease-out), color .15s ease; }
 .replay .ic { width: 13px; height: 13px; transition: transform .35s var(--ease-out); }
 .cur.fin .pane:not(.out) .replay { opacity: 1; transform: none; pointer-events: auto; transition-delay: .1s; }
 @media (hover: hover) and (pointer: fine) { .replay:hover { color: var(--ink); } .replay:hover .ic { transform: rotate(-45deg); } }
 
-/* 底部目录：五步一列，左边一条细线，深色短条滑到当前步骤，并随演示进度填满 */
-.idx { margin-top: auto; padding-top: 28px; }
-.toc { position: relative; list-style: none; margin: 0; padding: 0 0 0 20px; }
+/* 底部完整目录：三段 15 步全部展开，左边一条细线，深色短条滑到当前步骤并随进度填满 */
+.idx { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-top: 12px; padding-top: 14px; border-top: 1px solid var(--line); }
+.toc-wrap { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding-right: 4px; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+.toc { position: relative; list-style: none; margin: 0; padding: 0 0 0 18px; }
 .toc::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 1px; background: var(--line-2); }
-.toc-bar { position: absolute; left: -.5px; top: 0; width: 2px; height: 36px; border-radius: 2px; background: var(--line-2); overflow: hidden; transition: transform .55s var(--ease-out); }
+.toc-bar { position: absolute; left: -.5px; top: 0; width: 2px; height: 26px; border-radius: 2px; background: var(--line-2); overflow: hidden; transition: transform .45s var(--ease-out); }
 .toc-bar i { display: block; height: 100%; background: var(--ink); transform: scaleY(0); transform-origin: top; transition: transform .2s linear; }
-.toc-g + .toc-g { margin-top: 2px; }
-.toc-gh { appearance: none; border: 0; background: none; padding: 0; width: 100%; height: 30px; display: flex; align-items: center; gap: 14px; text-align: left; cursor: pointer; font-size: 13px; color: var(--ink-3); transition: color .25s ease; }
-.toc-gh b { font-weight: 500; color: var(--ink-2); transition: color .25s ease; }
+.toc-g + .toc-g { margin-top: 8px; }
+.toc-gh { appearance: none; border: 0; background: none; padding: 0; width: 100%; height: 22px; display: flex; align-items: center; gap: 10px; text-align: left; cursor: pointer; font-size: 12px; color: var(--ink-3); transition: color .25s ease; }
+.toc-gh b { font-weight: 600; color: var(--ink-3); letter-spacing: .02em; transition: color .25s ease; }
 .toc-g.open .toc-gh b { color: var(--ink); }
-.gchev { width: 12px; height: 12px; transition: transform .3s var(--ease-out); }
-.toc-g.open .gchev { transform: rotate(90deg); }
 @media (hover: hover) and (pointer: fine) { .toc-gh:hover b { color: var(--ink); } }
-.toc-sub { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .35s var(--ease-out); }
-.toc-g.open .toc-sub { grid-template-rows: 1fr; }
-.toc-sub > ol { overflow: hidden; list-style: none; margin: 0; padding: 0; }
-.toc-i button { appearance: none; border: 0; background: none; padding: 0; width: 100%; height: 30px; display: flex; align-items: center; gap: 14px; text-align: left; cursor: pointer; font-size: 15px; color: var(--ink-3); transition: color .25s ease; }
+.toc-sub > ol { list-style: none; margin: 0; padding: 0; }
+.toc-i button { appearance: none; border: 0; background: none; padding: 0; width: 100%; height: 26px; display: flex; align-items: center; gap: 12px; text-align: left; cursor: pointer; font-size: 13.5px; color: var(--ink-3); transition: color .25s ease; }
 .tn { width: 20px; font: 400 12px/1 var(--mono); font-variant-numeric: tabular-nums; }
 .toc-i.done button { color: var(--ink-2); }
-.toc-i.on button { color: var(--ink); }
+.toc-i.on button { color: var(--ink); font-weight: 500; }
 @media (hover: hover) and (pointer: fine) { .toc-i button:hover { color: var(--ink); } }
-.nx { font-size: 12.5px; color: var(--accent); opacity: 0; transform: translateX(-6px); transition: opacity .25s ease, transform .35s var(--ease-out); }
+.nx { font-size: 12px; color: var(--accent); opacity: 0; transform: translateX(-6px); transition: opacity .25s ease, transform .35s var(--ease-out); }
 .toc-i.hint .nx { opacity: 1; transform: none; transition-delay: .25s; }
-.hintw { margin-top: 20px; display: inline-flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--ink-3); transition: opacity .4s ease; }
+.hintw { flex: none; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); display: inline-flex; align-items: center; gap: 10px; font-size: 12px; color: var(--ink-3); transition: opacity .4s ease; }
 .hintw.used { opacity: .55; }
 .mouse { position: relative; width: 14px; height: 21px; border: 1.5px solid currentColor; border-radius: 7px; }
 .mouse::after { content: ""; position: absolute; left: 50%; top: 4px; width: 2px; height: 4px; margin-left: -1px; border-radius: 1px; background: currentColor; animation: wheel 1.8s var(--ease-out) infinite; }
@@ -158,9 +155,11 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
 .row .bd { width: 14px; text-align: center; font-size: 11px; font-weight: 600; }
 .row.s-new .nm { color: var(--new); }
 .row.s-new .bd::after { content: "U"; color: var(--new); }
+.row.s-mod::before { background: var(--mod-bg); }
 .row.s-mod .nm { color: var(--mod); }
 .row.s-mod .bd::after { content: "M"; color: var(--mod); }
 .row.has-new .bd::after { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--new); vertical-align: 1px; }
+.row.has-mod .bd::after { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--mod); vertical-align: 1px; }
 .row.in { animation: rowIn .45s var(--ease-out) both; }
 .row.in::before, .row.hl::before { animation: flash 1.8s ease-out; }
 @keyframes rowIn { from { height: 0; opacity: 0; transform: translateX(-6px); } }
@@ -168,7 +167,7 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
 
 /* 对话 */
 .chat { display: grid; grid-template-rows: 1fr auto; min-height: 0; position: relative; }
-.msgs { overflow: hidden; padding: 24px clamp(24px, 3vw, 48px) 8px; display: flex; flex-direction: column; gap: 16px; }
+.msgs { overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; padding: 24px clamp(24px, 3vw, 48px) 16px; display: flex; flex-direction: column; gap: 16px; }
 .msgs > * { flex: none; }
 .chat-empty { margin: auto; text-align: center; color: var(--ink-3); font-size: 13.5px; line-height: 1.8; }
 .chat-empty b { display: block; font-size: 16px; font-weight: 500; color: var(--ink-2); }
@@ -213,7 +212,7 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
 @keyframes lnIn { from { opacity: 0; } }
 .tool-b .k, .tool-b .dim { color: var(--ink-3); }
 .tool-b .sum { font-weight: 600; }
-.ask { display: flex; gap: 8px; margin-top: 10px; }
+.ask { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .opt { height: 31px; padding: 0 13px; border-radius: 8px; display: inline-flex; align-items: center; font-size: 13px; box-shadow: inset 0 0 0 1px var(--line-2); background: var(--win); transition: background-color .2s ease, color .2s ease, transform .16s var(--ease-out), box-shadow .2s ease; }
 .opt.rec::after { content: "推荐"; margin-left: 6px; font-size: 11px; color: var(--ink-3); }
 .opt.press { background: var(--ink); color: #fff; box-shadow: none; transform: scale(.97); }
@@ -269,14 +268,20 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
   .pane, .toc-bar, .nx, .body, .replay, .main { transition-property: opacity, color !important; }
 }
-/* 笔记本等较矮的屏幕：收紧左栏间距 */
-@media (min-width: 961px) and (max-height: 960px) {
-  .mid { margin-top: 28px; }
-  .cur { margin-top: 32px; }
-  .lead { font-size: 15.5px; }
-  .toc-i button, .toc-gh { height: 28px; }
-  .hintw { display: none; }
-  .hintw { margin-top: 14px; }
+/* 笔记本等较矮的屏幕：收紧左栏间距，固定上方说明高度避免跳动 */
+@media (min-width: 961px) and (max-height: 860px) {
+  .mid { margin-top: 10px; }
+  .cur { height: 188px; }
+  .num { font-size: 24px; }
+  .pane h2 { font-size: 21px; }
+  .lead { font-size: 14px; line-height: 1.6; margin-top: 8px; }
+  .say { margin-top: 10px; }
+  .note { font-size: 12.5px; line-height: 1.55; margin-top: 8px; }
+  .idx { margin-top: 10px; padding-top: 10px; }
+  .toc-g + .toc-g { margin-top: 5px; }
+  .toc-gh { height: 20px; }
+  .toc-i button { height: 24px; font-size: 13px; }
+  .hintw { margin-top: 8px; padding-top: 8px; }
 }
 @media (max-width: 960px) {
   body { overflow: auto; }
@@ -310,12 +315,11 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
   <section class="side">
     <div class="brand">SWF<span>流程演示</span></div>
     <div class="mid">
-      <h1><span>从一个空文件夹开始，</span><br>看 AI 怎样做完第一个功能。</h1>
       <div class="cur" id="cur" aria-live="polite"></div>
     </div>
     <div class="idx">
-      <ol class="toc" id="toc"><li class="toc-bar" id="tocBar" aria-hidden="true"><i></i></li></ol>
-      <div class="hintw" id="hintw"><span class="mouse" aria-hidden="true"></span>滚动鼠标滚轮，或点击步骤切换</div>
+      <div class="toc-wrap"><ol class="toc" id="toc"><li class="toc-bar" id="tocBar" aria-hidden="true"><i></i></li></ol></div>
+      <div class="hintw" id="hintw"><span class="mouse" aria-hidden="true"></span>在左栏或边框滚轮切步，对话区内滚轮翻看消息</div>
     </div>
   </section>
 
@@ -438,7 +442,8 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
     "docs/approvals/F001.md": "F001 的确认记录（批准功能文件、批准合并），由 approve.sh 写入。",
     "docs/features/F001-scaffold.md": "F001 的功能文件：要做什么、验收标准、方案、任务，以及进度、审查记录、验证记录和验收报告。",
     "package.json": "Node.js 项目说明。按项目红线不声明任何依赖，提交时 project-checks.sh 会检查。",
-    "src/": "后端代码。",
+    "src/": "后端代码目录。",
+    "src/routes/": "业务接口路由目录占位（F002 登录、F003 物料台账起放业务路由代码）。",
     "src/server.js": "HTTP 服务：首页和健康检查接口。",
     "public/": "页面和静态资源。",
     "public/index.html": "首页。",
@@ -475,18 +480,20 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
       g: 0,
       title: "新建空文件夹",
       meta: "你动手 · 每个项目一次",
+      dirs: [],
       say: ["do", "新建文件夹 inventory-admin"],
       lead: "建一个空文件夹当作新项目，用你常用的 AI 编程工具打开它。",
-      note: "不用先建 Git 仓库，后面 AI 会帮你建。",
+      note: "不用提前建 Git 仓库，后面接入时 AI 会帮你建好。",
       act: [["wait", 500], ["fx", { folder: true }], ["wait", 1200]]
     },
     {
       g: 0,
       title: "让 AI 装好 SWF",
       meta: "你说一句话 · 每台电脑一次",
+      dirs: [],
       say: ["say", "帮我装一下这个 Skill"],
-      lead: "把仓库地址发给 AI，让它帮你装。安装命令它自己跑，你不用记。",
-      note: "每台电脑装一次就够了，所有项目都能用。装完要新开一个会话才生效。",
+      lead: "把仓库地址发给 AI，它会自己跑完安装命令，不用你记或手敲。",
+      note: "每台电脑装一次就够，所有项目都能用；装完新开一个会话即可生效。",
       act: [
         ["you", "帮我装一下这个 Skill：github.com/WANGXU-SU/super-intelligence-workflow"],
         ["ai", "好的，这是一个 Claude Code 插件。我用插件命令把它装到用户级，以后所有项目都能用。"],
@@ -503,20 +510,21 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
       g: 0,
       title: "接入并初始化",
       meta: "你说一句话 · AI 自动完成",
+      dirs: ["docs/", "scripts/"],
       say: ["say", "现在到哪了"],
-      lead: "问一句“现在到哪了”。AI 发现这个项目还没用上 SWF，会把规则和脚本放进来，建好放文档的目录，再打开提交检查。",
-      note: "如果文件夹里已经有别的东西，比如另一份 AGENTS.md，它会先停下来问你，不会乱改。",
+      lead: "问一句“现在到哪了”，AI 发现项目还没接入，会自动备好规则、文档目录和提交检查。",
+      note: "如果目录里本来就有旧文件，AI 会先停下来问你，绝不直接覆盖。",
       act: [
         ["you", "现在到哪了"],
-        ["ai", "这个目录还没接入 SWF，也还不是 Git 仓库。目录是空的，可以直接接入：我运行 <code>swf-1-session</code> 自带的接入脚本。"],
+        ["ai", "当前目录是空的，尚未接入 SWF。我运行 <code>swf-1-session</code> 自带的接入脚本，把工作流规则和项目目录准备好。"],
         ["run", "sh <插件目录>/skills/swf-1-session/scripts/onboard.sh", [
-          ["[install] 已安装 swf/（版本 0.15.0）", { add: ["swf/"].concat(SWF_FILES) }],
+          ["[install] 已安装 swf/（版本 0.15.2）", { add: ["swf/"].concat(SWF_FILES) }],
           ["[install] 已生成 AGENTS.md", { add: ["AGENTS.md"] }],
-          ["[install] 已生成 .claude/CLAUDE.md", { add: [".claude/CLAUDE.md"], open: [".claude/"] }],
-          ["[install] 已生成 .gemini/settings.json", { add: [".gemini/settings.json"], open: [".gemini/"] }],
+          ["[install] 已生成 .claude/CLAUDE.md", { add: [".claude/CLAUDE.md"] }],
+          ["[install] 已生成 .gemini/settings.json", { add: [".gemini/settings.json"] }],
           "Initialized empty Git repository in ~/projects/inventory-admin/.git/",
           ["[init] 已初始化 git 仓库（默认分支 main）", { st: { branch: "main" } }],
-          ["[init] 已生成 docs/inputs/README.md", { add: ["docs/inputs/README.md", "docs/inputs/ui/exact/.gitkeep", "docs/inputs/ui/reference/.gitkeep", "docs/standards/.gitkeep", "docs/features/.gitkeep", "docs/approvals/.gitkeep"], open: ["docs/", "docs/inputs/", "docs/inputs/ui/"] }],
+          ["[init] 已生成 docs/inputs/README.md", { add: ["docs/inputs/README.md", "docs/inputs/ui/exact/.gitkeep", "docs/inputs/ui/reference/.gitkeep", "docs/standards/.gitkeep", "docs/features/.gitkeep", "docs/approvals/.gitkeep"], open: ["docs/"] }],
           ["[init] 已生成 scripts/project-checks.sh（项目专属门禁骨架）", { add: ["scripts/project-checks.sh"], open: ["scripts/"] }],
           ["[init] 已生成 .swf.local.md（仅本机生效，已由 .gitignore 忽略）", { ign: [".swf.local.md"] }],
           ["[init] 已在 .gitignore 追加 spike/", { add: [".gitignore", ".gitattributes"] }],
@@ -528,25 +536,26 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
           ["[init] 已启用提交钩子：core.hooksPath = swf/hooks", { st: { hook: true } }],
           "[init] 初始化完成。",
           "[install] 完成。下一步：在项目中让 AI 运行 sh swf/bin/status.sh（或调用 swf-1-session）。",
-          ["onboard: installed 0.15.0", { st: { ver: "SWF 0.15.0" } }],
-          "onboard: next 停止本轮，先用编号选项请开发者选择：1. 提交（推荐）/ 2. 我先看看（开发者选定前禁止提交也禁止继续 P1 或后续步骤）"
+          ["onboard: installed 0.15.2", { st: { ver: "SWF 0.15.2" } }],
+          "onboard: next 停止本轮，先读 references/onboard.md 并用编号选项请开发者选择：1. 提交（推荐）/ 2. 我先看看"
         ]]
       ]
     },
     {
       g: 0,
       title: "提交接入文件",
-      meta: "你说一声 · AI 提交并汇报",
-      say: ["say", "提交"],
-      lead: "AI 告诉你生成了哪些文件，问你要不要提交。说一声“提交”，它提交完会重新看一遍进度，告诉你下一步做什么。",
-      note: "你没同意之前，它不会自己提交。",
+      meta: "你选编号 · AI 提交并汇报",
+      dirs: [],
+      say: ["say", "1"],
+      lead: "AI 先把新增的文件列给你看；你回复 <code>1</code> 同意后，它才提交进 Git 并汇报下一步。",
+      note: "你还没选定之前，AI 不会自己提交，也不会抢先进入下一步。",
       act: [
-        ["groups", "已自动接入 SWF（版本 0.15.0），生成了这些文件：", [
+        ["groups", "已自动接入 SWF（版本 0.15.2），生成了这些文件：", [
           ["要提交的", "", ["AGENTS.md", ".claude/CLAUDE.md", ".claude/settings.json", ".gemini/settings.json", "swf/", "docs/", "scripts/", ".gitignore", ".gitattributes"]],
           ["只在本机生效", "不入 Git", [".swf.local.md"]]
         ]],
-        ["ask", "请回复以下选项之一：", [["1. 提交（推荐）", "提交"], ["2. 我先看看", "我先看看"]], 0],
-        ["run", "git add AGENTS.md .claude/CLAUDE.md .claude/settings.json .gemini/settings.json swf docs scripts .gitignore .gitattributes && git commit -m \"chore: 初始化工作流与项目目录\"", [
+        ["ask", "请选择下一步：", [["1. 提交（推荐）", "1"], ["2. 我先看看", "2"]], 0],
+        ["run", "git add AGENTS.md .claude/CLAUDE.md .claude/settings.json .gemini/settings.json swf docs scripts .gitignore .gitattributes && git update-index --chmod=+x swf/hooks/pre-commit swf/hooks/commit-msg swf/bin/*.sh scripts/project-checks.sh && git commit -m \"chore: 初始化工作流与项目目录\"", [
           ["[main (root-commit) e885742] chore: 初始化工作流与项目目录", { commit: true }],
           " 52 files changed, 5144 insertions(+)"
         ]],
@@ -555,7 +564,7 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
           "dirty_files: 0",
           "uncommitted_core_docs: 无",
           "hooks: enabled",
-          "swf_version: 0.15.0",
+          "swf_version: 0.15.2",
           ["stage: A 准备材料", { st: { stage: "阶段 A 准备材料" } }],
           "detail: docs/inputs/ 下暂无需求材料（除 README.md 外）",
           "next_skill: swf-2-plan",
@@ -564,16 +573,17 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
           "next_prompt_file: swf/prompts/P1.md",
           ["summary: 阶段 A 准备材料｜尚无需求材料｜下一步：把需求材料放进 docs/inputs/ 后梳理需求；没有现成材料时可以直接开始访谈", null, "sum"]
         ]],
-        ["ai", "已提交。阶段 A 准备材料｜尚无需求材料。<br>请把需求材料放进 <code>docs/inputs/</code> 后说“继续”；没有现成材料也可以直接说“继续”，我会一题一题问你。<br>当前：阶段 A 准备材料 / 下一步：swf-2-plan（P1 梳理需求）"]
+        ["ai", "首次接入文件已提交（<code>e885742</code>），工作区干净，钩子与脚本权限已就绪。<br>把需求材料放进 <code>docs/inputs/</code> 后说“继续”；没有现成材料也可以直接说“继续”，我会逐题访谈整理。<br>当前：阶段 A 准备材料 / 下一步：swf-2-plan（P1 梳理需求）"]
       ]
     },
     {
       g: 0,
       title: "放进需求材料",
       meta: "你放文件 · 进入梳理需求",
+      dirs: ["docs/", "docs/inputs/", "docs/inputs/ui/", "docs/inputs/ui/exact/", "docs/inputs/ui/reference/", "docs/standards/"],
       say: ["say", "继续"],
-      lead: "把手上的材料分类放好：需求文档放 <code>docs/inputs/</code>，要照着做的设计图放 <code>ui/exact/</code>，只参考风格的放 <code>ui/reference/</code>，行业标准放 <code>docs/standards/</code>。放好后说“继续”。",
-      note: "登记表不用自己填，AI 会把材料补登到 docs/inputs/README.md 再提交。手上没有材料也行，直接说“继续”，AI 会一个问题一个问题地问你。",
+      lead: "把手上的需求文档、设计图、行业规范拖进对应文件夹，放好后说“继续”。",
+      note: "AI 会自动整理材料清单并提交；没有现成材料也能直接说“继续”，AI 会逐题问你。",
       act: [
         ["drop", "docs/inputs/", ["需求说明书-2026-11-24.pdf", "会议纪要-2026-11-26.md", "示例数据-库存流水.xlsx"]],
         ["drop", "docs/inputs/ui/exact/", ["登录页.png", "库存列表页.png"]],
@@ -585,7 +595,7 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
           "dirty_files: 7",
           "uncommitted_core_docs: 无",
           "hooks: enabled",
-          "swf_version: 0.15.0",
+          "swf_version: 0.15.2",
           "docs/open-questions.md: 缺失",
           "docs/project.md: 缺失",
           "docs/backlog.md: 缺失",
@@ -597,7 +607,7 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
           "next_prompt_file: swf/prompts/P1.md",
           ["summary: 阶段 B 梳理需求｜open-questions：缺失｜下一步：梳理需求并起草 docs/open-questions.md", null, "sum"]
         ]],
-        ["ai", "阶段 B 梳理需求｜open-questions：缺失。有 7 个新文件还没提交，都是你刚放的材料。<br>本次执行 P1（梳理需求）：先把这些材料补登到 <code>docs/inputs/README.md</code> 的“材料说明”表，再一起提交。"],
+        ["ai", "阶段 B 梳理需求｜open-questions：缺失。检测到 7 个刚放入的材料文件。<br>本次执行 P1（梳理需求）：先把这些材料补登到 <code>docs/inputs/README.md</code> 的“材料说明”表并提交，再通读起草待确认事项。"],
         ["edit", "docs/inputs/README.md", { mod: ["docs/inputs/README.md"] }],
         ["run", "git add docs && git commit -m \"docs: 登记需求材料\"", [
           ["[main 57f6553] docs: 登记需求材料", { commit: true }],
@@ -609,9 +619,10 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
     {
       g: 1,
       title: "梳理需求",
-      say: ["say", "按临时方案做"],
-      lead: "AI 读完材料，把缺的、说不清楚的地方整理成待确认事项，每项都附一个“答复前先这样做”的临时方案，然后一项一项问你。",
-      note: "要问需求方的事项可以导出成清单发过去，答复之前一律按临时方案做。最后你说“确认”，清单才算定下来。",
+      dirs: ["docs/", "docs/approvals/"],
+      say: ["say", "1"],
+      lead: "AI 读完材料，把没写清的问题列成清单，每题都给一个“先按这个做”的临时方案，逐题问你。",
+      note: "暂时拿不准的先按临时方案推进，问题仍记为“待答复”，随时能导出发给需求方。",
       act: [
         ["edit", "docs/open-questions.md", { add: ["docs/open-questions.md"] }, "新建"],
         ["run", "git add docs/open-questions.md && git commit -m \"docs: 起草待确认事项\"", [
@@ -619,11 +630,12 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
           " 1 file changed, 13 insertions(+)",
           " create mode 100644 docs/open-questions.md"
         ]],
-        ["ai", "待确认事项起草好了，共 5 项，其中 2 项优先。我初步判断：第 1、2 项要问需求方，其余可以先按临时方案做。<br>先确认我对需求的理解：这是给仓库管理员用的内网库存后台，首期约 30 人使用，包括登录、物料台账查询、入库、出库和低库存提醒；不对接外部系统；物料编码要符合《物料编码规范 v2》。"],
-        ["ask", "请回复以下选项之一：", [["1. 确认需求理解（推荐）", "理解没错"], ["2. 纠正或补充", ""]], 0],
-        ["ai", "第 1 项（优先）：内网服务器能否联网安装第三方依赖？<br>这决定技术方案能不能用需要在线下载的框架和组件。"],
-        ["ask", "请回复以下选项之一：", [["1. 按临时方案做：按不能联网处理，只用运行环境自带的能力（推荐）", "按临时方案做"], ["2. 能联网，可以用第三方依赖", ""], ["3. 我知道答案", ""], ["4. 这项不用问需求方，删除", ""]], 0],
-        ["skip", "第 2–5 项同样一项一项确认"],
+        ["ai", "<code>docs/open-questions.md</code> 已起草并提交（<code>ca7cb57</code>），共 <b>5 项</b>（2 项优先）；初步判断第 1、2 项需向需求方确认，其余可先按临时方案处理。<br><b>需求理解</b>：面向仓库管理员的内网库存后台（约 30 人使用），包含登录、物料台账查询、入库、出库和低库存提醒；不对接外部系统；物料编码须符合《物料编码规范 v2》。"],
+        ["ask", "请确认以上需求理解是否准确：", [["1. 确认需求理解（推荐）", "1"], ["2. 纠正或补充", "2"]], 0],
+        ["ai", "第 <b>1/5</b> 项（优先）：内网服务器能否联网安装第三方依赖？<br>这决定技术方案能否使用需要在线下载的框架与组件。"],
+        ["ask", "请选择处理方式：", [["1. 按临时方案做：按不能联网处理，只用运行环境自带的能力（推荐）", "1"], ["2. 能联网，可以用第三方依赖", "2"], ["3. 我知道答案", "3"], ["4. 这项不用问需求方，删除", "4"]], 0],
+        ["ai", "第 1 项已按临时方案认可，答复状态保持“待答复”、结论留空（不提前当成需求方最终答复）。"],
+        ["skip", "第 2–5 项同样一项一项确认（说“够了”也会先列出未问题目的默认处理请你确认）"],
         ["run", "sh swf/bin/approve.sh docs/open-questions.md", [
           "==== 待确认：docs/open-questions.md（提交 ca7cb57，共 10 行）====",
           "【待确认事项】共 5 项（已答复 0 / 待答复 5）",
@@ -640,12 +652,12 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
           "  sh swf/bin/approve.sh docs/open-questions.md --chat 6f1b1570 \"<开发者的原话>\"",
           "脚本会在记录批准的同时完成上面“批准后”列出的状态变更，不要再手工修改。开发者没有明确确认（包括只回复“继续”“好”）时不要运行；内容改过就重新运行本命令，给开发者看新的版本。"
         ]],
-        ["ai", "5 项都过完了，全部按临时方案做，答复状态保持“待答复”。上面是确认摘要，版本码 6f1b1570。"],
-        ["ask", "请回复以下选项之一：", [["1. 确认待确认事项清单（推荐）", "确认"], ["2. 修改第 x 项", ""]], 0],
-        ["run", "sh swf/bin/approve.sh docs/open-questions.md --chat 6f1b1570 \"确认\"", [
-          ["已批准并提交：approve: 确认 docs/open-questions.md", { add: ["docs/approvals/docs.md"], commit: true }],
+        ["ai", "5 项已全部过完，以上为确认摘要原文（版本码 <code>6f1b1570</code>）。"],
+        ["ask", "请回复以下选项之一：", [["1. 确认待确认事项清单（推荐）", "1"], ["2. 修改第 x 项", "2"]], 0],
+        ["run", "sh swf/bin/approve.sh docs/open-questions.md --chat 6f1b1570 \"1\"", [
+          ["已批准并提交：approve: 确认 docs/open-questions.md", { mod: ["docs/open-questions.md"], add: ["docs/approvals/docs.md"] }],
           "下一步：docs/open-questions.md 已改为“已确认”（与批准记录同一次提交），按 sh swf/bin/status.sh 继续"
-        ]],
+        ], { commit: true }],
         ["run", "sh swf/bin/status.sh | tail -n 1", [
           ["summary: 阶段 C 技术方案｜project：缺失｜下一步：确定技术方案并起草 docs/project.md", { st: { stage: "阶段 C 技术方案" } }, "sum"]
         ]],
@@ -655,24 +667,30 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
     {
       g: 1,
       title: "确定技术方案",
-      say: ["say", "确认"],
-      lead: "AI 按需求和待确认事项给出完整的技术方案：每项能力用什么、哪个版本、为什么选它，还有编码规范和启动、验证命令。",
-      note: "技术选型由你来定。方案表会完整列给你看，不会只给摘要；你说“确认”之前，AI 不写任何正式代码。",
+      dirs: ["docs/", "docs/approvals/"],
+      say: ["say", "1"],
+      lead: "AI 结合需求给出技术方案：选什么框架和版本、怎么启动与测试，并检查你电脑上的环境。",
+      note: "用什么技术由你决定，AI 只检查不私自装软件；你确认之前不会写业务代码。",
       act: [
-        ["ai", "待确认事项 1 按“不能联网”处理，所以方案只用 Node.js 自带的能力，不引入第三方依赖。"],
+        ["ai", "待确认事项 1 按“不能联网”处理，所以方案只用 Node.js 自带的能力，不引入第三方依赖。我先只读核对本机 Node.js、Git 与端口环境，再起草 <code>docs/project.md</code>。"],
         ["edit", "docs/project.md", { add: ["docs/project.md"] }, "新建"],
         ["run", "git add docs/project.md && git commit -m \"docs: 起草技术方案\"", [
           ["[main 83fa096] docs: 起草技术方案", { commit: true }],
           " 1 file changed, 58 insertions(+)",
           " create mode 100644 docs/project.md"
         ]],
-        ["ai", "技术方案已写入 <code>docs/project.md</code>。2.1 后端：" +
+        ["ai", "技术方案已写入 <code>docs/project.md</code>。<b>2.1 后端</b>：" +
           "<table><tr><th>能力</th><th>选型</th><th>版本</th><th>维护与安全</th></tr>" +
           "<tr><td>开发框架</td><td>Node.js 内置 node:http</td><td>随 Node.js 24.14.0</td><td>LTS，持续发布安全更新（未核实最新补丁号）</td></tr>" +
           "<tr><td>数据存储</td><td>Node.js 内置 node:sqlite</td><td>随 Node.js 24.14.0</td><td>仍标为实验特性，需注意</td></tr>" +
-          "<tr><td>认证会话</td><td>node:crypto scrypt 存密码，服务端会话 + HttpOnly Cookie</td><td>随 Node.js 24.14.0</td><td>—</td></tr>" +
-          "<tr><td>单元 / 集成测试</td><td>Node.js 内置 node:test</td><td>随 Node.js 24.14.0</td><td>—</td></tr></table>"],
-        ["skip", "前端、基础设施、编码规范三张表和本机环境核对表同样完整列出"],
+          "<tr><td>认证会话</td><td>node:crypto scrypt + HttpOnly Cookie</td><td>随 Node.js 24.14.0</td><td>—</td></tr>" +
+          "<tr><td>单元 / 集成测试</td><td>Node.js 内置 node:test</td><td>随 Node.js 24.14.0</td><td>—</td></tr></table>" +
+          "<b>本机环境核对</b>：" +
+          "<table><tr><th>工具</th><th>方案要求</th><th>本机情况</th><th>结论</th></tr>" +
+          "<tr><td>Node.js</td><td>24.14.0 LTS</td><td>v24.14.0（已装）</td><td>满足</td></tr>" +
+          "<tr><td>Git</td><td>工作流与提交钩子</td><td>core.hooksPath=swf/hooks</td><td>满足</td></tr>" +
+          "<tr><td>端口 3000</td><td>可监听</td><td>当前无占用</td><td>满足</td></tr></table>"],
+        ["skip", "前端、基础设施、编码规范三张表同样在正文完整列出"],
         ["run", "sh swf/bin/approve.sh docs/project.md", [
           "==== 待确认：docs/project.md（提交 83fa096，共 47 行）====",
           "【技术选型要点】",
@@ -712,25 +730,26 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
           "",
           "版本码：b90ca612"
         ]],
-        ["ai", "上面是技术方案的确认摘要，版本码 b90ca612。需要你留意的一项：数据存储用的 node:sqlite 还标为实验特性。"],
-        ["ask", "请回复以下选项之一：", [["1. 确认方案（推荐）", "确认"], ["2. 修改其中几项", ""], ["3. 重新出方案", ""]], 0],
-        ["run", "sh swf/bin/approve.sh docs/project.md --chat b90ca612 \"确认\"", [
-          ["已批准并提交：approve: 确认 docs/project.md", { mod: ["docs/approvals/docs.md"], commit: true }],
+        ["ai", "上面是技术方案确认摘要原文（版本码 <code>b90ca612</code>）。重点留意：数据存储用的 <code>node:sqlite</code> 仍标为实验特性。"],
+        ["ask", "请回复以下选项之一：", [["1. 确认方案（推荐）", "1"], ["2. 修改其中几项", "2"], ["3. 重新出方案", "3"]], 0],
+        ["run", "sh swf/bin/approve.sh docs/project.md --chat b90ca612 \"1\"", [
+          ["已批准并提交：approve: 确认 docs/project.md", { mod: ["docs/project.md", "docs/approvals/docs.md"] }],
           "下一步：docs/project.md 已改为“已确认”（与批准记录同一次提交），按 sh swf/bin/status.sh 继续"
-        ]],
-        ["edit", ".swf.local.md", null],
+        ], { commit: true }],
+        ["edit", ".swf.local.md", { hl: [".swf.local.md"] }],
         ["run", "sh swf/bin/status.sh | tail -n 1", [
           ["summary: 阶段 D 功能清单｜backlog：缺失｜下一步：拆分功能清单并起草 docs/backlog.md", { st: { stage: "阶段 D 功能清单" } }, "sum"]
         ]],
-        ["ai", "技术方案已确认，本机环境核对结果写进了 <code>.swf.local.md</code>。接着执行 P3（拆分功能清单）。"]
+        ["ai", "技术方案已确认，本机环境核对结果已写入 <code>.swf.local.md</code>（不入 Git）。接着执行 P3（拆分功能清单）。"]
       ]
     },
     {
       g: 1,
       title: "拆分功能清单",
-      say: ["say", "确认"],
-      lead: "AI 把需求拆成一个个能独立开发、独立验收的功能，排好先后顺序。新项目的第一个功能固定是工程脚手架。",
-      note: "每个功能几天内能做完。你确认后就按顺序一个一个做，同一时间只做一个。",
+      dirs: ["docs/", "docs/approvals/"],
+      say: ["say", "1"],
+      lead: "AI 把整个项目拆成一个个能独立验收的小功能并排好顺序，第一项先搭好项目基础框架。",
+      note: "每个功能几天内能做完；确认后按顺序推进，同一时间只做一个，不容易做乱。",
       act: [
         ["edit", "docs/backlog.md", { add: ["docs/backlog.md"] }, "新建"],
         ["run", "git add docs/backlog.md && git commit -m \"docs: 起草功能清单\"", [
@@ -745,7 +764,7 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
           "<tr><td>F003</td><td>物料台账查询</td><td>—</td><td>F002</td><td>编码按物料编码规范 v2</td></tr>" +
           "<tr><td>F004</td><td>入库与出库登记</td><td>4</td><td>F003</td><td>表单与校验相近，合并为一个功能</td></tr>" +
           "<tr><td>F005</td><td>低库存提醒</td><td>3</td><td>F004</td><td></td></tr></table>" +
-          "没有需要你判断的拆分或排序问题。"],
+          "当前无拆分或排序争议。"],
         ["run", "sh swf/bin/approve.sh docs/backlog.md", [
           "==== 待确认：docs/backlog.md（提交 68e2177，共 10 行）====",
           "【功能清单】共 5 个",
@@ -758,11 +777,11 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
           "",
           "版本码：cf2a375e"
         ]],
-        ["ask", "请回复以下选项之一：", [["1. 确认功能清单（推荐）", "确认"], ["2. 修改第 x 项", ""]], 0],
-        ["run", "sh swf/bin/approve.sh docs/backlog.md --chat cf2a375e \"确认\"", [
-          ["已批准并提交：approve: 确认 docs/backlog.md", { mod: ["docs/approvals/docs.md"], commit: true }],
+        ["ask", "请回复以下选项之一：", [["1. 确认功能清单（推荐）", "1"], ["2. 修改第 x 项", "2"]], 0],
+        ["run", "sh swf/bin/approve.sh docs/backlog.md --chat cf2a375e \"1\"", [
+          ["已批准并提交：approve: 确认 docs/backlog.md", { mod: ["docs/backlog.md", "docs/approvals/docs.md"] }],
           "下一步：docs/backlog.md 已改为“已确认”（与批准记录同一次提交），按 sh swf/bin/status.sh 继续"
-        ]],
+        ], { commit: true }],
         ["run", "sh swf/bin/status.sh | tail -n 1", [
           ["summary: 阶段 E 功能开发｜功能 0/5 已完成｜F001 工程脚手架（未开始）｜下一步：起草 F001 功能文件（先核对前置依赖已完成）；注意 docs/project.md §4 引用的脚本不存在（scripts/smoke.sh scripts/start.sh scripts/verify.sh）：下一个起草的应是补齐它们的功能（swf/prompts/P3.md），F001 不是这一项时先请开发者决定调整 backlog 顺序或修改 §4", { st: { stage: "阶段 E 功能开发" } }, "sum"]
         ]],
@@ -772,13 +791,13 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
     {
       g: 2,
       title: "起草功能文件",
-      say: ["say", "用 3000"],
-      lead: "AI 先把边界和细节问清楚，再写功能文件：要做什么、不做什么、验收标准、方案和任务。写完自己先检查一遍。",
-      note: "验收标准写的是看得见、能验证的结果。这一步只写文档，不写代码。",
+      dirs: ["docs/", "docs/features/"],
+      say: ["say", "1"],
+      lead: "动工前 AI 先问清细节，写出这个功能的说明书：做什么、不做什么、怎么算合格、分几步做。",
+      note: "AI 先自查格式再把要点一次列给你确认；这一步只定方案写文档，不写代码。",
       act: [
-        ["fx", { close: ["docs/inputs/", "docs/standards/", ".claude/", ".gemini/"] }],
-        ["ai", "起草 F001 之前先问一个问题：服务默认用哪个端口？"],
-        ["ask", "请回复以下选项之一：", [["1. 3000，可以用环境变量 PORT 改（推荐）", "用 3000"], ["2. 8080", ""]], 0],
+        ["ai", "起草 F001 之前先问一个问题：服务默认监听哪个端口？"],
+        ["ask", "请回复以下选项之一：", [["1. 默认 3000，允许环境变量 PORT 覆盖（推荐）", "1"], ["2. 默认 8080", "2"]], 0],
         ["edit", "docs/features/F001-scaffold.md", { add: ["docs/features/F001-scaffold.md"] }, "新建"],
         ["edit", "docs/backlog.md", { mod: ["docs/backlog.md"] }],
         ["run", "sh swf/bin/check-feature.sh F001", ["check: ok F001 通过机械检查（共 4 条验收标准）"]],
@@ -811,35 +830,39 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
           "",
           "版本码：ce4194da"
         ]],
-        ["ai", "上面是 F001 的确认摘要，文件在 <code>docs/features/F001-scaffold.md</code>，版本码 ce4194da。<br>验证方式：AC1、AC2 自动化测试加冒烟测试；AC3 手工验证；AC4 冒烟测试。<br>需要你判断的点：无。默认假设：端口默认 3000，可用 PORT 修改。文档检查：通过。"],
+        ["ai", "F001 功能文件已提交（<code>docs/features/F001-scaffold.md</code>），以上为确认摘要原文（版本码 <code>ce4194da</code>）。<br><b>AC 验证方式</b>：AC1、AC2 自动化测试 + 冒烟；AC3 手工验证；AC4 冒烟测试。<br><b>需开发者判断的点</b>：无。<br><b>AI 默认假设</b>：默认监听 3000 端口，可用 <code>PORT</code> 覆盖；不引入第三方依赖。<br><b>文档检查结果</b>：机械检查通过（无必须改、无建议改）。"],
         ["ask", "请回复以下选项之一：", [["1. 确认功能文件（推荐，建 feat/F001 并连续执行任务）", ""], ["2. 修改第 x 条", ""]], null]
       ]
     },
     {
       g: 2,
       title: "确认并开工",
-      say: ["say", "确认"],
-      lead: "你说“确认”后，AI 记下你的原话，把功能状态改成“开发中”，并从 main 拉出这个功能的分支。",
-      note: "只有明确说“确认”“同意”才算数。“好”“继续”这类回复不算，AI 会再问一次。",
+      dirs: ["docs/", "docs/features/", "docs/approvals/"],
+      say: ["say", "1，确认"],
+      lead: "明确回复“确认”或编号 <code>1</code> 才算同意，只说“继续”会被拦下重问；确认后拉出开发分支。",
+      note: "防止 AI 把随口催促当成同意；切到开发分支后它会自动把任务做完，不用一步一催。",
       act: [
-        ["you", "确认"],
-        ["run", "sh swf/bin/approve.sh F001 --chat ce4194da \"确认\"", [
-          ["已批准并提交：approve: F001 批准功能文件（4 条 AC）", { add: ["docs/approvals/F001.md"], commit: true }],
-          ["已拉出并切换到 feat/F001", { st: { branch: "feat/F001" } }],
+        ["you", "继续"],
+        ["ai", "“继续”不算确认，我还不能记录批准或开始写代码。请明确确认 F001 功能文件（版本码 <code>ce4194da</code>）："],
+        ["ask", "请回复以下选项之一：", [["1. 确认功能文件（推荐，建 feat/F001 并连续执行任务）", "1，确认"], ["2. 修改第 x 条", "2"]], 0],
+        ["run", "sh swf/bin/approve.sh F001 --chat ce4194da \"1，确认\"", [
+          ["已批准并提交：approve: F001 批准功能文件（4 条 AC）", { add: ["docs/approvals/F001.md"], mod: ["docs/backlog.md"] }],
+          ["已拉出并切换到 feat/F001", { commit: true, st: { branch: "feat/F001" } }],
           "下一步：backlog 中 F001 已改为“开发中”（与批准记录同一次提交），已在 feat/F001 上：按 P7 连续执行任务"
         ]],
-        ["ai", "已批准，F001 改为“开发中”，现在在 feat/F001 分支上。接着按 P7 连续执行 3 个任务。"]
+        ["ai", "已记录批准，F001 状态改为“开发中”，已切到 <code>feat/F001</code> 分支。接着按 P7 连续执行 3 个任务。"]
       ]
     },
     {
       g: 2,
       title: "执行任务",
+      dirs: ["src/", "public/", "test/", "scripts/", "docs/", "docs/features/"],
       say: ["idle", "这一步不用你开口"],
-      lead: "AI 在功能分支上一个任务一个任务地做：写代码和测试，跑这个任务的验证，通过后提交，每个任务一次提交。",
-      note: "任务做完不会停下来等你说“继续”，会直接进入代码审查。只有遇到新增依赖、改方案这类事才会停下问你。",
+      lead: "AI 在独立分支上按清单逐个写代码、补测试，每完成一个小任务就先验证通过再提交。",
+      note: "全部做完会自动进入审查；只有遇到要加新依赖或改原方案时，才会停下来问你。",
       act: [
         ["edit", "package.json", { add: ["package.json"] }, "新建"],
-        ["edit", "src/server.js", { add: ["src/server.js"] }, "新建"],
+        ["edit", "src/server.js", { add: ["src/server.js", "src/routes/.gitkeep"] }, "新建"],
         ["edit", "public/index.html", { add: ["public/index.html"] }, "新建"],
         ["edit", "test/server.test.js", { add: ["test/server.test.js"] }, "新建"],
         ["run", "node --test", [
@@ -889,18 +912,19 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
         ["run", "sh swf/bin/status.sh | tail -n 1", [
           ["summary: 阶段 E 功能开发｜功能 0/5 已完成｜F001 工程脚手架（开发中），任务 3/3｜下一步：对 F001 做 P10 初审（按 AGENTS.md §3 选审查方式）", null, "sum"]
         ]],
-        ["ai", "3 个任务都完成了：T1 005ef78、T2 1df17ef、T3 b8e86d5，各自的验证都通过。接着做 P10 代码审查。"]
+        ["ai", "3 个任务已全部完成并提交（T1 <code>005ef78</code>、T2 <code>1df17ef</code>、T3 <code>b8e86d5</code>），各自验证通过。接着执行 P10 代码审查。"]
       ]
     },
     {
       g: 2,
       title: "代码审查",
+      dirs: ["src/", "public/", "scripts/", "test/", "docs/", "docs/features/"],
       say: ["idle", "这一步不用你开口"],
-      lead: "AI 派一个没参与写代码的子代理，只读地对照功能文件和代码，逐条核对验收标准，把发现的问题写进“审查记录”。",
-      note: "审查意见只是线索，下一步要先核实。审查的时候不改代码。",
+      lead: "AI 另派一位没参与写代码的助手，只看不改，逐条对照验收标准检查代码并记下问题。",
+      note: "换一双眼睛查漏补缺，初审不能跳过；这一步只查问题，不直接改代码。",
       act: [
         ["agent", "F001 第 1 次代码审查（只读）"],
-        ["ai", "审查到提交 b8e86d5，结论：" +
+        ["ai", "审查到提交 <code>b8e86d5</code>，结论：" +
           "<table><tr><th>严重程度</th><th>文件:行号</th><th>问题</th><th>违反哪条</th></tr>" +
           "<tr><td>必须改</td><td>scripts/smoke.sh:12</td><td>服务 5 秒内没有就绪时直接 exit 1，后台启动的服务进程没有被关闭</td><td>AC4“检查结束后关闭服务”</td></tr></table>" +
           "<table><tr><th>AC</th><th>实现位置</th><th>测试或冒烟检查</th><th>结论</th></tr>" +
@@ -913,23 +937,24 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
           ["[feat/F001 5e4793f] docs: F001 第 1 次代码审查", { commit: true }],
           " 1 file changed, 14 insertions(+)"
         ]],
-        ["ai", "第 1 次审查有 1 条必须改、0 条建议改。接着按 P11 逐条核实。"]
+        ["ai", "第 1 次审查发现 1 条必须改、0 条建议改。接着按 P11 逐条核实。"]
       ]
     },
     {
       g: 2,
       title: "核实并修复",
+      dirs: ["fixtures/", "scripts/", "src/", "test/", "docs/", "docs/features/"],
       say: ["idle", "这一步不用你开口"],
-      lead: "AI 先核实审查意见是否成立，成立的就加修复任务。修缺陷要先写一个能复现问题的测试，确认它失败，再修到通过。",
-      note: "修完要重新审查。只改了测试或验证脚本的小修复可以免复审；这次新增了测试替身文件，脚本判定不能免复审，所以又审了一次。",
+      lead: "AI 先核实审查意见，确认无误再修；修问题时先写一条复现测试确认会报错，修好后再跑通。",
+      note: "修完后由脚本判断是否需要再审一遍；这次改动超出纯测试范围，所以会自动再复审一次。",
       act: [
-        ["ai", "核实第 1 条：<code>scripts/smoke.sh</code> 第 12 行，服务没就绪时直接 <code>exit 1</code>，前面在后台启动的服务没有被关闭。结论：成立，不需要改方案，新增 T4 修复。"],
+        ["ai", "核实第 1 条：<code>scripts/smoke.sh</code> 第 12 行，服务未就绪时直接 <code>exit 1</code>，后台服务确实没关闭。结论：成立且不改方案，新增 T4 修复。"],
         ["edit", "docs/features/F001-scaffold.md", { mod: ["docs/features/F001-scaffold.md"] }],
         ["run", "git add -A && git commit -m \"docs: F001 处理第 1 次审查，新增 T4\"", [
           ["[feat/F001 a96ecaa] docs: F001 处理第 1 次审查，新增 T4", { commit: true }],
           " 1 file changed, 2 insertions(+)"
         ]],
-        ["ai", "T4 是缺陷修复，先写复现测试：让冒烟脚本启动一个一直不就绪的服务，检查脚本退出后服务是否还在。"],
+        ["ai", "T4 是缺陷修复，先写复现测试：让冒烟脚本启动一个一直不就绪的服务，验证脚本退出后服务进程是否残留。"],
         ["edit", "fixtures/never-ready.js", { add: ["fixtures/never-ready.js"] }, "新建"],
         ["edit", "test/smoke.test.js", { add: ["test/smoke.test.js"] }, "新建"],
         ["edit", "scripts/smoke.sh", { mod: ["scripts/smoke.sh"] }],
@@ -948,7 +973,7 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
           "fix_scope: 含业务代码或配置（fixtures/never-ready.js）",
           ["summary: 阶段 E 功能开发｜功能 0/5 已完成｜F001 工程脚手架（开发中），任务 4/4｜下一步：对 F001 做 P10 复审（符合 AGENTS.md §4 免复审条件可走 P11）", null, "sum"]
         ]],
-        ["ai", "这次修复新增了测试替身 <code>fixtures/never-ready.js</code>，不满足免复审条件，做 P10 复审。复审交给子代理，我这边同时跑全量验证和冒烟测试。"],
+        ["ai", "这次修复新增了测试替身 <code>fixtures/never-ready.js</code>，不满足免复审条件，做 P10 复审。复审交给只读子代理，我这边同时并行跑全量验证和冒烟测试。"],
         ["agent", "F001 第 2 次代码审查（只读，只看 b8e86d5 之后的改动）"],
         ["run", "sh scripts/verify.sh", ["语法检查通过（3 个文件）", "...."]],
         ["run", "sh scripts/smoke.sh", ["AC1 通过", "AC2 通过"]],
@@ -957,17 +982,18 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
           ["[feat/F001 b768c31] docs: F001 第 2 次代码审查", { commit: true }],
           " 1 file changed, 11 insertions(+)"
         ]],
-        ["ai", "第 2 次审查没有问题：第 1 次的必须改已修复，复现测试先失败后通过，没有引入依赖。接着做 P12 实际验证。"]
+        ["ai", "第 2 次审查没有问题：第 1 次必须改已修复，复现测试先失败后通过，未引入多余依赖。接着做 P12 实际验证。"]
       ]
     },
     {
       g: 2,
       title: "实际验证",
+      dirs: ["src/", "public/", "scripts/", "test/", "fixtures/", "docs/", "docs/features/"],
       say: ["idle", "这一步不用你开口"],
-      lead: "AI 按技术方案里的命令跑全量验证和冒烟测试，自动化覆盖不到的验收标准手工验证，证据写进“验证记录”，全部通过就写验收报告。",
-      note: "用替代环境（比如内存库代替真实数据库）验证不算通过。写完报告 AI 会停下，等你亲自试用。",
+      lead: "AI 跑完所有自动化测试，再真正启动程序逐条核对验收标准，全部通过后整理出验收报告。",
+      note: "只用假环境应付不算通过；交完报告 AI 会停下来，等你亲自打开程序试用。",
       act: [
-        ["ai", "全量验证和冒烟测试采用复审期间的结果（代码提交 5a94bdb，之后没有改过代码）。下面手工验证 AC1–AC3。"],
+        ["ai", "全量验证和冒烟测试采用复审期间的并行结果（代码提交 <code>5a94bdb</code>，之后未改代码），并确认 <code>s4_missing_scripts: 无</code>。下面手工验证 AC1–AC3。"],
         ["run", "sh scripts/start.sh", ["库存管理后台已启动：http://localhost:3000"]],
         ["run", "curl -s http://localhost:3000/api/health", ["{\"status\":\"ok\"}"]],
         ["run", "curl -s http://localhost:3000/ | grep -o '<title>.*</title>'", ["<title>库存管理后台</title>"]],
@@ -984,7 +1010,7 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
           ["[feat/F001 f6a901a] docs: F001 实际验证与验收报告", { commit: true }],
           " 1 file changed, 21 insertions(+), 4 deletions(-)"
         ]],
-        ["ai", "实际验证第 1 次，全部通过，验收报告已提交：" +
+        ["ai", "实际验证第 1 次，全部通过（<code>s4_missing_scripts: 无</code>），验收报告已提交：" +
           "<table><tr><th>AC</th><th>验证方式</th><th>结果</th></tr>" +
           "<tr><td>AC1</td><td>冒烟 + 手工</td><td>通过</td></tr><tr><td>AC2</td><td>冒烟 + 手工</td><td>通过</td></tr>" +
           "<tr><td>AC3</td><td>手工（临时加失败用例，退出码 1）</td><td>通过</td></tr><tr><td>AC4</td><td>自动化</td><td>通过</td></tr></table>"],
@@ -1001,26 +1027,27 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
           "",
           "版本码：f6a901a3"
         ]],
-        ["ai", "请你试用一下：运行 <code>sh scripts/start.sh</code>，打开 http://localhost:3000 看看。试用没问题就确认合并，版本码 f6a901a3。"],
+        ["ai", "请你试用一下：运行 <code>sh scripts/start.sh</code>，打开 http://localhost:3000 看看。试用没问题就回复 <code>1</code> 确认合并（版本码 <code>f6a901a3</code>）。"],
         ["ask", "请回复以下选项之一：", [["1. 确认合并（试用通过，推荐）", ""], ["2. 试用发现问题（直接说明问题）", ""]], null]
       ]
     },
     {
       g: 2,
       title: "试用并合并",
-      say: ["say", "试用通过，确认合并"],
-      lead: "你亲自试用，没问题就说“试用通过，确认合并”。AI 把功能分支合并回 main，功能状态改为“已完成”，删掉功能分支。",
-      note: "试用发现问题就直接说，AI 会登记下来、加修复任务，修好后重新审查和验证。之后每个功能都按 09–15 这样走一遍。",
+      dirs: ["src/", "public/", "scripts/", "test/", "fixtures/", "docs/", "docs/approvals/"],
+      say: ["say", "1，试用通过，确认合并"],
+      lead: "你亲自试用没问题后回复确认，AI 把代码合回主分支、标记功能已完成，并清理开发分支。",
+      note: "试用中发现问题直接说明，AI 会登记修复再重验；后续每个功能都按 09–15 重复推进。",
       act: [
-        ["you", "试用通过，确认合并"],
-        ["run", "sh swf/bin/approve.sh F001 --merge --chat f6a901a3 \"试用通过，确认合并\"", [
-          ["已批准并提交：approve: F001 试用通过，批准合并", { mod: ["docs/approvals/F001.md", "docs/backlog.md"], commit: true }],
-          ["下一步：已合并到 main（merge --no-ff），F001 已标为“已完成”，feat/F001 已删除：按 sh swf/bin/status.sh 继续", { st: { branch: "main" } }]
+        ["you", "1，试用通过，确认合并"],
+        ["run", "sh swf/bin/approve.sh F001 --merge --chat f6a901a3 \"1，试用通过，确认合并\"", [
+          ["已批准并提交：approve: F001 试用通过，批准合并", { mod: ["docs/approvals/F001.md", "docs/backlog.md"] }],
+          ["下一步：已合并到 main（merge --no-ff），F001 已标为“已完成”，feat/F001 已删除：按 sh swf/bin/status.sh 继续", { commit: true, st: { branch: "main" } }]
         ]],
         ["run", "sh swf/bin/status.sh | tail -n 1", [
           ["summary: 阶段 E 功能开发｜功能 1/5 已完成｜F002 登录（未开始）｜下一步：起草 F002 功能文件（它依赖的功能都已完成）", null, "sum"]
         ]],
-        ["ai", "F001 已合并到 main，状态改为“已完成”，feat/F001 已删除。<br>当前：功能 1/5 已完成 / 下一步：swf-3-feature（P5 起草 F002 登录）"]
+        ["ai", "F001 已合并回 <code>main</code>，状态改为“已完成”，<code>feat/F001</code> 已删除。<br>当前：功能 1/5 已完成 / 下一步：swf-3-feature（P5 起草 F002 登录）"]
       ]
     }
   ];
@@ -1055,10 +1082,11 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
   var nodes = {};
   function parentOf(p) { var s = p.replace(/\/$/, ""), i = s.lastIndexOf("/"); return i < 0 ? "" : s.slice(0, i + 1); }
   function ensure(p, status) {
-    if (nodes[p]) { if (status) nodes[p].status = status; return nodes[p]; }
+    if (nodes[p]) { if (status && !nodes[p].dir) nodes[p].status = status; return nodes[p]; }
     var par = parentOf(p);
-    if (par) ensure(par, status);
-    nodes[p] = { p: p, name: p.replace(/\/$/, "").split("/").pop(), dir: /\/$/.test(p), par: par, depth: par ? par.split("/").length - 1 : 0, status: status || null, ign: false, open: false, el: null };
+    if (par) ensure(par);
+    var isDir = /\/$/.test(p);
+    nodes[p] = { p: p, name: p.replace(/\/$/, "").split("/").pop(), dir: isDir, par: par, depth: par ? par.split("/").length - 1 : 0, status: isDir ? null : (status || null), ign: false, open: false, el: null };
     return nodes[p];
   }
   function kids(par) {
@@ -1066,7 +1094,16 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
       .sort(function (a, b) { return a.dir !== b.dir ? (a.dir ? -1 : 1) : a.name.localeCompare(b.name, "zh", { numeric: true }); });
   }
   function visible(par, out) { kids(par).forEach(function (n) { out.push(n); if (n.dir && n.open) visible(n.p, out); }); return out; }
-  function hasChange(dirP) { return Object.keys(nodes).some(function (k) { return k !== dirP && nodes[k].status && k.indexOf(dirP) === 0; }); }
+  function childStatus(dirP) {
+    var s = null;
+    Object.keys(nodes).forEach(function (k) {
+      var n = nodes[k];
+      if (n.dir || !n.status || k.indexOf(dirP) !== 0) return;
+      if (n.status === "mod") s = "mod";
+      else if (n.status === "new" && !s) s = "new";
+    });
+    return s;
+  }
   function makeRow(n) {
     var r = el("div", "row" + (n.dir ? " dir" : ""));
     r.dataset.p = n.p;
@@ -1084,12 +1121,13 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
       prev = n;
     });
     order.forEach(function (n) {
-      var c = n.el.classList, leaf = !n.dir || !kids(n.p).length;
+      var c = n.el.classList, ds = n.dir ? childStatus(n.p) : null;
       c.toggle("open", n.dir && n.open);
       c.toggle("ign", n.ign);
-      c.toggle("s-new", leaf && n.status === "new");
-      c.toggle("s-mod", leaf && n.status === "mod");
-      c.toggle("has-new", !leaf && hasChange(n.p));
+      c.toggle("s-new", !n.dir && n.status === "new");
+      c.toggle("s-mod", !n.dir && n.status === "mod");
+      c.toggle("has-mod", ds === "mod");
+      c.toggle("has-new", ds === "new");
     });
     if (empty) empty.style.opacity = order.length ? 0 : 1;
   }
@@ -1162,26 +1200,49 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
                         : '<div class="chat-empty" id="chatEmpty"><b>还没有打开文件夹</b>先新建一个项目文件夹</div>';
     if (on && !instant) { [$("exH"), $("chatEmpty"), $("treeEmpty")].forEach(function (e) { e.style.animation = "mIn .4s var(--ease-out) both"; }); flash($("sbBranch")); }
   }
+  function focusDirs(list) {
+    var keep = {};
+    (list || []).forEach(function (d) {
+      var p = d;
+      while (p) { keep[p] = true; p = parentOf(p); }
+    });
+    Object.keys(nodes).forEach(function (k) {
+      if (nodes[k].dir) nodes[k].open = !!keep[k];
+    });
+    syncTree();
+  }
   function applyFx(fx) {
     if (!fx) return;
     if (fx.folder) openFolder(true);
     (fx.open || []).forEach(function (p) { ensure(p).open = true; });
     (fx.close || []).forEach(function (p) { if (nodes[p]) nodes[p].open = false; });
-    (fx.add || []).forEach(function (p) { ensure(p, "new"); var par = parentOf(p); if (/\.gitkeep$/.test(p)) par = parentOf(par); while (par) { ensure(par).open = nodes[par].open || par.indexOf("swf/") !== 0; par = parentOf(par); } });
+    (fx.add || []).forEach(function (p) {
+      ensure(p, "new");
+      if (/\.gitkeep$/.test(p)) return;
+      var par = parentOf(p);
+      if (/^(swf|\.claude|\.gemini)\//.test(par)) return;
+      while (par) { ensure(par).open = true; par = parentOf(par); }
+    });
     (fx.ign || []).forEach(function (p) { ensure(p).ign = true; });
-    (fx.mod || []).forEach(function (p) { ensure(p).status = "mod"; });
+    (fx.mod || []).forEach(function (p) {
+      var n = ensure(p);
+      if (!n.dir && n.status !== "new") n.status = "mod";
+      var par = parentOf(p);
+      while (par) { ensure(par).open = true; par = parentOf(par); }
+    });
     (fx.del || []).forEach(function (p) { var n = nodes[p]; if (n) { if (n.el) n.el.remove(); delete nodes[p]; } });
     if (fx.commit) Object.keys(nodes).forEach(function (k) { nodes[k].status = null; });
     if (fx.add || fx.ign || fx.mod || fx.open || fx.close || fx.commit || fx.del) syncTree();
-    var first = (fx.add || fx.ign || fx.mod || [])[0];
+    var first = (fx.add || fx.ign || fx.mod || fx.hl || [])[0];
     if (first) revealRow(first);
-    (fx.mod || []).forEach(highlight);
+    (fx.mod || []).concat(fx.hl || []).forEach(highlight);
     if (fx.st) setStatus(fx.st);
   }
 
   /* ================= 对话 ================= */
-  function push(node) { var e = $("chatEmpty"); if (e) e.remove(); msgs.appendChild(node); scrollChat(); return node; }
-  function scrollChat() { msgs.scrollTo({ top: msgs.scrollHeight, behavior: instant ? "auto" : "smooth" }); }
+  function nearBottom() { return instant || (msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 72); }
+  function push(node) { var e = $("chatEmpty"); if (e) e.remove(); var at = nearBottom(); msgs.appendChild(node); if (at) scrollChat(); return node; }
+  function scrollChat(force) { msgs.scrollTo({ top: msgs.scrollHeight, behavior: (instant || force) ? "auto" : "smooth" }); }
   function aiMsg(html) { return el("div", "m ai", '<span class="av">AI</span><div class="tx"><p>' + html + "</p></div>"); }
   async function typeIn(text, mono) {
     ph.hidden = true; typed.className = "typed" + (mono ? " mono" : ""); comp.classList.add("act");
@@ -1233,17 +1294,20 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
       for (var i = 0; i < lines.length; i++) {
         var L = typeof lines[i] === "string" ? [lines[i]] : lines[i];
         var m = /^([a-z_]+): (.*)$/.exec(L[0]), cls = L[2] || "";
+        var at = nearBottom();
         tb.appendChild(el("div", cls, m && cls !== "sum" ? '<span class="k">' + esc(m[1]) + ":</span> " + esc(m[2]) : esc(L[0])));
-        scrollChat();
+        if (at) scrollChat();
         applyFx(L[1]);
         await sleep(L[1] ? 420 : (lines.length > 12 ? 60 : 220));
       }
       /* 输出很长时像真实工具一样折叠，只留前 12 行 */
       if (lines.length > 14) {
+        var at2 = nearBottom();
         [].slice.call(tb.children, 12).forEach(function (d) { d.style.display = "none"; });
         tb.appendChild(el("div", "more", "… 还有 " + (lines.length - 12) + " 行"));
-        scrollChat();
+        if (at2) scrollChat();
       }
+      if (after && after.commit) await sleep(360);
       applyFx(after);
       t.classList.add("ok");
       t.querySelector(".st").innerHTML = icon("check") + "完成";
@@ -1288,9 +1352,9 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
       push(m);
       await sleep(500);
       for (var i = 0; i < groups.length; i++) {
-        var g = groups[i];
+        var g = groups[i], at = nearBottom();
         box.appendChild(el("div", "", "<b>" + esc(g[0]) + "</b>" + (g[1] ? " <span>（" + esc(g[1]) + "）</span>" : "") + "<br>" + g[2].map(function (p) { return "<code>" + esc(p) + "</code>"; }).join("、")));
-        scrollChat();
+        if (at) scrollChat();
         g[2].forEach(highlight);
         if (g[2][0]) revealRow(g[2][0]);
         await sleep(1300);
@@ -1342,7 +1406,7 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
   function pad(n) { return String(n).padStart(2, "0"); }
   stepsEl.insertAdjacentHTML("beforeend", GROUPS.map(function (name, gi) {
     var idx = STEPS.map(function (s, i) { return s.g === gi ? i : -1; }).filter(function (i) { return i >= 0; });
-    return '<li class="toc-g"><button class="toc-gh" type="button" data-first="' + idx[0] + '"><span class="tn">' + icon("chev", "gchev") + "</span><b>" + esc(name) + "</b><span>" +
+    return '<li class="toc-g"><button class="toc-gh" type="button" data-first="' + idx[0] + '"><b>' + esc(name) + "</b><span>" +
       pad(idx[0] + 1) + "–" + pad(idx[idx.length - 1] + 1) + '</span></button><div class="toc-sub"><ol>' +
       idx.map(function (i) {
         return '<li class="toc-i"><button type="button"><span class="tn">' + pad(i + 1) + "</span><span>" + esc(STEPS[i].title) + '</span><span class="nx">下一步</span></button></li>';
@@ -1357,10 +1421,11 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
 
   function paneHTML(i) {
     var s = STEPS[i], doIt = s.say[0] === "do";
+    var replay = '<button class="replay" type="button">' + icon("replay") + "重播</button>";
     var say = s.say[0] === "idle" ? '<div class="say"><span class="say-idle">' + esc(s.say[1]) + "</span></div>" :
       '<div class="say"><span class="say-l">' + (doIt ? "你要做的" : "你要说的") + '</span><span class="bub' + (doIt ? " do" : "") + '">' + (doIt ? icon("folder") : "") + esc(s.say[1]) + "</span></div>";
-    return '<div class="num">' + pad(i + 1) + "</div><h2>" + esc(s.title) + '</h2><p class="lead">' + s.lead + "</p>" + say +
-      '<p class="note">' + esc(s.note) + '</p><button class="replay" type="button">' + icon("replay") + "重播这一步</button>";
+    return '<div class="pane-h"><span class="num">' + pad(i + 1) + "</span><h2>" + esc(s.title) + "</h2>" + replay + '</div><p class="lead">' + s.lead + "</p>" + say +
+      '<p class="note">' + esc(s.note) + "</p>";
   }
   function showCur(i, dir, now) {
     var pane = el("div", "pane", paneHTML(i));
@@ -1385,6 +1450,7 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
       li.querySelector("button").setAttribute("aria-current", k === cur ? "step" : "false");
     });
     groupsEl.forEach(function (g, gi) { g.classList.toggle("open", gi === STEPS[cur].g); });
+    if (items[cur] && items[cur].scrollIntoView) items[cur].scrollIntoView({ block: "nearest" });
     trackBar();
     curEl.classList.toggle("fin", finished);
     plate.style.setProperty("--pos", PLATE[cur] || "50% 50%");
@@ -1416,7 +1482,7 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
       case "skip": return 1300;
       case "agent": return 2800;
       case "slash": return typeMs(a[1]) + 2900;
-      case "run": return 1600 + a[2].reduce(function (m, l) { return m + (typeof l !== "string" && l[1] ? 420 : (a[2].length > 12 ? 60 : 220)); }, 0);
+      case "run": return 1600 + (a[3] && a[3].commit ? 360 : 0) + a[2].reduce(function (m, l) { return m + (typeof l !== "string" && l[1] ? 420 : (a[2].length > 12 ? 60 : 220)); }, 0);
       case "ev": return 1600;
       case "groups": return 1000 + a[2].length * 1300;
       case "drop": return 2950;
@@ -1450,6 +1516,7 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
   }
 
   async function runStep(i) {
+    if (STEPS[i].dirs) focusDirs(STEPS[i].dirs);
     var acts = STEPS[i].act;
     for (var k = 0; k < acts.length; k++) {
       await ACT[acts[k][0]].apply(null, acts[k].slice(1));
@@ -1477,12 +1544,15 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
         instant = true;
         resetWin();
         for (var s = 0; s < i; s++) await runStep(s);
+        scrollChat(true);
         instant = false;
         body.classList.remove("out"); body.classList.add("pre");
         void body.offsetWidth;
         await nextFrame();
         body.classList.remove("pre");
         await sleep(220);
+      } else {
+        scrollChat();
       }
       instant = reduce;
       startClock(i);
@@ -1519,6 +1589,7 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
   }
   window.addEventListener("wheel", function (e) {
     if (!wide.matches) return;
+    if (e.target.closest && e.target.closest(".chat")) return;
     var t = e.target.closest && e.target.closest(".tree");
     if (t && ((e.deltaY > 0 && t.scrollTop + t.clientHeight < t.scrollHeight - 1) || (e.deltaY < 0 && t.scrollTop > 0))) return;
     e.preventDefault();

@@ -163,7 +163,7 @@ macOS / Linux 用 `sh install/install.sh <项目目录>`。可选参数：
 
 ## 在不同工具中提问
 
-工具支持选项式提问时（Claude Code、Codex、Cursor、Gemini CLI 等），提问和选择下一步都以弹框出现，一个弹框一题，点选即可；不支持时，AI 用编号的文字选项逐题提问，回复字母即可。
+工具支持选项式提问时（Claude Code、Codex、Cursor、Gemini CLI 等），提问和选择下一步都以弹框出现，一个弹框一题，点选即可；不支持时，AI 用编号的文字选项逐题提问，回复数字编号即可。
 
 - **Codex 的默认模式不能弹框**：提问较多的阶段请切到 Plan 模式，或在 `~/.codex/config.toml` 的 `[features]` 中设置 `default_mode_request_user_input = true`（这个开关仍在开发中）。
 - **Cursor** 提问较多时也建议用 Plan 模式。

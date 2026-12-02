@@ -89,6 +89,7 @@ expect_ok "替换“无”与模板占位说明放行" git commit -q -m "docs: F
 edit 's/^- \[ \] AC1 导出 xlsx$/- [x] AC1 导出 xlsx/'
 expect_fail "不在实际验证时勾选 AC 被拒（会缩小重新验证的范围）" git commit -q -m "docs: F001 勾选 AC1"
 edit_after '- 任务：T2 完成' '- 实际验证：第 1 次，AC2 无法验证（缺测试数据），等待开发者决定'
+edit_after 'AC1：单测通过' '- 第 1 次验证：AC1 通过，AC2 缺测试数据'
 expect_ok "随实际验证进度行一起勾选 AC 放行" git commit -q -m "docs: F001 勾选 AC1"
 edit 's/^- \[x\] AC1 导出 xlsx$/- [x] AC1 导出 xlsx（已在真实环境通过）/'
 expect_fail "改写 AC 原文且没有新增变更记录被拒" git commit -q -m "docs: F001 改 AC"
@@ -96,7 +97,8 @@ printf -- '- 2026-01-02 方案变更：AC1 补充真实环境（待确认）\n' 
 expect_ok "改写 AC 原文并新增变更记录放行" git commit -q -m "docs: F001 改 AC 并记录"
 
 # 登记实际验证或验收报告的提交里不能夹带代码
-edit_after '- 任务：T2 完成' '- 实际验证：第 1 次，全部通过'
+edit_after '- 实际验证：第 1 次，AC2 无法验证（缺测试数据），等待开发者决定' '- 实际验证：第 1 次，全部通过'
+edit_after '- 第 1 次验证：AC1 通过' '- 第 1 次补充验证：全部通过'
 echo 'code' > app.txt && git add app.txt
 expect_fail "登记实际验证时夹带代码被拒" git commit -q -m "feat: F001 验证并改代码"
 git reset -q app.txt && rm -f app.txt
@@ -118,20 +120,38 @@ vocab '- 验收报告：已提交，等待开发者确认'
 printf '\n## 验收报告\n### 第 1 次验收报告\n- 全部通过\n' >> "$FF" && git add "$FF"
 expect_ok "验收报告写在“## 验收报告”节下放行" git commit -q -m "docs: F001 验收报告"
 git reset -q --hard HEAD~1
-# 追加“代码审查：”进度行时，“## 审查记录”一节不能为空（同上，防误写到文件末尾）
+# 追加“代码审查：”进度行时，“## 审查记录”一节必须在本次提交新增实质内容（防第 1 次和第 2 次误写到文件末尾）
 FE=docs/features/F001-e.md
 printf '# F001 戊\n\n## 任务\n- [x] T1 实现（覆盖 AC1；验证：单测）\n\n## 进度\n- 任务：T1 完成\n\n## 审查记录\n（代码审查时追加问题表与“AC 核对”表）\n\n## 变更记录\n' > "$FE" && git add "$FE" && git commit -q -m "docs: F001 戊" || abort "提交失败"
+after_line '- 任务：T1 完成' '- 已处理审查：第 1 次，已修复（免复审：只改了注释）' "$FE" && git add "$FE"
+expect_fail "没有初审记录就登记“已处理审查 / 免复审”被拒" git commit -q -m "docs: F001 跳过初审"
+git reset -q --hard
 after_line '- 任务：T1 完成' '- 代码审查：第 1 次，没有问题' "$FE" && printf '\n### 第 1 次审查\n没有问题。\n' >> "$FE" && git add "$FE"
 expect_fail "审查记录误写进变更记录（## 审查记录为空）被拒" git commit -q -m "docs: F001 第 1 次代码审查"
 git reset -q --hard
-after_line '- 任务：T1 完成' '- 代码审查：第 1 次，没有问题' "$FE" && after_line '（代码审查时追加' '### 第 1 次审查' "$FE" && git add "$FE"
-expect_ok "审查记录写在“## 审查记录”节下放行" git commit -q -m "docs: F001 第 1 次代码审查"
-git reset -q --hard HEAD~2
-for good in '- 代码审查：第 2 次，有 1 条必须改、2 条建议改' '- 实际验证：第 2 次，全部通过（AC1 开发者接受为遗留）' '- 实际验证：第 2 次，AC1 无法验证（缺测试数据），等待开发者决定' '- 已处理审查：第 2 次，已修复（免复审：只改了注释）'; do
-  vocab "$good"
-  expect_ok "固定写法的进度行放行：$good" git commit -q -m "docs: F001 进度"
-  git reset -q --hard HEAD~1
-done
+after_line '- 任务：T1 完成' '- 代码审查：第 1 次，没有问题' "$FE" && after_line '（代码审查时追加' '（子代理执行）没有问题。' "$FE" && git add "$FE"
+expect_ok "审查记录写在“## 审查记录”节下（含全角括号开头正文）放行" git commit -q -m "docs: F001 第 1 次代码审查"
+after_line '## 进度' '- 代码审查：第 2 次，没有问题' "$FE" && after_line '（子代理执行）没有问题。' '### 第 2 次审查：没有问题' "$FE" && git add "$FE"
+expect_fail "进度行倒序插在已有进度行上方被拒（5.1e）" git commit -q -m "docs: F001 倒序插进度行"
+git reset -q --hard
+after_line '- 代码审查：第 1 次，没有问题' '- 代码审查：第 2 次，没有问题' "$FE" && printf '\n### 误写进变更记录的第 2 次审查\n没有问题。\n' >> "$FE" && git add "$FE"
+expect_fail "第 2 次审查记录误写进变更记录（## 审查记录未新增内容）被拒" git commit -q -m "docs: F001 第 2 次代码审查写错节"
+git reset -q --hard
+after_line '- 代码审查：第 1 次，没有问题' '- 代码审查：第 2 次，没有问题' "$FE" && after_line '（子代理执行）没有问题。' '### 第 2 次审查：没有问题' "$FE" && git add "$FE"
+expect_ok "第 2 次审查记录新增到“## 审查记录”节下放行" git commit -q -m "docs: F001 第 2 次代码审查"
+git reset -q --hard HEAD~3
+vocab '- 代码审查：第 2 次，有 1 条必须改、2 条建议改' && edit_after '没有问题。' '### 第 2 次审查：有 1 条必须改'
+expect_ok "固定写法的进度行放行：代码审查" git commit -q -m "docs: F001 进度"
+git reset -q --hard HEAD~1
+vocab '- 实际验证：第 2 次，全部通过（AC1 开发者接受为遗留）'
+expect_ok "固定写法的进度行放行：接受遗留无需重增验证记录" git commit -q -m "docs: F001 进度"
+git reset -q --hard HEAD~1
+vocab '- 实际验证：第 2 次，AC1 无法验证（缺测试数据），等待开发者决定' && edit_after '- 第 1 次补充验证：全部通过' '### 第 2 次验证：AC1 缺测试数据'
+expect_ok "固定写法的进度行放行：实际验证无法验证" git commit -q -m "docs: F001 进度"
+git reset -q --hard HEAD~1
+vocab '- 已处理审查：第 2 次，已修复（免复审：只改了注释）'
+expect_ok "固定写法的进度行放行：已处理审查免复审" git commit -q -m "docs: F001 进度"
+git reset -q --hard HEAD~1
 vocab '- 代码审查：第 2 次，无问题' && git commit -q --no-verify -m "docs: F001 旧版本写的进度" || abort "提交失败"
 edit_after '- 代码审查：第 2 次，无问题' '- 任务：T3 完成'
 expect_ok "已提交的旧写法不再检查，只查新追加的行" git commit -q -m "docs: F001 T3"
@@ -139,7 +159,8 @@ git reset -q --hard HEAD~2
 
 # 撤回已提交的记录仍被 AGENTS.md §1 禁止，但 0.6.0 起钩子不再查 reflog，改由 status.sh 的 dropped_records 提醒（见 tests/status）
 git reset -q --hard HEAD~1
-edit_after '- 任务：T2 完成' '- 实际验证：第 1 次，中断（后端中途退出）'
+edit_after '- 实际验证：第 1 次，AC2 无法验证（缺测试数据），等待开发者决定' '- 实际验证：第 1 次，中断（后端中途退出）'
+edit_after '- 第 1 次验证：AC1 通过' '- 第 1 次验证中断：后端中途退出'
 expect_ok "撤回过提交后再提交功能文件，钩子不再拦截" git commit -q -m "docs: F001 第 1 次实际验证中断"
 git reset -q --hard
 git checkout -q main

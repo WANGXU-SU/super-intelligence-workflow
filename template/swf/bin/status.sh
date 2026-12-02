@@ -20,9 +20,14 @@ BRANCH=$(git symbolic-ref --short HEAD 2>/dev/null || echo "DETACHED")
 # （如合并后改了 backlog 状态却没提交，下一步先提醒提交）
 eval "$(git -c core.quotepath=false status --porcelain 2>/dev/null | awk '
   { n++ }
-  $1 == "??" && ($NF == "AGENTS.md" || $NF == ".gitattributes" || $NF ~ /^swf(\/|$)/) { swf_untracked = 1 }
   $1 != "??" && ($NF == "docs/open-questions.md" || $NF == "docs/project.md" || $NF == "docs/backlog.md") { u = u (u == "" ? "" : " ") $NF }
-  END { printf "DIRTY_COUNT=%d\nUNTRACKED_SWF=%d\nUNCOMMITTED_DOCS='\''%s'\''\n", n, swf_untracked + 0, u }')"
+  END { printf "DIRTY_COUNT=%d\nUNCOMMITTED_DOCS='\''%s'\''\n", n, u }')"
+# SWF 接入文件（AGENTS.md、swf/VERSION、已存在的 .gitattributes）是否已提交进 HEAD：
+# 同时拦住未跟踪（??）、已 git add 但提交失败停在暂存区（A ），以及 0 提交的新仓库
+UNTRACKED_SWF=0
+if ! git cat-file -e HEAD:AGENTS.md 2>/dev/null || ! git cat-file -e HEAD:swf/VERSION 2>/dev/null || { [ -f .gitattributes ] && ! git cat-file -e HEAD:.gitattributes 2>/dev/null; }; then
+  UNTRACKED_SWF=1
+fi
 HOOKS_PATH=$(git config core.hooksPath 2>/dev/null || echo "")
 if [ "$HOOKS_PATH" = "swf/hooks" ]; then
   HOOKS_STATE="enabled"
@@ -67,19 +72,30 @@ appr_from() {
 fp() { printf '%s\n' "$2" | sh swf/bin/approval-hash.sh "$1"; }
 APPROVE_CMD="sh swf/bin/approve.sh"
 
-# 功能分支在 <起点>..<分支> 之间自己改动的 docs/ 与 SWF 框架文件以外的内容：own_changes commits|files <起点> <分支>
-#   SWF 框架文件（swf/、AGENTS.md、.claude/、.gemini/）是升级覆盖的通用文件，不算业务改动，不触发复审
-OWN_EXCL=':(exclude)docs :(exclude)swf :(exclude)AGENTS.md :(exclude).claude :(exclude).gemini'
+# 功能分支在 <起点>..<分支> 之间自己改动的 docs/ 以外的内容：own_changes commits|files <起点> <分支>
+#   纯 SWF 升级提交（改动了 swf/VERSION 且本提交全部文件都在 SWF 升级白名单内）不算业务改动，不触发复审；
+#   平时单改 swf/、.claude/settings.json 或升级夹带业务代码仍会触发复审。
 #   只看第一父提交链（合并 main 带进来的提交，如 P16 小修复，不算）；合并提交本身有改动时也算：
 #   git diff-tree --cc 只列出合并结果和每个父提交都不同的文件，即解决冲突时自己改的内容
 own_changes() {
-  if [ "$1" = commits ]; then
-    git log --first-parent --no-merges --format=%h "$2..$3" -- . $OWN_EXCL 2>/dev/null
-  else
-    git log --first-parent --no-merges --name-only --format= "$2..$3" -- . $OWN_EXCL 2>/dev/null
-  fi
+  git -c core.quotepath=false log --first-parent --no-merges --name-only --format='=== %h' "$2..$3" 2>/dev/null | awk -v mode="$1" '
+    function flush(   i) {
+      if (h == "" || !non_doc) return
+      if (has_ver && !non_swf) return
+      if (mode == "commits") print h
+      else for (i = 1; i <= nf; i++) print files[i]
+    }
+    /^=== / { flush(); h = substr($0, 5); has_ver = 0; non_doc = 0; non_swf = 0; nf = 0; next }
+    $0 == "" { next }
+    {
+      f = $0
+      if (f == "swf/VERSION") has_ver = 1
+      if (f !~ /^docs\//) { non_doc = 1; files[++nf] = f }
+      if (f !~ /^(docs|swf)\// && f != "AGENTS.md" && f != ".claude/CLAUDE.md" && f != ".claude/settings.json" && f != ".gemini/settings.json" && f != ".gitattributes" && f != ".gitignore" && f != "CLAUDE.md" && f != "GEMINI.md") non_swf = 1
+    }
+    END { flush() }'
   for m in $(git rev-list --first-parent --merges "$2..$3" 2>/dev/null); do
-    mf=$(git diff-tree --cc --no-commit-id --name-only -r "$m" -- . $OWN_EXCL 2>/dev/null)
+    mf=$(git diff-tree --cc --no-commit-id --name-only -r "$m" -- . ':(exclude)docs' 2>/dev/null)
     [ -n "$mf" ] || continue
     if [ "$1" = commits ]; then git rev-parse --short "$m"; else printf '%s\n' "$mf"; fi
   done
@@ -322,7 +338,7 @@ EOF
           next_step swf-3-feature P6 "开发者已批准 $FID 的功能文件：把 backlog 改为“开发中”并提交，拉出 feat/$FID，然后连续执行任务"
         else
           if [ -n "$PA" ]; then printf 'approval: 批准后又有改动\n'; else printf 'approval: 未批准\n'; fi
-          next_step swf-3-feature P6 "完成检查后按 P5 一次审阅 $FID：先运行 $APPROVE_CMD $FID 给开发者看摘要，确认后再用 --chat 记录批准建分支并连续执行 P7"
+          next_step swf-3-feature P5 "完成检查后按 P5 一次审阅 $FID：先运行 $APPROVE_CMD $FID 给开发者看摘要，确认后再用 --chat 记录批准建分支并连续执行 P7"
         fi
         ;;
       未开始)
@@ -385,10 +401,11 @@ EOF
           index(sec, "## 进度") == 1 && /^- / {
             last = $0
             if (/^- 返工：/) { rw++; rwat = NR }
-            if (/^- 代码审查：/) rvat = NR
+            if (/^- 代码审查：/) { rvp++; rvat = NR }
             if (/^- 实际验证：/ && index($0, "，中断") > 0) intr++; else intr = 0
           }
           END {
+            if (rvp > rv) rv = rvp
             gsub(/'\''/, "'\''\\'\'''\''", last)
             printf "PENDING_CHANGE=%d\nUNCHECKED=%d\nCHECKED=%d\nHAS_REVIEW=%d\nREWORK_DONE=%d\nINTR=%d\nLAST_PROG='\''%s'\''\n", pc, un, ck, rv, rw, intr, last
             # 最近一次返工登记之后还没有过代码审查：返工要整份复审，不能登记免复审（swf/prompts/P17.md）
@@ -406,7 +423,7 @@ EOF
           REV_A=$(git log -1 --format=%H -G'^- 代码审查：' "$FBRANCH" -- "$FFILE" 2>/dev/null || true)
           REV_B=$(git log -1 --format=%H -G'^- 已处理审查：.*免复审' "$FBRANCH" -- "$FFILE" 2>/dev/null || true)
           REV=$REV_A
-          if [ -n "$REV_B" ] && { [ -z "$REV" ] || git merge-base --is-ancestor "$REV" "$REV_B" 2>/dev/null; }; then
+          if [ -n "$REV_A" ] && [ -n "$REV_B" ] && git merge-base --is-ancestor "$REV" "$REV_B" 2>/dev/null; then
             REV=$REV_B
           fi
           if [ -n "$REV" ]; then
@@ -475,7 +492,13 @@ EOF
                 fi
               fi
               ;;
-            "- 代码审查："*没有问题*|"- 已处理审查："*) reverify_ac; next_step swf-5-deliver P12 "对 $FID 做实际验证$REVERIFY_NOTE$S4_P12_NOTE" ;;
+            "- 代码审查："*没有问题*) reverify_ac; next_step swf-5-deliver P12 "对 $FID 做实际验证$REVERIFY_NOTE$S4_P12_NOTE" ;;
+            "- 已处理审查："*)
+              if [ "$HAS_REVIEW" -eq 0 ]; then
+                next_step swf-4-review P10 "$FID 还没有代码审查记录（初审不能免复审）：先做 P10 初审"
+              else
+                reverify_ac; next_step swf-5-deliver P12 "对 $FID 做实际验证$REVERIFY_NOTE$S4_P12_NOTE"
+              fi ;;
             "- 实际验证："*，中断*)
               # INTR：进度末尾连续几行“实际验证：…中断”（上面读功能文件时已算出）
               if [ "$INTR" -ge 2 ]; then

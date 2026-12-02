@@ -219,19 +219,83 @@ $BAD_WORD
     已处理审查：第 N 次，新增 Tx… ｜ 第 N 次，无需改代码 ｜ 第 N 次，已修复（……免复审：理由）"
   fi
 
-  # 5.1c 追加“代码审查：”“实际验证：”“验收报告：”进度行时，对应一节须有非占位的实质内容（防把记录误写进其他节或文件末尾）
+  # 5.1c 追加“代码审查：”“实际验证：”“验收报告：”进度行时，对应一节须在本次提交中新增非占位的实质内容（防误写到其他节或文件末尾）；
+  #      例外：P12 开发者接受遗留时补记“实际验证：第 N 次，全部通过（…）”，验证记录已在上一笔写好，只需非空即可
   if [ "$IN_MERGE" -eq 0 ]; then
-    ADDED_PROG=$(git diff --cached --no-color --no-ext-diff -U0 -- "$ffile" | LC_ALL=C tr -d '\r' | sed -n 's/^+- \(代码审查\|实际验证\|验收报告\)：.*/\1/p' | sort -u)
-    for kind in $ADDED_PROG; do
-      case "$kind" in 代码审查) sname=审查记录 ;; 实际验证) sname=验证记录 ;; *) sname=验收报告 ;; esac
-      SEC_BODY=$(printf '%s\n' "$NEW_CONTENT" | fsec "$sname" | awk '
-        { l = $0; sub(/^[ \t]+/, "", l); sub(/[ \t]+$/, "", l) }
-        l == "" || l ~ /^（/ { next }
-        { print }')
-      if [ -z "$SEC_BODY" ]; then
-        fail "$ffile 追加了“$kind：”进度行，但“## $sname”一节为空（或只有占位文字）→ 请把内容写进“## $sname”节下，不要写到“## 变更记录”或其他节末尾"
+    ADDED_DIFF=$(git diff --cached --no-color --no-ext-diff -U0 -- "$ffile" | LC_ALL=C tr -d '\r')
+    # 5.1d 无代码审查记录时禁止登记“已处理审查：”（初审不能免复审）
+    if printf '%s\n' "$ADDED_DIFF" | grep -q '^+- 已处理审查：'; then
+      if ! printf '%s\n' "$NEW_CONTENT" | fsec 进度 | grep -q '^- 代码审查：'; then
+        fail "$ffile 没有“代码审查：”进度记录，不能登记“已处理审查”或免复审（初审不能免复审）→ 先按 P10 做初审"
       fi
-    done
+    fi
+    # 5.1e 进度行只能追加在“## 进度”末尾，禁止倒序插在已有进度行上方（否则 status.sh 取最后一行会走错下一步）
+    if [ "$HAS_HEAD" -eq 1 ] && git cat-file -e "HEAD:$ffile" 2>/dev/null && printf '%s\n' "$ADDED_DIFF" | grep -q '^+- '; then
+      git show "HEAD:$ffile" | LC_ALL=C tr -d '\r' > "$TMP_OLD"
+      printf '%s\n' "$NEW_CONTENT" > "$TMP_NEW"
+      INSERTED_PROG=$(awk '
+        FNR == 1 { fc = 0; in_p = 0; side = (FILENAME == ARGV[1]) ? "o" : "n" }
+        { sub(/[ \t]+$/, "") }
+        /^```/ { fc = !fc }
+        !fc && /^## / { in_p = ($0 == "## 进度"); next }
+        fc || !in_p || !/^- / { next }
+        side == "o" { o[++on] = $0; next }
+        { w[++wn] = $0 }
+        END {
+          for (i = 1; i <= on && i <= wn; i++) {
+            if (index(w[i], o[i]) != 1) {
+              for (j = i + 1; j <= wn; j++) {
+                if (index(w[j], o[i]) == 1) { print w[i]; exit }
+              }
+            }
+          }
+        }' "$TMP_OLD" "$TMP_NEW")
+      rm -f "$TMP_OLD" "$TMP_NEW"
+      if [ -n "$INSERTED_PROG" ]; then
+        fail "$ffile 的进度行必须追加在“## 进度”末尾，不能插在已有进度行上方（否则 status.sh 取最后一行会路由错误）。误插的行：
+  $INSERTED_PROG"
+      fi
+    fi
+    ADDED_PROG=$(printf '%s\n' "$ADDED_DIFF" | awk '
+      /^\+- (代码审查|实际验证|验收报告)：/ {
+        l = substr($0, 2)
+        if (l ~ /^- 代码审查：/) k = "代码审查"
+        else if (l ~ /^- 验收报告：/) k = "验收报告"
+        else if (l ~ /^- 实际验证：第 [0-9]+ 次，全部通过（/) k = "实际验证遗留"
+        else k = "实际验证"
+        if (!seen[k]++) print k
+      }')
+    if [ -n "$ADDED_PROG" ]; then
+      OLD_51C=""
+      if [ "$HAS_HEAD" -eq 1 ] && git cat-file -e "HEAD:$ffile" 2>/dev/null; then
+        OLD_51C=$(git show "HEAD:$ffile" | LC_ALL=C tr -d '\r')
+      fi
+      sec_real_lines() {
+        fsec "$1" | awk '
+          { l = $0; sub(/^[ \t]+/, "", l); sub(/[ \t]+$/, "", l) }
+          l == "" { next }
+          l ~ /^（(实际验证时|P13 时|代码审查|开发过程中暴露的问题)/ { next }
+          l ~ /^(- )?(无|暂无|（无）|（暂无）)(。)?$/ { next }
+          { n++ }
+          END { print n + 0 }'
+      }
+      for kind in $ADDED_PROG; do
+        case "$kind" in
+          代码审查) sname=审查记录; klabel=代码审查; need_grow=1 ;;
+          验收报告) sname=验收报告; klabel=验收报告; need_grow=1 ;;
+          实际验证遗留) sname=验证记录; klabel=实际验证; need_grow=0 ;;
+          *) sname=验证记录; klabel=实际验证; need_grow=1 ;;
+        esac
+        NEW_CNT=$(printf '%s\n' "$NEW_CONTENT" | sec_real_lines "$sname")
+        OLD_CNT=0
+        [ -z "$OLD_51C" ] || OLD_CNT=$(printf '%s\n' "$OLD_51C" | sec_real_lines "$sname")
+        if [ "$NEW_CNT" -eq 0 ]; then
+          fail "$ffile 追加了“$klabel：”进度行，但“## $sname”一节为空（或只有占位文字）→ 请把内容写进“## $sname”节下，不要写到“## 变更记录”或其他节末尾"
+        elif [ "$need_grow" -eq 1 ] && [ "$NEW_CNT" -le "$OLD_CNT" ]; then
+          fail "$ffile 追加了“$klabel：”进度行，但本次提交没有在“## $sname”一节新增实质内容 → 请把本次记录写进“## $sname”节下，不要写到“## 变更记录”或其他节末尾"
+        fi
+      done
+    fi
   fi
 
   # 5.2 记录只追加（AGENTS.md §1）：与上一次提交相比，原有的记录不能删除或改写。

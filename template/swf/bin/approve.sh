@@ -123,13 +123,27 @@ clean_or_die() {
   git diff --quiet HEAD -- "$1" 2>/dev/null || die "$1 有未提交的改动：批准的是已提交的版本，先让 AI 提交后再运行"
 }
 indent() { sed 's/^/  /'; }
-# 功能分支在 <起点>..<终点> 之间自己改了 docs/ 与 SWF 框架文件（swf/、AGENTS.md、.claude/、.gemini/）以外内容的提交（与 status.sh 的 own_changes 相同）：
-OWN_EXCL=':(exclude)docs :(exclude)swf :(exclude)AGENTS.md :(exclude).claude :(exclude).gemini'
+# 功能分支在 <起点>..<终点> 之间自己改了 docs/ 以外内容的提交（与 status.sh 的 own_changes 相同）：
+#   纯 SWF 升级提交（改了 swf/VERSION 且全部文件都在 SWF 升级白名单内）不算业务改动；
 #   只看第一父提交链（合并 main 带进来的提交不算）；合并提交本身有改动（解决冲突时改的）也算
 own_changes() {
-  git log --first-parent --no-merges --format=%h "$1..$2" -- . $OWN_EXCL 2>/dev/null
+  git -c core.quotepath=false log --first-parent --no-merges --name-only --format='=== %h' "$1..$2" 2>/dev/null | awk '
+    function flush() {
+      if (h == "" || !non_doc) return
+      if (has_ver && !non_swf) return
+      print h
+    }
+    /^=== / { flush(); h = substr($0, 5); has_ver = 0; non_doc = 0; non_swf = 0; next }
+    $0 == "" { next }
+    {
+      f = $0
+      if (f == "swf/VERSION") has_ver = 1
+      if (f !~ /^docs\//) non_doc = 1
+      if (f !~ /^(docs|swf)\// && f != "AGENTS.md" && f != ".claude/CLAUDE.md" && f != ".claude/settings.json" && f != ".gemini/settings.json" && f != ".gitattributes" && f != ".gitignore" && f != "CLAUDE.md" && f != "GEMINI.md") non_swf = 1
+    }
+    END { flush() }'
   for m in $(git rev-list --first-parent --merges "$1..$2" 2>/dev/null); do
-    [ -z "$(git diff-tree --cc --no-commit-id --name-only -r "$m" -- . $OWN_EXCL 2>/dev/null)" ] || git rev-parse --short "$m"
+    [ -z "$(git diff-tree --cc --no-commit-id --name-only -r "$m" -- . ':(exclude)docs' 2>/dev/null)" ] || git rev-parse --short "$m"
   done
 }
 # 已提交的 docs/backlog.md 中某个功能的状态（按表头找“编号”“状态”两列，与 status.sh 一致）
@@ -410,7 +424,8 @@ case "$TARGET" in
       !fc && NR > 1 && $0 !~ /^# / && $0 != "状态：草稿" && $0 != "状态：已确认" && $0 !~ /^[[:space:]]*$/ {
         if (nraw < 12) { raw = raw "\n  " $0; nraw++ }
       }
-      !fc && target == "docs/open-questions.md" && $0 ~ /^\|/ {
+      !fc && target == "docs/open-questions.md" && !oq_done {
+        if ($0 !~ /^\|/) { if (oq_tbl) oq_done = 1; next }
         n = split($0, a, "|")
         if (!oq_tbl) {
           c_id = c_item = c_tmp = c_st = c_res = 0
@@ -440,7 +455,8 @@ case "$TARGET" in
         }
         next
       }
-      !fc && target == "docs/backlog.md" && $0 ~ /^\|/ {
+      !fc && target == "docs/backlog.md" && !bl_done {
+        if ($0 !~ /^\|/) { if (bl_tbl) bl_done = 1; next }
         n = split($0, a, "|")
         if (!bl_tbl) {
           c_id = c_fn = c_dep = c_st = 0
@@ -503,10 +519,10 @@ case "$TARGET" in
         } else {
           pr_tbl = 0; cs_tbl = 0
         }
-        if (sec ~ /^## 4\./ && $0 ~ /^- / && ns4 < 6) {
+        if (sec ~ /^## 4(\.|、|．| )/ && $0 ~ /^- / && ns4 < 6) {
           s4_lines = s4_lines "\n  " $0; ns4++
         }
-        if (sec ~ /^## 5\./ && $0 !~ /^[[:space:]]*$/ && ns5 < 10) {
+        if (sec ~ /^## 5(\.|、|．| )/ && $0 !~ /^[[:space:]]*$/ && ns5 < 10) {
           s5_lines = s5_lines "\n  " $0; ns5++
         }
       }
@@ -567,6 +583,7 @@ case "$TARGET" in
             for (i = 1; i <= n; i++) { j = index(s, d[i]); if (j > 1 && j < p) p = j }
             return substr(s, 1, p - 1)
           }
+          { sub(/[ \t]+$/, "") }
           !fc && !title && /^# / { title = substr($0, 3) }
           /^```/ { fc = !fc }
           !fc && /^## / { sec = $0; next }
@@ -627,15 +644,15 @@ case "$TARGET" in
           || die "$F 的“要做什么 / 验收标准 / 方案”和开发者最后批准的版本不一致，不能批准合并：先在变更记录中登记并标“（待确认）”，经 $FID --change 批准后重新审查、验证"
         # 最后一次代码审查（或登记免复审）之后，功能分支自己又改了 docs/ 以外的内容：这些改动没审查过，验收报告也不覆盖它们
         REV_A=$(git log -1 --format=%H -G'^- 代码审查：' HEAD -- "$F" 2>/dev/null || true)
+        [ -n "$REV_A" ] || die "$F 里没有代码审查的记录，不能批准合并（初审不能免复审，先按 P10 做初审）"
         REV_B=$(git log -1 --format=%H -G'^- 已处理审查：.*免复审' HEAD -- "$F" 2>/dev/null || true)
         REV=$REV_A
-        if [ -n "$REV_B" ] && { [ -z "$REV" ] || git merge-base --is-ancestor "$REV" "$REV_B" 2>/dev/null; }; then REV=$REV_B; fi
-        [ -n "$REV" ] || die "$F 里没有代码审查的记录，不能批准合并（先按 P10 审查）"
+        if [ -n "$REV_B" ] && git merge-base --is-ancestor "$REV" "$REV_B" 2>/dev/null; then REV=$REV_B; fi
         # 返工要整份复审、不能登记免复审（swf/prompts/P17.md，与 status.sh 的路由一致）：最近一次“返工：”之后必须有“代码审查：”
         REWORK_UNREVIEWED=$(printf '%s\n' "$CONTENT" | sec 进度 | awk '/^- 返工：/ { rw = NR } /^- 代码审查：/ { rv = NR } END { print (rw > 0 && rv < rw) ? 1 : 0 }')
         [ "$REWORK_UNREVIEWED" = 0 ] || die "最近一次登记返工之后还没有做过代码审查（返工不能登记免复审），不能批准合并 → 按 P10 复审，重新核对整份方案，再验证、出验收报告"
         AFTER_REV=$(own_changes "$REV" HEAD | tr '\n' ' ')
-        [ -z "$AFTER_REV" ] || die "最后一次代码审查之后，功能分支又改了 docs/ 与 SWF 框架文件以外的内容（提交 ${AFTER_REV% }），这些改动没有审查过、也不在验收报告里，不能批准合并 → 把它们补登记为任务，按 P10 复审、P12 重新验证后再出验收报告"
+        [ -z "$AFTER_REV" ] || die "最后一次代码审查之后，功能分支又改了 docs/ 与纯 SWF 升级以外的内容（提交 ${AFTER_REV% }），这些改动没有审查过、也不在验收报告里，不能批准合并 → 把它们补登记为任务，按 P10 复审、P12 重新验证后再出验收报告"
         C=$(git rev-parse HEAD)
         if [ -n "$RO" ]; then
           AFTER_TEXT="只记录批准（--record-only），不合并"

@@ -69,7 +69,18 @@ else
   err "提交钩子未启用（core.hooksPath = ${HP:-未设置}）→ 运行 sh swf/bin/init.sh"
 fi
 for h in swf/hooks/pre-commit swf/hooks/commit-msg; do
-  [ -f "$h" ] || err "缺少 $h → 重跑安装恢复 swf/"
+  if [ ! -f "$h" ]; then
+    err "缺少 $h → 重跑安装恢复 swf/"
+    continue
+  fi
+  case "$(uname -s 2>/dev/null)" in
+    MINGW*|MSYS*|CYGWIN*) ;;
+    *) [ -x "$h" ] || err "$h 没有可执行权限，Git 会跳过该钩子 → 运行 sh swf/bin/init.sh" ;;
+  esac
+  HMODE=$(git ls-files -s -- "$h" 2>/dev/null | awk '{ print $1; exit }')
+  if [ -n "$HMODE" ] && [ "$HMODE" != "100755" ]; then
+    warn "$h 在 Git 索引中权限为 $HMODE（非 100755），macOS/Linux 克隆后 chmod 会弄脏工作区 → 运行 git update-index --chmod=+x swf/hooks/pre-commit swf/hooks/commit-msg swf/bin/*.sh scripts/project-checks.sh 并提交"
+  fi
 done
 
 # 3. 换行符：脚本与钩子含 CRLF 时，sh 会报错或静默失效

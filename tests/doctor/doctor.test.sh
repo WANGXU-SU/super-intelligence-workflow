@@ -20,6 +20,13 @@ expect_fail "钩子未启用时体检失败" doc
 expect_ok "钩子未启用时给出修复办法" says "error 提交钩子未启用"
 git config core.hooksPath swf/hooks
 
+git update-index --chmod=-x swf/hooks/pre-commit swf/hooks/commit-msg
+doc
+expect_ok "钩子 Git 索引为 100644 时体检提醒" says "warn  swf/hooks/pre-commit 在 Git 索引中权限为 100644"
+git update-index --chmod=+x swf/hooks/pre-commit swf/hooks/commit-msg
+doc
+expect_fail "钩子 Git 索引改为 100755 后不再提醒" says "warn  swf/hooks/pre-commit 在 Git 索引中权限为"
+
 printf 'x\r\n' >> scripts/project-checks.sh
 doc
 expect_ok "脚本含 CRLF 时报错" says "error 以下脚本含 Windows 换行符"

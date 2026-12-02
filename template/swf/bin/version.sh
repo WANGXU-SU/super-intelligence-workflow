@@ -94,7 +94,7 @@ if [ "$PV" != unknown ] && [ -n "$NEWEST" ] && [ "$(ver_cmp "$PV" "$NEWEST")" = 
       for (i = 1; i <= n; i++) { p = x[i] + 0; q = y[i] + 0; if (p != q) return p > q }
       return 0
     }
-    /^## [0-9]/ { v = $2; show = newer(v, pv); if (show) printf "  %s\n", v; next }
+    /^## [0-9]/ { v = $2; sub(/（.*/, "", v); sub(/\(.*/, "", v); show = newer(v, pv); if (show) printf "  %s\n", v; next }
     show && /^- \*\*/ { t = $0; sub(/^- \*\*/, "", t); sub(/\*\*.*/, "", t); printf "    - %s\n", t }
   '
 fi

@@ -35,6 +35,7 @@ CONTENT=$(LC_ALL=C tr -d '\r' < "$F")
 # 最后一行“N<Tab>AC 条数”。按“## 标题”分节，代码块（```）里的 ## 不算标题
 CHECKS=$(printf '%s\n' "$CONTENT" | LC_ALL=C awk '
   function ids(arr, n,   i, o) { o = ""; for (i = 1; i <= n; i++) o = o arr[i] " "; return o }
+  { sub(/[ \t]+$/, "") }
   /^```/ { fc = !fc }
   # 1. 必备章节（整行等于“## 标题”即可；代码块里的不算）
   !fc && /^## / { have[$0] = 1; sec = $0; next }

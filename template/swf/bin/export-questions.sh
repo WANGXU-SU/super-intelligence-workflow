@@ -46,7 +46,7 @@ ROWS=$(LC_ALL=C tr -d '\r' < "$SRC" | awk -F'|' -v sep="$SEP" '
       }
       if (idcol && icol && scol) in_table = 1
     }
-  }' | sort -t "$SEP" -k1,1r -s)
+  }' | LC_ALL=C sort -t "$SEP" -k1,1r -s)
 
 if [ -z "$ROWS" ]; then
   printf '[export] 没有“待答复”的事项，无需导出\n'

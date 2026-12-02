@@ -60,6 +60,8 @@ expect_ok "未加 --upgrade 不改动 swf/" grep -qx '0.0.0' "$R/p1/swf/VERSION"
 mv "$R/p1/swf/bin/"* "$R/p1/swf/" && rmdir "$R/p1/swf/bin" && mv "$R/p1/swf/guide/README.md" "$R/p1/swf/guide.md"
 run "$R/p1" --upgrade
 expect_ok "加 --upgrade 后完成升级" says "installed $(cat "$ROOT/VERSION")"
+expect_fail "--upgrade 不输出首次接入的“停止本轮，1. 提交 / 2. 我先看看”" says "next 停止本轮"
+expect_ok "--upgrade 输出升级提交指引" says "next 已按开发者确认完成 SWF 升级"
 expect_ok "从旧目录升级后脚本在 swf/bin/" test -f "$R/p1/swf/bin/status.sh"
 expect_ok "从旧目录升级后不留旧位置的脚本和索引" sh -c "test ! -e '$R/p1/swf/status.sh' && test ! -e '$R/p1/swf/guide.md'"
 

@@ -50,6 +50,18 @@ expect_ok "依赖写了 backlog 里没有的编号时说明“backlog 里没有�
 printf "$BH"'| F001 | 甲 | — | 已完成 | |\n| F002 | 乙 | 导出 UTF8、PDF1 与 F001a 格式 | 未开始 | |\n' > docs/backlog.md
 expect_ok "依赖列里 UTF8、PDF1、F001a 这类词不当作功能编号" has "active_feature: F002 乙 (未开始)"
 
+# 待确认功能：未批准时下一步为 P5（读一次审阅清单），批准后为 P6
+printf '# 功能清单\n\n状态：已确认\n\n| 编号 | 功能 | 状态 | 备注 |\n|---|---|---|---|\n| F003 | 丙 | 待确认 | |\n' > docs/backlog.md
+mkdir -p docs/features
+printf '# F003 丙\n\n## 要做什么\n导出\n\n## 验收标准\n- [ ] AC1 导出\n\n## 方案\n后端\n\n## 任务\n- [ ] T1 实现\n\n## 进度\n' > docs/features/F003-c.md
+git add docs/backlog.md docs/features/F003-c.md && git commit --no-verify -q -m "docs: F003 待确认" || abort "main 提交失败"
+expect_ok "待确认且未批准时下一步为 P5（一次审阅）" next swf-3-feature P5
+mkdir -p docs/approvals
+printf '# 批准记录\n\n- 2026-01-01 10:00 | feature | F003 | %s | tester | 确认\n' "$(git show HEAD:docs/features/F003-c.md | sh swf/bin/approval-hash.sh feature)" > docs/approvals/F003.md
+git add docs/approvals/F003.md && git commit --no-verify -q -m "approve: F003" || abort "main 提交失败"
+expect_ok "待确认且已批准时下一步为 P6" next swf-3-feature P6
+git rm -q docs/approvals/F003.md docs/features/F003-c.md && git commit --no-verify -q -m "chore: 清理 F003 待确认测试" || abort "main 提交失败"
+
 # “开发中”细分路由：在 feat/F003 上放功能文件
 printf '# 功能清单\n\n状态：已确认\n\n| 编号 | 功能 | 状态 | 备注 |\n|---|---|---|---|\n| F003 | 丙 | 开发中 | |\n' > docs/backlog.md
 git add -A && git commit --no-verify -q -m "docs: F003 开发中" || abort "main 提交失败"
@@ -66,6 +78,11 @@ git checkout -q -- "$FF"
 printf '# F003 丙\n\n## 任务\n- [x] T1 实现\n\n## 进度\n- 任务：T1 完成\n' > "$FF"
 git commit --no-verify -q -am "feat: F003 完成 T1" || abort "feat 提交失败"
 expect_ok "任务完成且无审查时下一步为初审 P10" next swf-4-review P10
+printf '# F003 丙\n\n## 任务\n- [x] T1 实现\n\n## 进度\n- 任务：T1 完成\n- 已处理审查：第 1 次，已修复（免复审：只改了注释）\n' > "$FF"
+expect_ok "无初审记录直接写免复审时拦回 P10 初审（不转 P12）" next swf-4-review P10
+printf '# F003 丙\n\n## 任务\n- [x] T1 实现\n\n## 进度\n- 任务：T1 完成\n- 代码审查：第 1 次，没有问题\n\n## 审查记录\n没有问题。\n' > "$FF"
+expect_ok "审查记录漏写 ### 标题时仍按进度行计入 review_count" has "review_count: 1"
+git checkout -q -- "$FF"
 
 printf '# F003 丙\n\n## 任务\n- [x] T1 实现\n\n## 进度\n- 任务：T1 完成\n- 代码审查：第 1 次，有 1 条必须改\n\n## 审查记录\n### 第 1 次\n' > "$FF"
 git commit --no-verify -q -am "docs: F003 审查" || abort "feat 提交失败"
@@ -206,8 +223,14 @@ expect_ok "内容不变的 rebase 不算撤回的记录" has "dropped_records: �
 echo feat > clash.txt && git add clash.txt && git commit --no-verify -q -m "feat: F003 clash" || abort "feat 提交失败"
 printf -- '- 代码审查：第 9 次，没有问题\n' >> "$FF" && git commit --no-verify -q -am "docs: F003 第 9 次代码审查" || abort "feat 提交失败"
 expect_ok "审查之后没有改动时 code_after_review 为无" has "code_after_review: 无"
-printf '# 升级\n' >> swf/README.md && git add swf/README.md && git commit --no-verify -q -m "chore: 升级 SWF" || abort "feat 提交失败"
-expect_ok "审查之后只改了 SWF 框架文件（swf/）不算审查之后的改动" has "code_after_review: 无"
+printf '9.9.9\n' > swf/VERSION && printf '# 升级\n' >> swf/README.md && printf '# 忽略\n' >> .gitignore && git add swf/VERSION swf/README.md .gitignore && git commit --no-verify -q -m "chore: F003 升级 SWF" || abort "feat 提交失败"
+expect_ok "审查之后纯 SWF 升级提交（含 swf/VERSION 与 .gitignore）不算审查之后的改动" has "code_after_review: 无"
+git reset -q --hard HEAD~1
+printf '# 擅自改 swf\n' >> swf/README.md && git add swf/README.md && git commit --no-verify -q -m "chore: F003 单改 swf" || abort "feat 提交失败"
+expect_ok "审查之后未升级 swf/VERSION 却改了 swf/ 仍算审查之后的改动" has "code_after_review: $(git rev-parse --short HEAD)"
+git reset -q --hard HEAD~1
+printf '9.9.9\n' > swf/VERSION && echo mix > clash.txt && git add swf/VERSION clash.txt && git commit --no-verify -q -m "chore: F003 升级夹带业务代码" || abort "feat 提交失败"
+expect_ok "审查之后 SWF 升级提交夹带业务代码仍算审查之后的改动" has "code_after_review: $(git rev-parse --short HEAD)"
 git reset -q --hard HEAD~1
 git checkout -q main && echo main > clash.txt && git add clash.txt && git commit --no-verify -q -m "chore: main 改 clash" || abort "main 提交失败"
 git checkout -q feat/F003
@@ -244,12 +267,21 @@ expect_ok "未启用钩子时输出 disabled" has "hooks: disabled"
 expect_ok "未启用钩子时下一步优先为初始化" next swf-1-session P0
 expect_ok "未启用钩子时提示里保留原本的下一步" sh -c "sh swf/bin/status.sh | grep -q '^next_hint: 先运行 sh swf/bin/init.sh 启用钩子，再..*'"
 git config core.hooksPath swf/hooks
-# SWF 接入文件（AGENTS.md / swf/）尚未提交时，禁止继续 P1 或后续步骤
-git rm -q --cached AGENTS.md
-expect_ok "SWF 接入文件未提交时下一步停在 swf-1-session（不进入后续步骤）" next swf-1-session -
+# SWF 接入文件（AGENTS.md / swf/VERSION / .gitattributes）尚未提交进 HEAD 时（无论未跟踪还是已 git add 暂存），禁止继续 P1 或后续步骤
+HEAD_ONB=$(git rev-parse HEAD)
+cp AGENTS.md "$R/.agents.bak"
+git rm -q AGENTS.md && git commit --no-verify -q -m "chore: 模拟无 AGENTS.md 的基线" || abort "提交失败"
+cp "$R/.agents.bak" AGENTS.md
+expect_ok "SWF 接入文件未跟踪时下一步停在 swf-1-session（不进入后续步骤）" next swf-1-session -
 expect_ok "SWF 接入文件未提交时提示 1. 提交 / 2. 我先看看" sh -c "sh swf/bin/status.sh | grep -q '^next_hint: SWF 接入文件.*1\. 提交（推荐）/ 2\. 我先看看'"
-git reset -q HEAD -- AGENTS.md
-git rm -q --cached .gitattributes
-expect_ok ".gitattributes 未提交时同样停在 swf-1-session" next swf-1-session -
-git reset -q HEAD -- .gitattributes
+git add AGENTS.md
+expect_ok "SWF 接入文件已 git add 暂存但未提交时同样停在 swf-1-session" next swf-1-session -
+git reset -q --hard "$HEAD_ONB"
+cp .gitattributes "$R/.attr.bak"
+git rm -q .gitattributes && git commit --no-verify -q -m "chore: 模拟无 .gitattributes 的基线" || abort "提交失败"
+cp "$R/.attr.bak" .gitattributes
+expect_ok ".gitattributes 未提交进 HEAD 时同样停在 swf-1-session" next swf-1-session -
+git add .gitattributes
+expect_ok ".gitattributes 已 git add 暂存但未提交时同样停在 swf-1-session" next swf-1-session -
+git reset -q --hard "$HEAD_ONB"
 finish

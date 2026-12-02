@@ -88,8 +88,8 @@ git reset -q --hard "$HEAD_B"
 # 3.1 核心文档预览摘要：open-questions、project、backlog 均输出实质内容，不输出“（没有分节）”，且统一对话确认提示词
 HEAD_SUM=$(git rev-parse HEAD)
 printf '# 待确认事项\n\n状态：草稿\n\n| 编号 | 事项 | 确认必要性与影响范围 | 确认前的临时方案 | 优先 | 答复状态 | 结论 |\n|---|---|---|---|---|---|---|\n| 1 | 币种精度 | 影响金额计算 | 保留两位小数 | 是 | 待答复 | |\n| 2 | 导出格式 | 影响报表 | 默认 xlsx | 否 | 已答复 | 仅支持 CSV |\n' > docs/open-questions.md
-printf '# docs/project.md — 测试项目\n\n状态：草稿\n\n## 2. 技术栈\n### 2.1 后端\n| 能力 | 选型 | 版本 | 维护与安全 | 推荐理由 | 依赖 |\n|---|---|---|---|---|---|\n| 开发框架 | Spring Boot | 3.4.0 | — | 成熟 | — |\n\n### 2.4 编码规范\n| 语言 / 文件类型 | 采用的规范（版本、链接） | 自动检查工具（版本、规则集） | 本项目的补充或例外 |\n|---|---|---|---|\n| Java | Google Java Style | Checkstyle 10 | — |\n\n## 4. 启动与验证命令\n- 启动：./mvnw spring-boot:run\n- 快速验证：./mvnw -q test\n\n## 5. 项目红线\n- 禁止引入未经确认的第三方依赖\n- 禁止修改历史迁移脚本\n' > docs/project.md
-printf '# 功能清单\n\n状态：草稿\n\n| 编号 | 功能 | 需求章节 | 依赖的待确认事项 | 依赖的功能 | 状态 | 备注 |\n|---|---|---|---|---|---|---|\n| F001 | 工程脚手架 | — | — | — | 未开始 | |\n| F002 | 记账 | §2 | 1 | F001 | 未开始 | |\n' > docs/backlog.md
+printf '# docs/project.md — 测试项目\n\n状态：草稿\n\n## 2. 技术栈\n### 2.1 后端\n| 能力 | 选型 | 版本 | 维护与安全 | 推荐理由 | 依赖 |\n|---|---|---|---|---|---|\n| 开发框架 | Spring Boot | 3.4.0 | — | 成熟 | — |\n\n### 2.4 编码规范\n| 语言 / 文件类型 | 采用的规范（版本、链接） | 自动检查工具（版本、规则集） | 本项目的补充或例外 |\n|---|---|---|---|\n| Java | Google Java Style | Checkstyle 10 | — |\n\n## 4、启动与验证命令\n- 启动：./mvnw spring-boot:run\n- 快速验证：./mvnw -q test\n\n## 5、项目红线\n- 禁止引入未经确认的第三方依赖\n- 禁止修改历史迁移脚本\n' > docs/project.md
+printf '# 功能清单\n\n状态：草稿\n\n| 编号 | 功能 | 需求章节 | 依赖的待确认事项 | 依赖的功能 | 状态 | 备注 |\n|---|---|---|---|---|---|---|\n| F001 | 工程脚手架 | — | — | — | 未开始 | |\n| F002 | 记账 | §2 | 1 | F001 | 未开始 | |\n\n## 附录\n\n| 编号 | 功能 |\n|---|---|\n| X1 | 说明表不应算进功能数 |\n' > docs/backlog.md
 git add docs/open-questions.md docs/project.md docs/backlog.md && git commit --no-verify -q -m "docs: 核心文档预览测试" || abort "提交失败"
 sh swf/bin/approve.sh docs/open-questions.md > "$R/.ap" 2>&1; RC=$?
 expect_ok "open-questions 预览列出条目统计与临时方案/结论" sh -c "test $RC -eq 0 && grep -q '共 2 项（已答复 1 / 待答复 1）' '$R/.ap' && grep -q '币种精度.*临时方案：保留两位小数' '$R/.ap' && grep -q '导出格式.*结论：仅支持 CSV' '$R/.ap'"
@@ -171,7 +171,7 @@ CHG="$(printf '%s\n%s' "$CHG1" '- 2026-01-03 方案变更：增加 T2（已确�
 
 # 7. 已完成：要有合并批准，且合并进来的正是批准的提交
 feature ' ' '前端生成，改用模板' "$T2" '- 验收报告：已提交，等待开发者确认' "$CHG"
-sedi 's/^- \[ \] T\([0-9]\)/- [x] T\1/' "$FF"
+sedi 's/^- \[ \] T\([0-9]\)/- [x] T\1/' "$FF" && after_line '### 第 1 次验收报告' '- 复核通过' "$FF"
 git add "$FF" && git commit -q -m "docs: F001 验收报告" || abort "提交失败"
 expect_ok "验收报告后 status 提示 approve --merge" sh -c "sh swf/bin/status.sh | grep -q 'approve.sh F001 --merge'"
 appr docs/approvals/F001.md merge F001 "$(git rev-parse HEAD)" || abort "批准记录提交失败"
@@ -265,6 +265,11 @@ git branch -q -D feat/F003
 
 # 10. 对话确认（默认）：先预览待确认内容与版本码，开发者确认后用 --chat 记录；版本码对不上就拒绝
 HEAD0=$(git rev-parse HEAD)
+# “## 验收标准 ”行尾带空格时仍能正常生成功能文件摘要
+sedi 's/^## 验收标准$/## 验收标准 /' "$F3" && git add "$F3" && git commit --no-verify -q -m "docs: F003 标题行尾带空格" || abort "提交失败"
+sh swf/bin/approve.sh F003 > "$R/.ap" 2>&1; RC=$?
+expect_ok "“## 验收标准”行尾带空格时预览仍能列出 AC" sh -c "test $RC -eq 0 && grep -q 'AC1 点击导出后下载 xlsx 文件' '$R/.ap'"
+git reset -q --hard "$HEAD0"
 sh swf/bin/approve.sh F003 > "$R/.ap" 2>&1; RC=$?
 expect_ok "对话确认：预览成功（退出码 0）" test "$RC" -eq 0
 expect_ok "预览列出全部 AC 原文" sh -c "grep -q 'AC1 点击导出后下载 xlsx 文件' '$R/.ap' && grep -q 'AC2 没有数据时提示' '$R/.ap'"
@@ -314,8 +319,31 @@ git add "$F3" && git commit --no-verify -q -m "docs: F003 报告写空占位" ||
 sh swf/bin/approve.sh F003 --merge > "$R/.ap" 2>&1; RC=$?
 expect_ok "验收报告一节只有占位文字时拒绝批准合并" sh -c "test $RC -eq 1 && grep -q '验收报告.*为空' '$R/.ap'"
 git reset -q --hard HEAD~1
+# 没有初审记录、直接写“免复审”试图绕过初审：拒绝批准合并
+sedi 's/^- \[ \] T1/- [x] T1/; s/^（P13 时追加，P12 全通过时同次提交）$/### 第 1 次验收报告/; s/^（实际验证时追加“第 N 次”，不覆盖旧节）$/### 第 1 次验证/' "$F3" && after_line '### 第 1 次验收报告' '- 全部通过' "$F3" && after_line '### 第 1 次验证' '- AC1、AC2 通过' "$F3"
+prog "$F3" '- 任务：T1 完成
+- 已处理审查：第 1 次，已修复（免复审：只改了注释）
+- 实际验证：第 1 次，全部通过
+- 验收报告：已提交，等待开发者确认'
+git add "$F3" && git commit --no-verify -q -m "docs: F003 试图用免复审跳过初审" || abort "提交失败"
+sh swf/bin/approve.sh F003 --merge > "$R/.ap" 2>&1; RC=$?
+expect_ok "无初审记录仅写免复审时拒绝批准合并" sh -c "test $RC -eq 1 && grep -q '没有代码审查的记录' '$R/.ap'"
+git reset -q --hard HEAD~1
 sedi 's/^- \[ \] T1/- [x] T1/; s/^（P13 时追加，P12 全通过时同次提交）$/### 第 1 次验收报告/; s/^（实际验证时追加“第 N 次”，不覆盖旧节）$/### 第 1 次验证/; s/^（代码审查时追加问题表与“AC 核对”表）$/### 第 1 次审查/' "$F3" && after_line '### 第 1 次验收报告' '- 全部通过' "$F3" && after_line '### 第 1 次验证' '- AC1、AC2 通过' "$F3" && after_line '### 第 1 次审查' '没有问题。' "$F3" && prog "$F3" "$REPORT_LINES"
 git add "$F3" && git commit -q -m "docs: F003 实际验证与验收报告" || abort "提交失败"
+# 批准合并前核对：验收报告之后纯 SWF 升级（含 swf/VERSION 与 .gitignore）放行，单改 swf/ 或升级夹带业务代码被拒
+printf '9.9.9\n' > swf/VERSION && printf '# 升级\n' >> .gitignore && git add swf/VERSION .gitignore && git commit -q -m "chore: F003 升级 SWF" || abort "提交失败"
+sh swf/bin/approve.sh F003 --merge > "$R/.ap" 2>&1; RC=$?
+expect_ok "审查后纯 SWF 升级提交（含 swf/VERSION 与 .gitignore）允许批准合并" sh -c "test $RC -eq 0 && grep -q '^版本码：' '$R/.ap'"
+git reset -q --hard HEAD~1
+printf '# 擅自改钩子\n' >> swf/hooks/pre-commit && git add swf/hooks/pre-commit && git commit --no-verify -q -m "chore: F003 改钩子" || abort "提交失败"
+sh swf/bin/approve.sh F003 --merge > "$R/.ap" 2>&1; RC=$?
+expect_ok "审查后未升级 swf/VERSION 却改了 swf/ 时拒绝批准合并" sh -c "test $RC -eq 1 && grep -q '没有审查过' '$R/.ap'"
+git reset -q --hard HEAD~1
+printf '9.9.9\n' > swf/VERSION && echo mix > report.txt && git add swf/VERSION report.txt && git commit -q -m "chore: F003 升级夹带代码" || abort "提交失败"
+sh swf/bin/approve.sh F003 --merge > "$R/.ap" 2>&1; RC=$?
+expect_ok "审查后 SWF 升级提交夹带业务代码时拒绝批准合并" sh -c "test $RC -eq 1 && grep -q '没有审查过' '$R/.ap'"
+git reset -q --hard HEAD~1
 # 批准合并前核对：验收报告之后又改了代码、还有未勾选的任务时拒绝（开发者看到的报告不对应要合并的代码）
 echo v2 > report.txt && git add report.txt && git commit -q -m "feat: F003 报告后又改代码" || abort "提交失败"
 sh swf/bin/approve.sh F003 --merge > "$R/.ap" 2>&1; RC=$?
