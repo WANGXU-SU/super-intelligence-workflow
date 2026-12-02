@@ -72,6 +72,19 @@ printf '# F001 丙\n\n## 问题\n开发过程中暴露的问题、阻塞原因�
 printf '# F001 丙\n\n## 问题\n- 驱动缺失\n\n## 变更记录\n- 2026-01-02 方案变更：改用驱动 A（待确认）\n' > "$FC" && git add "$FC"
 expect_ok "替换旧模板的示例行与说明句放行" git commit -q -m "docs: F001 填写真实内容"
 
+# 新模板（0.16.0 起）变更记录一节是占位说明：批准后追加第一条变更时可以替换掉它；占位说明本身不算待确认的变更
+FN=docs/features/F001-n.md
+printf '# F001 新\n\n## 变更记录\n（批准后有修改时追加，每条写日期、类别（需求变更 / 方案变更 / 缺陷修复 / 返工）与内容，末尾加待确认标记；起草时保持本占位）\n' > "$FN" && git add "$FN" && git commit -q -m "docs: F001 新模板功能文件" || abort "提交失败"
+expect_fail "新模板的变更记录占位不含待确认标记" grep -q '（待确认）' "$FN"
+printf '# F001 新\n\n## 变更记录\n- 2026-01-02 方案变更：改用驱动 B（待确认）\n' > "$FN" && git add "$FN"
+expect_ok "批准后用第一条变更替换新模板的占位说明放行" git commit -q -m "docs: F001 第一条变更"
+FA=docs/features/F001-ac.md
+printf '# F001 改 AC\n\n## 验收标准\n- [ ] AC1 导出 xlsx\n\n## 变更记录\n（批准后有修改时追加，每条写日期、类别（需求变更 / 方案变更 / 缺陷修复 / 返工）与内容，末尾加待确认标记；起草时保持本占位）\n' > "$FA" && git add "$FA" && git commit -q -m "docs: F001 改 AC 前" || abort "提交失败"
+printf '# F001 改 AC\n\n## 验收标准\n- [ ] AC1 导出 xlsx 与 csv\n\n## 变更记录\n（批准后有修改时追加，每条写日期、类别（需求变更 / 方案变更 / 缺陷修复 / 返工）与内容，末尾加待确认标记；起草时保持本占位）\n' > "$FA" && git add "$FA"
+expect_fail "改 AC 原文、变更记录只有占位说明被拒" git commit -q -m "docs: F001 改 AC"
+printf '# F001 改 AC\n\n## 验收标准\n- [ ] AC1 导出 xlsx 与 csv\n\n## 变更记录\n- 2026-01-02 需求变更：AC1 增加 csv（待确认）\n' > "$FA" && git add "$FA"
+expect_ok "改 AC 原文时用第一条变更替换占位说明放行" git commit -q -m "docs: F001 改 AC 并记录"
+
 # 只豁免模板原有的占位行：正文里含“……”、以“（”开头的记录仍然只能追加
 printf '\n## 验证记录\n### 第 1 次\n- AC1：页面显示“正在导出……”，下载成功\n（子代理执行）原始输出：exit 0\n' >> "$FC" && git add "$FC" && git commit -q -m "docs: F001 第 1 次验证记录" || abort "提交失败"
 sed '/正在导出/d' "$FC" > "$FC.tmp" && mv "$FC.tmp" "$FC" && git add "$FC"
@@ -145,6 +158,11 @@ expect_ok "固定写法的进度行放行：代码审查" git commit -q -m "docs
 git reset -q --hard HEAD~1
 vocab '- 实际验证：第 2 次，全部通过（AC1 开发者接受为遗留）'
 expect_ok "固定写法的进度行放行：接受遗留无需重增验证记录" git commit -q -m "docs: F001 进度"
+git reset -q --hard HEAD~1
+vocab '- 实际验证：第 2 次，全部通过（AC1 待开发者试用时验证）'
+expect_fail "待开发者试用时验证的进度行仍要求验证记录有新增（不当作接受遗留）" git commit -q -m "docs: F001 进度"
+edit_after '- 第 1 次补充验证：全部通过' '### 第 2 次验证：AC1 待开发者试用时验证（操作步骤：导出后打开文件）'
+expect_ok "固定写法的进度行放行：待开发者试用时验证并新增验证记录" git commit -q -m "docs: F001 进度"
 git reset -q --hard HEAD~1
 vocab '- 实际验证：第 2 次，AC1 无法验证（缺测试数据），等待开发者决定' && edit_after '- 第 1 次补充验证：全部通过' '### 第 2 次验证：AC1 缺测试数据'
 expect_ok "固定写法的进度行放行：实际验证无法验证" git commit -q -m "docs: F001 进度"

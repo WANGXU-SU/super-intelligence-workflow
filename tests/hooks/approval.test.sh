@@ -88,7 +88,7 @@ git reset -q --hard "$HEAD_B"
 # 3.1 核心文档预览摘要：open-questions、project、backlog 均输出实质内容，不输出“（没有分节）”，且统一对话确认提示词
 HEAD_SUM=$(git rev-parse HEAD)
 printf '# 待确认事项\n\n状态：草稿\n\n| 编号 | 事项 | 确认必要性与影响范围 | 确认前的临时方案 | 优先 | 答复状态 | 结论 |\n|---|---|---|---|---|---|---|\n| 1 | 币种精度 | 影响金额计算 | 保留两位小数 | 是 | 待答复 | |\n| 2 | 导出格式 | 影响报表 | 默认 xlsx | 否 | 已答复 | 仅支持 CSV |\n' > docs/open-questions.md
-printf '# docs/project.md — 测试项目\n\n状态：草稿\n\n## 2. 技术栈\n### 2.1 后端\n| 能力 | 选型 | 版本 | 维护与安全 | 推荐理由 | 依赖 |\n|---|---|---|---|---|---|\n| 开发框架 | Spring Boot | 3.4.0 | — | 成熟 | — |\n\n### 2.4 编码规范\n| 语言 / 文件类型 | 采用的规范（版本、链接） | 自动检查工具（版本、规则集） | 本项目的补充或例外 |\n|---|---|---|---|\n| Java | Google Java Style | Checkstyle 10 | — |\n\n## 4、启动与验证命令\n- 启动：./mvnw spring-boot:run\n- 快速验证：./mvnw -q test\n\n## 5、项目红线\n- 禁止引入未经确认的第三方依赖\n- 禁止修改历史迁移脚本\n' > docs/project.md
+printf '# docs/project.md — 测试项目\n\n状态：草稿\n\n## 2. 技术栈\n### 2.1 后端\n| 能力 | 选型 | 版本 | 维护与安全 | 推荐理由 | 依赖 |\n|---|---|---|---|---|---|\n| 开发框架 | Spring Boot | 3.4.0 | — | 成熟 | — |\n\n### 2.4 编码规范\n| 语言 / 文件类型 | 采用的规范（版本、链接） | 自动检查工具（版本、规则集） | 本项目的补充或例外 |\n|---|---|---|---|\n| Java | Google Java Style | Checkstyle 10 | — |\n\n## 4、启动与验证命令\n- 测试层级：单元测试；集成测试：不做；冒烟测试：不做\n- 启动：./mvnw spring-boot:run\n- 快速验证：./mvnw -q test\n- 全量验证：./mvnw -q verify（排除的测试如下）\n- 排除 ATest：依赖外部接口\n- 排除 BTest：原来就失败\n- 排除 CTest：原来就失败\n- 排除 DTest：原来就失败\n- 排除 ETest：原来就失败\n- 冒烟测试：不做\n- 生产环境：不允许；测试环境是否真实发出短信、邮件：否\n\n## 5、项目红线\n- 禁止引入未经确认的第三方依赖\n- 禁止修改历史迁移脚本\n' > docs/project.md
 printf '# 功能清单\n\n状态：草稿\n\n| 编号 | 功能 | 需求章节 | 依赖的待确认事项 | 依赖的功能 | 状态 | 备注 |\n|---|---|---|---|---|---|---|\n| F001 | 工程脚手架 | — | — | — | 未开始 | |\n| F002 | 记账 | §2 | 1 | F001 | 未开始 | |\n\n## 附录\n\n| 编号 | 功能 |\n|---|---|\n| X1 | 说明表不应算进功能数 |\n' > docs/backlog.md
 git add docs/open-questions.md docs/project.md docs/backlog.md && git commit --no-verify -q -m "docs: 核心文档预览测试" || abort "提交失败"
 sh swf/bin/approve.sh docs/open-questions.md > "$R/.ap" 2>&1; RC=$?
@@ -97,6 +97,7 @@ expect_fail "open-questions 预览不再出现（没有分节）" grep -q '没�
 expect_ok "对话确认提示统一为确认/同意/编号，不再诱导回复“批准”" sh -c "grep -q '明确回复“确认”“同意”或选定确认编号' '$R/.ap' && ! grep -q '如“确认”“批准”' '$R/.ap'"
 sh swf/bin/approve.sh docs/project.md > "$R/.ap" 2>&1; RC=$?
 expect_ok "project 预览列出技术选型、编码规范、§4 命令与项目红线" sh -c "test $RC -eq 0 && grep -q '开发框架：Spring Boot 3.4.0' '$R/.ap' && grep -q 'Java：Google Java Style（工具：Checkstyle 10）' '$R/.ap' && grep -q '启动：./mvnw spring-boot:run' '$R/.ap' && grep -q '禁止引入未经确认的第三方依赖' '$R/.ap'"
+expect_ok "project 预览 §4 排除清单写长了也照列测试层级、冒烟测试与生产环境" sh -c "grep -q '测试层级：单元测试' '$R/.ap' && grep -q '冒烟测试：不做' '$R/.ap' && grep -q '生产环境：不允许' '$R/.ap' && ! grep -q '排除 ETest' '$R/.ap'"
 sh swf/bin/approve.sh docs/backlog.md > "$R/.ap" 2>&1; RC=$?
 expect_ok "backlog 预览列出功能清单条目" sh -c "test $RC -eq 0 && grep -q '【功能清单】共 2 个' '$R/.ap' && grep -q 'F002 记账.*依赖：F001' '$R/.ap'"
 expect_fail "backlog 预览不再出现（没有分节）" grep -q '没有分节' "$R/.ap"
@@ -265,10 +266,11 @@ git branch -q -D feat/F003
 
 # 10. 对话确认（默认）：先预览待确认内容与版本码，开发者确认后用 --chat 记录；版本码对不上就拒绝
 HEAD0=$(git rev-parse HEAD)
-# “## 验收标准 ”行尾带空格时仍能正常生成功能文件摘要
-sedi 's/^## 验收标准$/## 验收标准 /' "$F3" && git add "$F3" && git commit --no-verify -q -m "docs: F003 标题行尾带空格" || abort "提交失败"
+# “## 验收标准 ”行尾带空格、任务写成“T1：标题：说明”时仍能正常生成功能文件摘要
+sedi 's/^## 验收标准$/## 验收标准 /; s/^- \[ \] T1 导出接口：先写测试再实现/- [ ] T1：导出接口：先写测试再实现/' "$F3" && git add "$F3" && git commit --no-verify -q -m "docs: F003 标题行尾带空格与全角冒号任务" || abort "提交失败"
 sh swf/bin/approve.sh F003 > "$R/.ap" 2>&1; RC=$?
 expect_ok "“## 验收标准”行尾带空格时预览仍能列出 AC" sh -c "test $RC -eq 0 && grep -q 'AC1 点击导出后下载 xlsx 文件' '$R/.ap'"
+expect_ok "预览中的任务写成 T1：标题：说明 时保留标题不被截成只剩 T1" grep -qx '  T1：导出接口' "$R/.ap"
 git reset -q --hard "$HEAD0"
 sh swf/bin/approve.sh F003 > "$R/.ap" 2>&1; RC=$?
 expect_ok "对话确认：预览成功（退出码 0）" test "$RC" -eq 0

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SWF 流程演示</title>
-<meta name="description" content="SWF 流程演示：从一个空文件夹开始，到第一个功能合并回 main，每一步你说什么、AI 做什么、文件夹里多了什么。">
+<meta name="description" content="SWF 流程演示：支持切换“新项目”与“已有项目”，一步步演示你说什么、AI 做什么、文件夹里多了什么。">
 <script>document.documentElement.classList.add("js");</script>
 <style>
 :root {
@@ -45,12 +45,17 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
   padding: clamp(16px, 2.2vh, 28px) clamp(16px, 2vw, 32px) clamp(16px, 2.2vh, 28px) clamp(24px, 2.6vw, 44px);
 }
 .side { display: flex; flex-direction: column; min-height: 0; padding-top: 2px; }
-.brand { flex: none; display: flex; align-items: baseline; font-size: 14px; font-weight: 600; letter-spacing: .02em; }
-.brand span { margin-left: 10px; font-weight: 400; color: var(--ink-3); }
+.brand { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; font-weight: 600; letter-spacing: .02em; }
+.brand-t { display: flex; align-items: baseline; }
+.brand-t span { margin-left: 10px; font-weight: 400; color: var(--ink-3); }
+.mode-sw { display: inline-flex; padding: 2px; border-radius: 9px; background: var(--tint); box-shadow: inset 0 0 0 1px var(--line); }
+.mode-b { appearance: none; border: 0; background: transparent; padding: 4px 10px; border-radius: 7px; font-size: 12.5px; font-weight: 500; line-height: 1.3; color: var(--ink-3); cursor: pointer; white-space: nowrap; transition: color .16s ease, background-color .16s ease, box-shadow .16s ease; }
+.mode-b.on { background: var(--win); color: var(--ink); box-shadow: 0 1px 2px rgba(15, 23, 42, .08), 0 0 0 1px var(--line); }
+@media (hover: hover) and (pointer: fine) { .mode-b:not(.on):hover { color: var(--ink); } }
 .mid { flex: none; margin-top: clamp(12px, 1.8vh, 20px); }
 
 /* 当前步骤：固定高度，无论哪一步文字长短，下方分割线和目录位置完全不动 */
-.cur { display: grid; height: clamp(188px, 21vh, 216px); align-content: start; overflow-y: auto; scrollbar-width: thin; }
+.cur { display: grid; height: clamp(192px, 21.5vh, 220px); align-content: start; overflow: hidden; }
 .pane { grid-area: 1 / 1; transition: opacity .45s ease .06s, transform .65s var(--ease-out) .06s; }
 .pane.pre { opacity: 0; transform: translateY(calc(var(--dir, 1) * 18px)); transition: none; }
 .pane.out { opacity: 0; transform: translateY(calc(var(--dir, 1) * -12px)); transition: opacity .16s ease, transform .22s ease; pointer-events: none; }
@@ -100,7 +105,7 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
 
 /* ---------- 右边：演示窗口 ---------- */
 .main {
-  position: relative; min-height: 0; display: flex; align-items: stretch; gap: 14px;
+  position: relative; min-width: 0; min-height: 0; display: flex; align-items: stretch; gap: 14px;
 }
 .win { position: relative; z-index: 1; flex: 1; min-width: 0; height: 100%; display: grid; grid-template-rows: 42px 1fr 30px; background: var(--win); border-radius: 14px; box-shadow: 0 0 0 1px var(--line-2), 0 1px 2px rgba(15, 23, 42, .04), 0 16px 40px -16px rgba(15, 23, 42, .12); overflow: hidden; }
 .tb { position: relative; display: flex; align-items: center; gap: 16px; padding: 0 16px; border-bottom: 1px solid var(--line); background: var(--side); }
@@ -111,16 +116,25 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
 .wbar i.zero { opacity: 0; transition: opacity .25s ease; }
 .tb-step { margin-left: auto; font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .tb-step b { font-weight: 500; color: var(--ink-2); }
-/* 右侧边栏上下切换胶囊 */
-.rail { flex: none; align-self: center; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 5px; border-radius: 99px; background: var(--win); box-shadow: 0 0 0 1px var(--line-2), 0 4px 12px rgba(15, 23, 42, .06); }
-.rail-sep { width: 14px; height: 1px; background: var(--line-2); }
-.nav-btn { appearance: none; border: 0; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: transparent; color: var(--ink-2); cursor: pointer; transition: background-color .16s ease, color .16s ease, transform .16s var(--ease-out), opacity .16s ease; }
-.nav-btn .ic { width: 15px; height: 15px; stroke-width: 1.8; }
+/* 右侧边栏上下切换胶囊：充分利用纵向空间，易点且有呼吸感 */
+.rail { flex: none; align-self: center; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 6px; border-radius: 30px; background: var(--win); box-shadow: 0 0 0 1px var(--line-2), 0 10px 26px -8px rgba(15, 23, 42, .09), 0 2px 6px rgba(15, 23, 42, .04); }
+.rail-cnt { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 0; font: 500 11px/1 var(--mono); font-variant-numeric: tabular-nums; color: var(--ink-3); user-select: none; }
+.rail-cnt b { font-weight: 600; color: var(--ink); }
+.rail-cnt i { display: block; width: 16px; height: 1px; background: var(--line-2); }
+.nav-btn { appearance: none; border: 0; width: 48px; height: 108px; padding: 10px 0; border-radius: 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; background: var(--side); color: var(--ink-2); cursor: pointer; box-shadow: inset 0 0 0 1px var(--line); transition: background-color .18s ease, color .18s ease, box-shadow .22s ease, transform .18s var(--ease-out), opacity .18s ease; }
+.nav-btn .ic { width: 20px; height: 20px; stroke-width: 1.75; transition: transform .22s var(--ease-out); }
+.nav-btn span { font-size: 11px; font-weight: 500; line-height: 1; letter-spacing: .02em; white-space: nowrap; }
+.nav-btn.down { flex-direction: column-reverse; }
 .nav-btn.down .ic { transform: rotate(180deg); }
-.nav-btn:disabled { opacity: .28; cursor: default; pointer-events: none; }
-.nav-btn.ready { background: var(--accent); color: #fff; }
-@media (hover: hover) and (pointer: fine) { .nav-btn:hover { background: var(--tint-2); color: var(--ink); } .nav-btn.ready:hover { background: #1d4ed8; color: #fff; } }
-.nav-btn:active { transform: scale(.92); }
+.nav-btn:disabled { opacity: .28; cursor: default; pointer-events: none; background: transparent; box-shadow: none; }
+.nav-btn.ready { background: var(--accent-soft); color: var(--accent); box-shadow: inset 0 0 0 1px rgba(37, 99, 235, .26); }
+@media (hover: hover) and (pointer: fine) {
+  .nav-btn:hover { background: var(--tint-2); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line-2); }
+  .nav-btn:not(.down):hover .ic { transform: translateY(-3px); }
+  .nav-btn.down:hover .ic { transform: rotate(180deg) translateY(-3px); }
+  .nav-btn.ready:hover { background: rgba(37, 99, 235, .14); color: #1d4ed8; box-shadow: inset 0 0 0 1px rgba(37, 99, 235, .36); }
+}
+.nav-btn:active { transform: scale(.96); }
 .dots { display: flex; gap: 7px; }
 .dots i { width: 10px; height: 10px; border-radius: 50%; background: rgba(15, 23, 42, .12); }
 .tb-path { font: 400 13px/1 var(--mono); color: var(--ink-3); transition: color .4s ease; }
@@ -218,7 +232,7 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
 .tool-b .k, .tool-b .dim { color: var(--ink-3); }
 .tool-b .sum { font-weight: 600; }
 .ask { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-.opt { height: 31px; padding: 0 13px; border-radius: 8px; display: inline-flex; align-items: center; font-size: 13px; box-shadow: inset 0 0 0 1px var(--line-2); background: var(--win); transition: background-color .2s ease, color .2s ease, transform .16s var(--ease-out), box-shadow .2s ease; }
+.opt { min-height: 31px; padding: 5px 13px; border-radius: 8px; display: inline-flex; align-items: center; font-size: 13px; line-height: 1.4; box-shadow: inset 0 0 0 1px var(--line-2); background: var(--win); transition: background-color .2s ease, color .2s ease, transform .16s var(--ease-out), box-shadow .2s ease; }
 .opt.rec::after { content: "推荐"; margin-left: 6px; font-size: 11px; color: var(--ink-3); }
 .opt.press { background: var(--ink); color: #fff; box-shadow: none; transform: scale(.97); }
 .opt.press.rec::after { color: rgba(255, 255, 255, .6); }
@@ -294,8 +308,11 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
   body { overflow: auto; }
   .stage { height: auto; grid-template-columns: 1fr; gap: 24px; padding: 20px; }
   .main { flex-direction: column; gap: 12px; }
-  .rail { flex-direction: row; }
-  .rail-sep { width: 1px; height: 14px; }
+  .rail { flex-direction: row; padding: 5px; border-radius: 99px; gap: 6px; }
+  .rail-cnt { flex-direction: row; padding: 0 8px; gap: 5px; }
+  .rail-cnt i { width: 1px; height: 12px; }
+  .nav-btn { width: auto; height: 40px; padding: 0 18px; border-radius: 99px; flex-direction: row; gap: 6px; }
+  .nav-btn.down { flex-direction: row-reverse; }
   .win { height: 640px; }
   .body { grid-template-columns: 1fr; }
   .ex { display: none; }
@@ -322,13 +339,19 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
 
 <main class="stage">
   <section class="side">
-    <div class="brand">SWF<span>流程演示</span></div>
+    <div class="brand">
+      <div class="brand-t">SWF<span>流程演示</span></div>
+      <div class="mode-sw" role="tablist" aria-label="项目场景切换">
+        <button class="mode-b on" id="modeNew" type="button" role="tab" aria-selected="true" data-mode="new">新项目</button>
+        <button class="mode-b" id="modeOld" type="button" role="tab" aria-selected="false" data-mode="existing">已有项目</button>
+      </div>
+    </div>
     <div class="mid">
       <div class="cur" id="cur" aria-live="polite"></div>
     </div>
     <div class="idx">
       <div class="toc-wrap"><ol class="toc" id="toc"><li class="toc-bar" id="tocBar" aria-hidden="true"><i></i></li></ol></div>
-      <div class="hintw" id="hintw"><span class="mouse" aria-hidden="true"></span>此处滚轮或点击切步 · 对话区内滚轮翻看消息</div>
+      <div class="hintw" id="hintw"><span class="mouse" aria-hidden="true"></span>滚轮或右侧按钮切步 · 对话区翻到底继续滚自动下一步</div>
     </div>
   </section>
 
@@ -346,7 +369,7 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
           <div class="tree" id="tree"></div>
         </div>
         <div class="chat" id="chat">
-          <div class="chat-badge" aria-hidden="true">对话区 · 滚轮翻看消息</div>
+          <div class="chat-badge" aria-hidden="true">对话区 · 翻到底继续滚自动下一步</div>
           <div class="msgs" id="msgs"></div>
           <div class="chat-toast" id="chatToast" role="status" aria-live="polite"></div>
           <div class="comp-wrap" id="compWrap">
@@ -362,9 +385,9 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
       </div>
     </div>
     <div class="rail" aria-label="步骤切换">
-      <button class="nav-btn" id="btnPrev" type="button" title="上一步（方向键上）" aria-label="上一步"><svg class="ic"><use href="#i-up"/></svg></button>
-      <span class="rail-sep" aria-hidden="true"></span>
-      <button class="nav-btn down" id="btnNext" type="button" title="下一步（方向键下）" aria-label="下一步"><svg class="ic"><use href="#i-up"/></svg></button>
+      <button class="nav-btn" id="btnPrev" type="button" title="上一步（方向键上）" aria-label="上一步"><svg class="ic"><use href="#i-up"/></svg><span>上一步</span></button>
+      <div class="rail-cnt" aria-hidden="true"><b id="railCur">01</b><i></i><span id="railTot">15</span></div>
+      <button class="nav-btn down" id="btnNext" type="button" title="下一步（方向键下）" aria-label="下一步"><svg class="ic"><use href="#i-up"/></svg><span>下一步</span></button>
     </div>
   </section>
 </main>
@@ -394,7 +417,7 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
   /* swf/ 里的实际内容（接入时整体复制进项目） */
   var P_NAMES = ["查看进度与初始化", "梳理需求", "确定技术方案", "拆分功能清单", "审阅、确认或修改草稿", "起草功能文件", "确认功能文件并建分支", "执行开发任务",
     "换会话或换工具后接着做", "标记和解除阻塞", "代码审查", "处理审查结论", "实际验证", "试用后确认并合并", "会话收尾", "收到新材料或需求方答复", "已完成功能的小修复", "已完成功能的复查与返工"];
-  var SWF_FILES = ["swf/README.md", "swf/flow.html", "swf/VERSION"]
+  var SWF_FILES = ["swf/VERSION"]
     .concat(["status.sh", "approve.sh", "approval-hash.sh", "init.sh", "doctor.sh", "guide.sh", "check-feature.sh", "export-questions.sh", "version.sh", "sh.ps1"].map(function (f) { return "swf/bin/" + f; }))
     .concat(["swf/hooks/pre-commit", "swf/hooks/commit-msg", "swf/prompts/README.md"])
     .concat(P_NAMES.map(function (n, i) { return "swf/prompts/P" + i + ".md"; }))
@@ -420,8 +443,6 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
     "scripts/": "项目自己的脚本。",
     "scripts/project-checks.sh": "项目红线检查。提交里有 docs/ 以外的改动时自动运行；现在是骨架，第一个功能里再补内容。",
     "swf/": "SWF 的脚本、钩子、提示词和手册。升级时整体替换，不要往里写项目内容。",
-    "swf/README.md": "给人看的 SWF 总览。",
-    "swf/flow.html": "给人看的流程图解页面。",
     "swf/VERSION": "项目里 SWF 的版本号，用来判断要不要升级。",
     "swf/bin/": "SWF 的脚本。AI 按规则调用，你一般不用手动运行。",
     "swf/bin/status.sh": "查看当前阶段、进度和下一步，只读。每次开会话和判断下一步前都会运行。",
@@ -475,7 +496,25 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
     "docs/inputs/示例数据-库存流水.xlsx": "示例数据，帮 AI 弄清字段含义和真实数据的样子。",
     "docs/inputs/ui/exact/库存列表页.png": "要 1:1 还原的库存列表页设计图。",
     "docs/inputs/ui/reference/风格参考-后台配色.png": "只参考配色和整体风格，布局可以不同。",
-    "docs/standards/物料编码规范-v2.pdf": "物料编码规范。AI 查阅时只读相关章节，引用时标出处。"
+    "docs/standards/物料编码规范-v2.pdf": "物料编码规范。AI 查阅时只读相关章节，引用时标出处。",
+    "README.md": "已有项目自带的说明文档。",
+    "backend/": "已有项目的 Spring Boot 后端模块。",
+    "backend/pom.xml": "后端 Maven 构建与依赖配置。",
+    "backend/src/": "后端核心业务源码目录（演示略去多层包目录）。",
+    "backend/src/CouponRuleEngine.java": "优惠券叠加规则与子项分摊计算引擎，本次改造核心。",
+    "backend/src/OrderCheckoutService.java": "订单结算核心服务，协调优惠计算与落单。",
+    "backend/src/AfterSaleRefundService.java": "售后部分退款服务，调用分摊金额计算退款额。",
+    "backend/src/OrderController.java": "结算预览与下单 HTTP 接口控制器。",
+    "backend/test/": "后端测试目录（演示略去多层包目录）。",
+    "backend/test/OrderCheckoutServiceTest.java": "订单结算单元测试：T1 先锁住原单券行为，T2 补多券叠加用例。",
+    "backend/test/AfterSaleRefundServiceTest.java": "审查发现部分退款尾差超额隐患后，先写的复现测试。",
+    "backend/test/OrderDbIntegrationTest.java": "连测试库的集成测试，本机不具备环境时按 §4 排除。",
+    "frontend/": "已有项目的 Vue 前端模块。",
+    "frontend/package.json": "前端包配置与脚本。",
+    "frontend/src/": "前端页面源码目录。",
+    "frontend/src/CheckoutModal.vue": "订单结算弹窗，本次新增多券组合选择与分摊明细展示（由开发者试用时验证）。",
+    "docs/inputs/requirements.md": "已有项目接入后，按 P1 第 0 条登记的“本次改造范围”需求说明。",
+    "docs/features/F001-multi-coupon-checkout.md": "F001 功能文件：列出结算与退款调用方、先补测锁行为的任务顺序，以及待试用的前端 AC。"
   };
   P_NAMES.forEach(function (n, i) { INFO["swf/prompts/P" + i + ".md"] = "P" + i + "「" + n + "」的操作说明。AI 执行到这一步时只读这个文件。"; });
   function info(p) { return INFO[p] || (/\.gitkeep$/.test(p) ? "空文件，只是为了让 Git 记下这个空目录。" : ""); }
@@ -486,12 +525,9 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
     return ["proj", "项目的文件，归你"];
   }
 
-  /* 窗口里的命令和输出都取自真实运行（在空目录里实际跑了 onboard.sh、git commit、status.sh），
+  /* 窗口里的命令和输出按 SWF 0.16.0 标准流程校准，
      不额外编造提示行。机器相关的内容（如 Windows 下 git 的换行符警告）不放进来。 */
-  /* 左栏目录分三段，只展开当前所在的那一段 */
-  var GROUPS = ["准备", "规划", "开发一个功能"];
-
-  var STEPS = [
+  var NEW_STEPS = [
     {
       g: 0,
       title: "新建空文件夹",
@@ -515,29 +551,28 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
         ["ai", "好的，这是一个 Claude Code 插件。我用插件命令把它装到用户级，以后所有项目都能用。"],
         ["run", "claude plugin marketplace add WANGXU-SU/super-intelligence-workflow", []],
         ["run", "claude plugin install super-intelligence-workflow@swf", []],
-        ["ai", "装好了，包含 6 个 Skill。新开一个会话后生效，输入 <code>/swf</code> 能看到它们；在项目里说“现在到哪了”，就会从接入开始。"],
+        ["ai", "装好了，包含 6 个 Skill。新开一个会话后生效，输入 <code>/swf</code> 能看到它们；在项目里输入 <code>/swf-1-session</code>，就会从接入开始。"],
         ["newchat"],
         ["slash", "/swf", [["swf-1-session", "【1 会话开始与交接】SWF 工作流：查进度、继续下一步…"], ["swf-2-plan", "【2 项目规划】SWF 工作流阶段 B–D：梳理需求…"],
                            ["swf-3-feature", "【3 功能开发】SWF 工作流阶段 E：起草/续写…"], ["swf-4-review", "【4 代码审查】SWF 工作流：对 feat/Fxxx 做独立…"],
-                           ["swf-5-deliver", "【5 验收交付】SWF 工作流：执行全量/冒烟/手工…"], ["swf-6-change", "【6 变更与异常】SWF 工作流：登记新需求材料…"]]]
+                           ["swf-5-deliver", "【5 验收交付】SWF 工作流：按选定测试层级做实际验证…"], ["swf-6-change", "【6 变更与异常】SWF 工作流：登记新需求材料…"]]]
       ]
     },
     {
       g: 0,
       title: "接入并初始化",
-      meta: "你说一句话 · AI 自动完成",
+      meta: "一条命令 · AI 自动完成",
       dirs: ["docs/", "scripts/"],
-      say: ["say", "现在到哪了"],
-      lead: "问一句“现在到哪了”，AI 发现项目还没接入，会自动备好规则、文档目录和提交检查。",
+      say: ["say", "/swf-1-session"],
+      lead: "输入 <code>/swf-1-session</code>，AI 发现项目还没接入，会自动备好规则、文档目录和提交检查。",
       note: "如果目录里本来就有旧文件，AI 会先停下来问你，绝不直接覆盖。",
       act: [
-        ["you", "现在到哪了"],
+        ["you", "/swf-1-session"],
         ["ai", "当前目录是空的，尚未接入 SWF。我运行 <code>swf-1-session</code> 自带的接入脚本，把工作流规则和项目目录准备好。"],
         ["run", "sh <插件目录>/skills/swf-1-session/scripts/onboard.sh", [
-          ["[install] 已安装 swf/（版本 0.15.2）", { add: ["swf/"].concat(SWF_FILES) }],
+          ["[install] 已安装 swf/（版本 0.16.0）", { add: ["swf/"].concat(SWF_FILES) }],
           ["[install] 已生成 AGENTS.md", { add: ["AGENTS.md"] }],
           ["[install] 已生成 .claude/CLAUDE.md", { add: [".claude/CLAUDE.md"] }],
-          ["[install] 已生成 .gemini/settings.json", { add: [".gemini/settings.json"] }],
           "Initialized empty Git repository in ~/projects/inventory-admin/.git/",
           ["[init] 已初始化 git 仓库（默认分支 main）", { st: { branch: "main" } }],
           ["[init] 已生成 docs/inputs/README.md", { add: ["docs/inputs/README.md", "docs/inputs/ui/exact/.gitkeep", "docs/inputs/ui/reference/.gitkeep", "docs/standards/.gitkeep", "docs/features/.gitkeep", "docs/approvals/.gitkeep"], open: ["docs/"] }],
@@ -552,7 +587,7 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
           ["[init] 已启用提交钩子：core.hooksPath = swf/hooks", { st: { hook: true } }],
           "[init] 初始化完成。",
           "[install] 完成。下一步：在项目中让 AI 运行 sh swf/bin/status.sh（或调用 swf-1-session）。",
-          ["onboard: installed 0.15.2", { st: { ver: "SWF 0.15.2" } }],
+          ["onboard: installed 0.16.0", { st: { ver: "SWF 0.16.0" } }],
           "onboard: next 停止本轮，先读 references/onboard.md 并用编号选项请开发者选择：1. 提交（推荐）/ 2. 我先看看"
         ]]
       ]
@@ -560,27 +595,27 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
     {
       g: 0,
       title: "提交接入文件",
-      meta: "你选编号 · AI 提交并汇报",
+      meta: "你确认 · AI 提交并汇报",
       dirs: [],
-      say: ["say", "1"],
-      lead: "AI 先把新增的文件列给你看；你回复 <code>1</code> 同意后，它才提交进 Git 并汇报下一步。",
-      note: "你还没选定之前，AI 不会自己提交，也不会抢先进入下一步。",
+      say: ["say", "确认"],
+      lead: "AI 先把新增的文件列给你看；你回复<code>确认</code>后，它才提交进 Git 并汇报下一步。",
+      note: "你还没同意之前，AI 不会自己提交，也不会抢先进入下一步。",
       act: [
-        ["groups", "已自动接入 SWF（版本 0.15.2），生成了这些文件：", [
-          ["要提交的", "", ["AGENTS.md", ".claude/CLAUDE.md", ".claude/settings.json", ".gemini/settings.json", "swf/", "docs/", "scripts/", ".gitignore", ".gitattributes"]],
+        ["groups", "已自动接入 SWF（版本 0.16.0），生成了这些文件：", [
+          ["要提交的", "", ["AGENTS.md", ".claude/CLAUDE.md", ".claude/settings.json", "swf/", "docs/", "scripts/", ".gitignore", ".gitattributes"]],
           ["只在本机生效", "不入 Git", [".swf.local.md"]]
         ]],
-        ["ask", "请选择下一步：", [["1. 提交（推荐）", "1"], ["2. 我先看看", "2"]], 0],
-        ["run", "git add AGENTS.md .claude/CLAUDE.md .claude/settings.json .gemini/settings.json swf docs scripts .gitignore .gitattributes && git update-index --chmod=+x swf/hooks/pre-commit swf/hooks/commit-msg swf/bin/*.sh scripts/project-checks.sh && git commit -m \"chore: 初始化工作流与项目目录\"", [
+        ["ask", "请选择下一步：", [["1. 确认提交（推荐）", "确认"], ["2. 我先看看", "2"]], 0],
+        ["run", "git add AGENTS.md .claude/CLAUDE.md .claude/settings.json swf docs scripts .gitignore .gitattributes && git add --chmod=+x swf/hooks/pre-commit swf/hooks/commit-msg swf/bin/*.sh scripts/project-checks.sh && git commit -m \"chore: 初始化工作流与项目目录\"", [
           ["[main (root-commit) e885742] chore: 初始化工作流与项目目录", { commit: true }],
-          " 52 files changed, 5144 insertions(+)"
+          " 49 files changed, 3237 insertions(+)"
         ]],
         ["run", "sh swf/bin/status.sh", [
           "branch: main",
           "dirty_files: 0",
           "uncommitted_core_docs: 无",
           "hooks: enabled",
-          "swf_version: 0.15.2",
+          "swf_version: 0.16.0",
           ["stage: A 准备材料", { st: { stage: "阶段 A 准备材料" } }],
           "detail: docs/inputs/ 下暂无需求材料（除 README.md 外）",
           "next_skill: swf-2-plan",
@@ -611,7 +646,7 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
           "dirty_files: 7",
           "uncommitted_core_docs: 无",
           "hooks: enabled",
-          "swf_version: 0.15.2",
+          "swf_version: 0.16.0",
           "docs/open-questions.md: 缺失",
           "docs/project.md: 缺失",
           "docs/backlog.md: 缺失",
@@ -636,7 +671,7 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
       g: 1,
       title: "梳理需求",
       dirs: ["docs/", "docs/approvals/"],
-      say: ["say", "1"],
+      say: ["say", "确认"],
       lead: "AI 读完材料，把没写清的问题列成清单，每题都给一个“先按这个做”的临时方案，逐题问你。",
       note: "暂时拿不准的先按临时方案推进，问题仍记为“待答复”，随时能导出发给需求方。",
       act: [
@@ -647,9 +682,9 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
           " create mode 100644 docs/open-questions.md"
         ]],
         ["ai", "<code>docs/open-questions.md</code> 已起草并提交（<code>ca7cb57</code>），共 <b>5 项</b>（2 项优先）；初步判断第 1、2 项需向需求方确认，其余可先按临时方案处理。<br><b>需求理解</b>：面向仓库管理员的内网库存后台（约 30 人使用），包含登录、物料台账查询、入库、出库和低库存提醒；不对接外部系统；物料编码须符合《物料编码规范 v2》。"],
-        ["ask", "请确认以上需求理解是否准确：", [["1. 确认需求理解（推荐）", "1"], ["2. 纠正或补充", "2"]], 0],
+        ["ask", "请确认以上需求理解是否准确：", [["1. 确认需求理解（推荐）", "确认"], ["2. 纠正或补充", "2"]], 0],
         ["ai", "第 <b>1/5</b> 项（优先）：内网服务器能否联网安装第三方依赖？<br>这决定技术方案能否使用需要在线下载的框架与组件。"],
-        ["ask", "请选择处理方式：", [["1. 按临时方案做：按不能联网处理，只用运行环境自带的能力（推荐）", "1"], ["2. 能联网，可以用第三方依赖", "2"], ["3. 我知道答案", "3"], ["4. 这项不用问需求方，删除", "4"]], 0],
+        ["ask", "请选择处理方式：", [["1. 按临时方案做：按不能联网处理，只用运行环境自带的能力（推荐）", "确认"], ["2. 能联网，可以用第三方依赖", "2"], ["3. 我知道答案", "3"], ["4. 这项不用问需求方，删除", "4"]], 0],
         ["ai", "第 1 项已按临时方案认可，答复状态保持“待答复”、结论留空（不提前当成需求方最终答复）。"],
         ["skip", "第 2–5 项同样一项一项确认（说“够了”也会先列出未问题目的默认处理请你确认）"],
         ["run", "sh swf/bin/approve.sh docs/open-questions.md", [
@@ -669,8 +704,8 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
           "脚本会在记录批准的同时完成上面“批准后”列出的状态变更，不要再手工修改。开发者没有明确确认（包括只回复“继续”“好”）时不要运行；内容改过就重新运行本命令，给开发者看新的版本。"
         ]],
         ["ai", "5 项已全部过完，以上为确认摘要原文（版本码 <code>6f1b1570</code>）。"],
-        ["ask", "请回复以下选项之一：", [["1. 确认待确认事项清单（推荐）", "1"], ["2. 修改第 x 项", "2"]], 0],
-        ["run", "sh swf/bin/approve.sh docs/open-questions.md --chat 6f1b1570 \"1\"", [
+        ["ask", "请回复以下选项之一：", [["1. 确认待确认事项清单（推荐）", "确认"], ["2. 修改第 x 项", "2"]], 0],
+        ["run", "sh swf/bin/approve.sh docs/open-questions.md --chat 6f1b1570 \"确认\"", [
           ["已批准并提交：approve: 确认 docs/open-questions.md", { commit: true }],
           "下一步：docs/open-questions.md 已改为“已确认”（与批准记录同一次提交），按 sh swf/bin/status.sh 继续"
         ], null, { mod: ["docs/open-questions.md"], add: ["docs/approvals/docs.md"] }],
@@ -684,15 +719,19 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
       g: 1,
       title: "确定技术方案",
       dirs: ["docs/", "docs/approvals/"],
-      say: ["say", "1"],
-      lead: "AI 结合需求给出技术方案：选什么框架和版本、怎么启动与测试，并检查你电脑上的环境。",
-      note: "用什么技术由你决定，AI 只检查不私自装软件；你确认之前不会写业务代码。",
+      say: ["say", "确认"],
+      lead: "AI 给出技术选型与编码规范，逐题和你定下测试层级与生产环境权限，再核对本机环境。",
+      note: "测试层级按项目条件选、生产环境权限单独一题警告确认；你确认之前不会写业务代码。",
       act: [
-        ["ai", "待确认事项 1 按“不能联网”处理，所以方案只用 Node.js 自带的能力，不引入第三方依赖。我先只读核对本机 Node.js、Git 与端口环境，再起草 <code>docs/project.md</code>。"],
+        ["ai", "待确认事项 1 按“不能联网”处理，技术方案拟用 Node.js 内置能力。写入 <code>docs/project.md</code> 前，先按 P2 逐题确认测试层级与生产环境权限。"],
+        ["ask", "本项目的自动化测试层级怎么选？（单元测试必选，其余按本机条件选）", [["1. 单元测试 + 集成测试 + 冒烟测试（推荐，本机可一键起停）", "确认"], ["2. 仅单元测试（其余合并前试用时验证）", "2"]], 0],
+        ["ai", "<b>⚠️ 重要安全确认（生产环境权限）</b>：是否允许 AI 访问生产环境？删改生产数据与改表结构一律不允许。"],
+        ["ask", "请选择本项目的生产环境权限：", [["1. 不允许（推荐）", "确认"], ["2. 只允许查询（只读账号）", "2"], ["3. 允许查询和新增（仅 SELECT/INSERT，新增前须确认）", "3"]], 0],
+        ["ai", "已记录：测试层级为单元测试 + 集成测试 + 冒烟测试；生产环境权限为“不允许”。我核对本机 Node.js、Git 与端口环境后，起草 <code>docs/project.md</code>。"],
         ["edit", "docs/project.md", { add: ["docs/project.md"] }, "新建"],
         ["run", "git add docs/project.md && git commit -m \"docs: 起草技术方案\"", [
           ["[main 83fa096] docs: 起草技术方案", { commit: true }],
-          " 1 file changed, 58 insertions(+)",
+          " 1 file changed, 61 insertions(+)",
           " create mode 100644 docs/project.md"
         ]],
         ["ai", "技术方案已写入 <code>docs/project.md</code>。<b>2.1 后端</b>：" +
@@ -708,7 +747,7 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
           "<tr><td>端口 3000</td><td>可监听</td><td>当前无占用</td><td>满足</td></tr></table>"],
         ["skip", "前端、基础设施、编码规范三张表同样在正文完整列出"],
         ["run", "sh swf/bin/approve.sh docs/project.md", [
-          "==== 待确认：docs/project.md（提交 83fa096，共 47 行）====",
+          "==== 待确认：docs/project.md（提交 83fa096，共 50 行）====",
           "【技术选型要点】",
           "  开发框架：Node.js 内置 `node:http` 随 Node.js 24.14.0",
           "  数据存储：Node.js 内置 `node:sqlite` 随 Node.js 24.14.0",
@@ -722,9 +761,11 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
           "  Shell：Google Shell Style Guide（https://google.github.io/styleguide/shellguide.html）（工具：无，P10 人工核对）",
           "【启动与验证】",
           "  - 启动：`sh scripts/start.sh`",
+          "  - 测试层级：单元测试、集成测试、冒烟测试",
           "  - 快速验证：`sh scripts/verify.sh --quick`",
           "  - 全量验证：`sh scripts/verify.sh`",
           "  - 冒烟测试：`sh scripts/smoke.sh`",
+          "  - 生产环境：不允许",
           "  - 启用提交钩子：`git config core.hooksPath swf/hooks`",
           "【项目红线】",
           "  - 不引入需要在线安装的第三方依赖（待确认事项 1 答复前）。",
@@ -747,8 +788,8 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
           "版本码：b90ca612"
         ]],
         ["ai", "上面是技术方案确认摘要原文（版本码 <code>b90ca612</code>）。重点留意：数据存储用的 <code>node:sqlite</code> 仍标为实验特性。"],
-        ["ask", "请回复以下选项之一：", [["1. 确认方案（推荐）", "1"], ["2. 修改其中几项", "2"], ["3. 重新出方案", "3"]], 0],
-        ["run", "sh swf/bin/approve.sh docs/project.md --chat b90ca612 \"1\"", [
+        ["ask", "请回复以下选项之一：", [["1. 确认方案（推荐）", "确认"], ["2. 修改其中几项", "2"], ["3. 重新出方案", "3"]], 0],
+        ["run", "sh swf/bin/approve.sh docs/project.md --chat b90ca612 \"确认\"", [
           ["已批准并提交：approve: 确认 docs/project.md", { commit: true }],
           "下一步：docs/project.md 已改为“已确认”（与批准记录同一次提交），按 sh swf/bin/status.sh 继续"
         ], null, { mod: ["docs/project.md", "docs/approvals/docs.md"] }],
@@ -763,7 +804,7 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
       g: 1,
       title: "拆分功能清单",
       dirs: ["docs/", "docs/approvals/"],
-      say: ["say", "1"],
+      say: ["say", "确认"],
       lead: "AI 把整个项目拆成一个个能独立验收的小功能并排好顺序，第一项先搭好项目基础框架。",
       note: "每个功能几天内能做完；确认后按顺序推进，同一时间只做一个，不容易做乱。",
       act: [
@@ -793,8 +834,8 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
           "",
           "版本码：cf2a375e"
         ]],
-        ["ask", "请回复以下选项之一：", [["1. 确认功能清单（推荐）", "1"], ["2. 修改第 x 项", "2"]], 0],
-        ["run", "sh swf/bin/approve.sh docs/backlog.md --chat cf2a375e \"1\"", [
+        ["ask", "请回复以下选项之一：", [["1. 确认功能清单（推荐）", "确认"], ["2. 修改第 x 项", "2"]], 0],
+        ["run", "sh swf/bin/approve.sh docs/backlog.md --chat cf2a375e \"确认\"", [
           ["已批准并提交：approve: 确认 docs/backlog.md", { commit: true }],
           "下一步：docs/backlog.md 已改为“已确认”（与批准记录同一次提交），按 sh swf/bin/status.sh 继续"
         ], null, { mod: ["docs/backlog.md", "docs/approvals/docs.md"] }],
@@ -808,12 +849,12 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
       g: 2,
       title: "起草功能文件",
       dirs: ["docs/", "docs/features/"],
-      say: ["say", "1"],
+      say: ["say", "确认"],
       lead: "动工前 AI 先问清细节，写出这个功能的说明书：做什么、不做什么、怎么算合格、分几步做。",
       note: "AI 先自查格式再把要点一次列给你确认；这一步只定方案写文档，不写代码。",
       act: [
         ["ai", "起草 F001 之前先问一个问题：服务默认监听哪个端口？"],
-        ["ask", "请回复以下选项之一：", [["1. 默认 3000，允许环境变量 PORT 覆盖（推荐）", "1"], ["2. 默认 8080", "2"]], 0],
+        ["ask", "请回复以下选项之一：", [["1. 默认 3000，允许环境变量 PORT 覆盖（推荐）", "确认"], ["2. 默认 8080", "2"]], 0],
         ["edit", "docs/features/F001-scaffold.md", { add: ["docs/features/F001-scaffold.md"] }, "新建"],
         ["edit", "docs/backlog.md", { mod: ["docs/backlog.md"] }],
         ["run", "sh swf/bin/check-feature.sh F001", ["check: ok F001 通过机械检查（共 4 条验收标准）"]],
@@ -854,14 +895,14 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
       g: 2,
       title: "确认并开工",
       dirs: ["docs/", "docs/features/", "docs/approvals/"],
-      say: ["say", "1，确认"],
-      lead: "明确回复“确认”或编号 <code>1</code> 才算同意，只说“继续”会被拦下重问；确认后拉出开发分支。",
+      say: ["say", "确认"],
+      lead: "回复<code>确认</code>才算同意（只说“继续”会被拦下重问）；确认后立即拉出开发分支。",
       note: "防止 AI 把随口催促当成同意；切到开发分支后它会自动把任务做完，不用一步一催。",
       act: [
         ["you", "继续"],
         ["ai", "“继续”不算确认，我还不能记录批准或开始写代码。请明确确认 F001 功能文件（版本码 <code>ce4194da</code>）："],
-        ["ask", "请回复以下选项之一：", [["1. 确认功能文件（推荐，建 feat/F001 并连续执行任务）", "1，确认"], ["2. 修改第 x 条", "2"]], 0],
-        ["run", "sh swf/bin/approve.sh F001 --chat ce4194da \"1，确认\"", [
+        ["ask", "请回复以下选项之一：", [["1. 确认功能文件（推荐，建 feat/F001 并连续执行任务）", "确认"], ["2. 修改第 x 条", "2"]], 0],
+        ["run", "sh swf/bin/approve.sh F001 --chat ce4194da \"确认\"", [
           ["已批准并提交：approve: F001 批准功能文件（4 条 AC）", { commit: true }],
           ["已拉出并切换到 feat/F001", { st: { branch: "feat/F001" } }],
           "下一步：backlog 中 F001 已改为“开发中”（与批准记录同一次提交），已在 feat/F001 上：按 P7 连续执行任务"
@@ -1051,12 +1092,12 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
       g: 2,
       title: "试用并合并",
       dirs: ["src/", "public/", "scripts/", "test/", "fixtures/", "docs/", "docs/approvals/"],
-      say: ["say", "1，试用通过，确认合并"],
-      lead: "你亲自试用没问题后回复确认，AI 把代码合回主分支、标记功能已完成，并清理开发分支。",
+      say: ["say", "确认"],
+      lead: "你亲自试用没问题后回复<code>确认</code>，AI 把代码合回主分支、标记功能已完成，并清理开发分支。",
       note: "试用中发现问题直接说明，AI 会登记修复再重验；后续每个功能都按 09–15 重复推进。",
       act: [
-        ["you", "1，试用通过，确认合并"],
-        ["run", "sh swf/bin/approve.sh F001 --merge --chat f6a901a3 \"1，试用通过，确认合并\"", [
+        ["you", "确认"],
+        ["run", "sh swf/bin/approve.sh F001 --merge --chat f6a901a3 \"确认\"", [
           ["已批准并提交：approve: F001 试用通过，批准合并", { commit: true }],
           ["下一步：已合并到 main（merge --no-ff），F001 已标为“已完成”，feat/F001 已删除：按 sh swf/bin/status.sh 继续", { st: { branch: "main" } }]
         ], null, { mod: ["docs/approvals/F001.md", "docs/backlog.md"] }],
@@ -1067,6 +1108,488 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
       ]
     }
   ];
+
+  var EXISTING_FILES = [
+    "README.md", ".gitignore",
+    "backend/pom.xml",
+    "backend/src/CouponRuleEngine.java",
+    "backend/src/OrderCheckoutService.java",
+    "backend/src/AfterSaleRefundService.java",
+    "backend/src/OrderController.java",
+    "backend/test/OrderCheckoutServiceTest.java",
+    "backend/test/OrderDbIntegrationTest.java",
+    "frontend/package.json",
+    "frontend/src/CheckoutModal.vue"
+  ];
+
+  var EXISTING_STEPS = [
+    {
+      g: 0,
+      title: "打开已有仓库",
+      meta: "你动手 · 中途或已上线项目",
+      dirs: ["backend/", "frontend/"],
+      say: ["do", "打开已有仓库 order-portal"],
+      lead: "直接打开做到一半或已上线的项目仓库，不用新建空目录，也不用重头补老文档。",
+      note: "已有代码、分支和 .gitignore 都会原样保留，绝不覆盖。",
+      act: [
+        ["wait", 450],
+        ["fx", { folder: true, add: EXISTING_FILES, commit: true, open: ["backend/", "frontend/"], st: { branch: "main" } }],
+        ["wait", 1100]
+      ]
+    },
+    {
+      g: 0,
+      title: "接入并初始化",
+      meta: "一条命令 · AI 自动接入",
+      dirs: ["docs/", "scripts/"],
+      say: ["say", "/swf-1-session"],
+      lead: "输入 <code>/swf-1-session</code>，AI 自动接入并只为当前工具生成转发文件。",
+      note: "现有业务代码原封不动；给人看的 README 和 flow.html 不会放进项目。",
+      act: [
+        ["you", "/swf-1-session"],
+        ["ai", "当前仓库已有业务代码（<code>backend/</code>、<code>frontend/</code>），但尚未接入 SWF。我运行接入脚本补齐工作流目录，不改动现有代码。"],
+        ["run", "sh <插件目录>/skills/swf-1-session/scripts/onboard.sh", [
+          ["[install] 已安装 swf/（版本 0.16.0）", { add: ["swf/"].concat(SWF_FILES) }],
+          ["[install] 已生成 AGENTS.md", { add: ["AGENTS.md"] }],
+          ["[install] 已生成 .claude/CLAUDE.md", { add: [".claude/CLAUDE.md"] }],
+          "[init] 已有 git 仓库（分支 main），跳过 git init",
+          ["[init] 已生成 docs/inputs/README.md", { add: ["docs/inputs/README.md", "docs/inputs/ui/exact/.gitkeep", "docs/inputs/ui/reference/.gitkeep", "docs/standards/.gitkeep", "docs/features/.gitkeep", "docs/approvals/.gitkeep"], open: ["docs/"] }],
+          ["[init] 已生成 scripts/project-checks.sh（项目专属门禁骨架）", { add: ["scripts/project-checks.sh"], open: ["scripts/"] }],
+          ["[init] 已生成 .swf.local.md（仅本机生效，已由 .gitignore 忽略）", { ign: [".swf.local.md"] }],
+          ["[init] 已在 .gitignore 追加 spike/、.swf.local.md 等忽略项", { mod: [".gitignore"], add: [".gitattributes"] }],
+          ["[init] 已生成 .claude/settings.json（Claude Code 中禁止用编辑工具修改 docs/approvals/）", { add: [".claude/settings.json"] }],
+          ["[init] 已启用提交钩子：core.hooksPath = swf/hooks", { st: { hook: true } }],
+          "[init] 初始化完成。",
+          ["onboard: installed 0.16.0", { st: { ver: "SWF 0.16.0" } }],
+          "onboard: next 停止本轮，先读 references/onboard.md 并用编号选项请开发者选择：1. 提交（推荐）/ 2. 我先看看"
+        ]]
+      ]
+    },
+    {
+      g: 0,
+      title: "提交接入文件",
+      meta: "你确认 · 识别为已有项目",
+      dirs: [],
+      say: ["say", "确认"],
+      lead: "回复<code>确认</code>把接入文件提交进 Git，<code>status.sh</code> 会自动识别出这是已有项目。",
+      note: "只提接入相关文件，不会把你手头未提交的业务改动一起打包进去。",
+      act: [
+        ["groups", "已自动接入 SWF（版本 0.16.0），只为当前工具生成了对应配置：", [
+          ["要提交的", "", ["AGENTS.md", ".claude/CLAUDE.md", ".claude/settings.json", "swf/", "docs/", "scripts/", ".gitignore", ".gitattributes"]],
+          ["只在本机生效", "不入 Git", [".swf.local.md"]]
+        ]],
+        ["ask", "请选择下一步：", [["1. 确认提交（推荐）", "确认"], ["2. 我先看看", "2"]], 0],
+        ["run", "git add AGENTS.md .claude/CLAUDE.md .claude/settings.json swf docs scripts .gitignore .gitattributes && git add --chmod=+x swf/hooks/pre-commit swf/hooks/commit-msg swf/bin/*.sh scripts/project-checks.sh && git commit -m \"chore: 接入 SWF 工作流\"", [
+          ["[main 4a12c80] chore: 接入 SWF 工作流", { commit: true }],
+          " 49 files changed, 3239 insertions(+)"
+        ]],
+        ["run", "sh swf/bin/status.sh", [
+          "branch: main",
+          "dirty_files: 0",
+          "hooks: enabled",
+          "swf_version: 0.16.0",
+          "existing_project: 是（接入前已有业务代码）",
+          ["stage: A 准备材料", { st: { stage: "阶段 A 准备材料" } }],
+          "next_skill: swf-2-plan",
+          "next_prompt: P1",
+          "next_hint: 请开发者说接下来要做什么，按 P1 第 0 条登记后再走规划，不直接改代码",
+          ["summary: 阶段 A 准备材料｜已有项目｜下一步：请开发者说明接下来要做什么（一次改动、剩余功能或优化老代码），按 P1 第 0 条登记，不直接改代码", null, "sum"]
+        ]],
+        ["ai", "接入文件已提交（<code>4a12c80</code>）。识别到这是<b>已有项目</b>，不需要把已经做完的系统重新写文档。请直接告诉我你接下来想做什么功能、改动或重构。"]
+      ]
+    },
+    {
+      g: 0,
+      title: "说明本次想改什么",
+      meta: "你直说需求 · AI 先登记不急改",
+      dirs: ["docs/", "docs/inputs/"],
+      say: ["say", "订单结算要支持多券叠加与分摊…"],
+      lead: "就算直接让 AI 改结算服务，它也会先按 P1 登记本次范围，不跳过规划直接动老代码。",
+      note: "后面只围绕这次范围做梳理与方案，不给已上线模块补历史文档。",
+      act: [
+        ["you", "订单结算要支持满减券 + 运费券叠加，并把优惠按金额比例分摊到每个商品项；前端结算弹窗顺便展示分摊明细，前端我自己在测试环境看。"],
+        ["ai", "明白！按 SWF 规则，我现在<b>不直接修改代码</b>，先把这次要做的结算叠加与分摊需求写成 <code>docs/inputs/requirements.md</code> 并登记到 <code>docs/inputs/README.md</code>，再按范围走后续三步。"],
+        ["edit", "docs/inputs/requirements.md", { add: ["docs/inputs/requirements.md"] }, "新建"],
+        ["edit", "docs/inputs/README.md", { mod: ["docs/inputs/README.md"] }],
+        ["run", "git add docs/inputs && git commit -m \"docs: 登记本次多券叠加与分摊需求说明\"", [
+          ["[main 7b3e119] docs: 登记本次多券叠加与分摊需求说明", { commit: true }],
+          " 2 files changed, 28 insertions(+), 1 deletion(-)"
+        ]],
+        ["run", "sh swf/bin/status.sh | tail -n 1", [
+          ["summary: 阶段 B 梳理需求｜open-questions：缺失｜下一步：只围绕本次范围梳理需求并起草 docs/open-questions.md", { st: { stage: "阶段 B 梳理需求" } }, "sum"]
+        ]],
+        ["ai", "本次改造范围已登记并提交（<code>7b3e119</code>）。接下来按 P1 只针对多券叠加、子项分摊与结算弹窗梳理待确认事项。"]
+      ]
+    },
+    {
+      g: 1,
+      title: "按范围梳理需求",
+      dirs: ["docs/", "docs/approvals/"],
+      say: ["say", "确认"],
+      lead: "AI 只梳理本次改动的边界与歧义（不盘点已做完的老功能），逐题给临时方案等你确认。",
+      note: "已有项目的待确认清单只聚焦本次范围，几分钟就能过完进入技术方案。",
+      act: [
+        ["edit", "docs/open-questions.md", { add: ["docs/open-questions.md"] }, "新建"],
+        ["run", "git add docs/open-questions.md && git commit -m \"docs: 起草本次改动待确认事项\"", [
+          ["[main c41a902] docs: 起草本次改动待确认事项", { commit: true }],
+          " 1 file changed, 12 insertions(+)"
+        ]],
+        ["ai", "<code>docs/open-questions.md</code> 已起草并提交，仅围绕本次改造列出 <b>3 项</b>。<br><b>本次范围理解</b>：在 <code>CouponRuleEngine</code> 与 <code>OrderCheckoutService</code> 中支持满减券 + 运费券叠加及商品级金额分摊，保持旧单据历史字段兼容；前端 <code>CheckoutModal.vue</code> 展示组合优惠与分摊明细（前端由开发者试用时验证）。"],
+        ["ask", "第 1/3 项：多商品按比例分摊满减额出现 0.01 元尾差时，归到哪一件商品？", [["1. 按临时方案做：尾差归入最后一件参与满减的商品，确保各子项实付之和严格等于整单实付（推荐）", "确认"], ["2. 归入金额最大的商品", "2"]], 0],
+        ["skip", "第 2–3 项同样逐题确认（叠加后实付最低为 0.01 元还是允许 0 元；历史老接口未传多券列表时保持单券兼容）"],
+        ["run", "sh swf/bin/approve.sh docs/open-questions.md", [
+          "==== 待确认：docs/open-questions.md（提交 c41a902，共 10 行）====",
+          "【待确认事项】共 3 项（已答复 0 / 待答复 3）",
+          "  1. 多商品分摊出现 0.01 元尾差如何归属｜待答复｜临时方案：尾差归入最后一件参与满减的商品，保证子项之和等于整单实付",
+          "  2. 叠加后实付金额下限｜待答复｜临时方案：商品实付最低 0.00 元，运费券最高抵扣实际运费",
+          "  3. 旧客户端仅传单张 couponId 时的兼容性｜待答复｜临时方案：自动适配为单元素券列表，老接口行为不变",
+          "批准后：脚本在同一次提交里把状态改为“已确认”。",
+          "",
+          "版本码：2d8e4a19"
+        ]],
+        ["ask", "请回复以下选项之一：", [["1. 确认待确认事项清单（推荐）", "确认"], ["2. 修改第 x 项", "2"]], 0],
+        ["run", "sh swf/bin/approve.sh docs/open-questions.md --chat 2d8e4a19 \"确认\"", [
+          ["已批准并提交：approve: 确认 docs/open-questions.md", { commit: true }],
+          "下一步：docs/open-questions.md 已改为“已确认”，按 sh swf/bin/status.sh 继续"
+        ], null, { mod: ["docs/open-questions.md"], add: ["docs/approvals/docs.md"] }],
+        ["run", "sh swf/bin/status.sh | tail -n 1", [
+          ["summary: 阶段 C 技术方案｜project：缺失｜下一步：由子代理盘点现有代码，起草 docs/project.md", { st: { stage: "阶段 C 技术方案" } }, "sum"]
+        ]],
+        ["ai", "待确认事项已确认。接着进入 P2：先派只读子代理快速盘点结算链路与测试现状，只带回结论。"]
+      ]
+    },
+    {
+      g: 1,
+      title: "定方案与安全边界",
+      dirs: ["docs/", "docs/approvals/"],
+      say: ["say", "确认"],
+      lead: "子代理盘点老代码只带回结论；沿用原技术栈，定好测试层级和生产权限后再跑单测。",
+      note: "先定排除清单再跑测试，避免误连库或发消息；代码检查只拦新增问题。",
+      act: [
+        ["agent", "盘点 order-portal 结算链路、构建命令与测试现状（只读）"],
+        ["ai", "盘点结论：沿用现有 <b>Java 17 + Spring Boot 3.2</b>（<code>backend/</code>）与 <b>Vue 3 + Vite</b>（<code>frontend/</code>），无停维/高危拦截项；发现 <code>OrderDbIntegrationTest</code> 需连接内网测试库。下面按 P2 第 4 步逐题确认测试层级与生产环境权限。"],
+        ["ask", "本项目的自动化测试层级怎么选？（单元测试必选，其余按本机条件选）", [["1. 仅单元测试（集成测试依赖内网库、冒烟无本机整套环境，选不做；前端由试用验证）（推荐）", "确认"], ["2. 单元测试 + 集成测试", "2"]], 0],
+        ["ai", "<b>⚠️ 重要安全确认（生产环境权限）</b>：是否允许 AI 访问生产环境？删改数据、改表结构一律不允许。另外测试环境是否会真实发短信或触发支付回调？"],
+        ["ask", "请选择生产环境权限：", [["1. 不允许访问生产环境；测试环境不会真实发出通知或支付回调（推荐）", "确认"], ["2. 只允许查询生产环境（只读账号）", "2"]], 0],
+        ["ai", "边界已明确。现在只试跑<b>排除了集成测试后</b>的本机单元测试，核对基线状态："],
+        ["run", "mvn -f backend/pom.xml test -Dtest='!OrderDbIntegrationTest'", [
+          "Tests run: 24, Failures: 1, Errors: 0, Skipped: 0",
+          "  FAILED OrderSummaryTest.calcMonthlyTotal — 既有历史失败用例（非本次改动）"
+        ]],
+        ["ai", "本机能跑 23 条单测；发现 1 条原来就失败的 <code>OrderSummaryTest</code>，我把它连同 <code>OrderDbIntegrationTest</code> 写进 §4 排除清单，并在下一步 P3 单独登记修复项。"],
+        ["edit", "docs/project.md", { add: ["docs/project.md"] }, "新建"],
+        ["run", "git add docs/project.md && git commit -m \"docs: 起草已有项目技术方案\"", [
+          ["[main 90f4b21] docs: 起草已有项目技术方案", { commit: true }],
+          " 1 file changed, 54 insertions(+)"
+        ]],
+        ["run", "sh swf/bin/approve.sh docs/project.md", [
+          "==== 待确认：docs/project.md（提交 90f4b21，共 46 行）====",
+          "【技术选型要点】",
+          "  后端：沿用 Java 17 + Spring Boot 3.2.5 + Maven（不改动既有框架）",
+          "  前端：沿用 Vue 3.4 + Vite 5（不改动既有框架）",
+          "【编码规范】",
+          "  Java：沿用既有风格；Spotless 仅拦截 `main` 之后的增量改动，不格式化无关老文件",
+          "【启动与验证】",
+          "  - 启动：不要求（未选冒烟测试）",
+          "  - 测试层级：单元测试（集成测试、冒烟测试：不做；前端页面由开发者试用时验证）",
+          "  - 快速验证：`mvn -f backend/pom.xml test-compile`",
+          "  - 全量验证：`mvn -f backend/pom.xml test -Dtest='!OrderDbIntegrationTest,!OrderSummaryTest'`（排除依赖测试库的集成测试与已知既有失败用例）",
+          "  - 冒烟测试：不做",
+          "  - 生产环境：不允许",
+          "  - 启用提交钩子：`git config core.hooksPath swf/hooks`",
+          "【项目红线】",
+          "  - 禁止连接或操作生产环境；不改旧下单接口入参兼容与历史订单表字段含义。",
+          "批准后：脚本在同一次提交里把状态改为“已确认”。",
+          "",
+          "版本码：7e31c504"
+        ]],
+        ["ask", "请回复以下选项之一：", [["1. 确认技术方案（推荐）", "确认"], ["2. 修改其中几项", "2"]], 0],
+        ["run", "sh swf/bin/approve.sh docs/project.md --chat 7e31c504 \"确认\"", [
+          ["已批准并提交：approve: 确认 docs/project.md", { commit: true }],
+          "下一步：docs/project.md 已改为“已确认”，按 sh swf/bin/status.sh 继续"
+        ], null, { mod: ["docs/project.md", "docs/approvals/docs.md"] }],
+        ["run", "sh swf/bin/status.sh | tail -n 1", [
+          ["summary: 阶段 D 功能清单｜backlog：缺失｜下一步：按本次范围拆分功能清单并起草 docs/backlog.md", { st: { stage: "阶段 D 功能清单" } }, "sum"]
+        ]]
+      ]
+    },
+    {
+      g: 1,
+      title: "按范围拆功能清单",
+      dirs: ["docs/", "docs/approvals/"],
+      say: ["say", "确认"],
+      lead: "功能清单只列接下来要做的改动与顺带发现的旧单测问题，不重列已上线的老系统。",
+      note: "以后还要修老代码 bug 或做重构优化，随时按 P15 往这份清单追加一项即可。",
+      act: [
+        ["edit", "docs/backlog.md", { add: ["docs/backlog.md"] }, "新建"],
+        ["run", "git add docs/backlog.md && git commit -m \"docs: 起草本次范围功能清单\"", [
+          ["[main 51a0d78] docs: 起草本次范围功能清单", { commit: true }],
+          " 1 file changed, 10 insertions(+)"
+        ]],
+        ["ai", "功能清单只列接下来要做的 2 项：" +
+          "<table><tr><th>编号</th><th>功能</th><th>依赖的待确认事项</th><th>备注</th></tr>" +
+          "<tr><td>F001</td><td>订单结算支持多券叠加与分摊计算</td><td>1、2、3</td><td>覆盖规则引擎、结算服务、退款衔接与前端弹窗（AC4 试用验证）</td></tr>" +
+          "<tr><td>F002</td><td>修复既有 OrderSummaryTest 单测失败</td><td>—</td><td>P2 盘点发现的历史失败用例，另项处理</td></tr></table>"],
+        ["run", "sh swf/bin/approve.sh docs/backlog.md", [
+          "==== 待确认：docs/backlog.md（提交 51a0d78，共 8 行）====",
+          "【功能清单】共 2 个",
+          "  F001 订单结算支持多券叠加与分摊计算｜状态：未开始",
+          "  F002 修复既有 OrderSummaryTest 单测失败｜状态：未开始",
+          "批准后：脚本在同一次提交里把状态改为“已确认”。",
+          "",
+          "版本码：a409f112"
+        ]],
+        ["ask", "请回复以下选项之一：", [["1. 确认功能清单（推荐）", "确认"], ["2. 修改第 x 项", "2"]], 0],
+        ["run", "sh swf/bin/approve.sh docs/backlog.md --chat a409f112 \"确认\"", [
+          ["已批准并提交：approve: 确认 docs/backlog.md", { commit: true }],
+          "下一步：docs/backlog.md 已改为“已确认”，按 sh swf/bin/status.sh 继续"
+        ], null, { mod: ["docs/backlog.md", "docs/approvals/docs.md"] }],
+        ["run", "sh swf/bin/status.sh | tail -n 1", [
+          ["summary: 阶段 E 功能开发｜功能 0/2 已完成｜F001 订单结算支持多券叠加与分摊计算（未开始）｜下一步：起草 F001 功能文件", { st: { stage: "阶段 E 功能开发" } }, "sum"]
+        ]]
+      ]
+    },
+    {
+      g: 2,
+      title: "起草功能文件",
+      dirs: ["docs/", "docs/features/"],
+      say: ["say", "确认"],
+      lead: "方案列出全部调用方，T1 先补测试锁住现有行为，测不到的前端项标为“试用时验证”。",
+      note: "先锁住调用方与任务顺序，改代码和代码审查才不会漏掉上下游影响。",
+      act: [
+        ["edit", "docs/features/F001-multi-coupon-checkout.md", { add: ["docs/features/F001-multi-coupon-checkout.md"] }, "新建"],
+        ["edit", "docs/backlog.md", { mod: ["docs/backlog.md"] }],
+        ["run", "sh swf/bin/check-feature.sh F001", ["check: ok F001 通过机械检查（共 4 条验收标准）"]],
+        ["run", "git add docs && git commit -m \"docs: 起草 F001 功能文件\"", [
+          ["[main 82e6c04] docs: 起草 F001 功能文件", { commit: true }],
+          " 2 files changed, 52 insertions(+), 1 deletion(-)"
+        ]],
+        ["run", "sh swf/bin/approve.sh F001", [
+          "==== 待确认：F001 订单结算支持多券叠加与分摊计算（docs/features/F001-multi-coupon-checkout.md，提交 82e6c04）====",
+          "【要做什么】",
+          "  需求来源：`docs/inputs/requirements.md`。改造 `CouponRuleEngine` 与 `OrderCheckoutService`，支持满减券 + 运费券叠加及商品级按比例分摊（含 0.01 元尾差归集）；前端 `CheckoutModal.vue` 展示叠加优惠与分摊明细。",
+          "  不做什么：不改发券中心；不顺带修复 OrderSummaryTest（归 F002）。",
+          "【验收标准】共 4 条",
+          "  AC1 仅传旧版单张 couponId → 结算金额与原有行为完全一致（验证：单元测试）",
+          "  AC2 同时选用满减券与运费券 → 正确叠加并按商品金额比例分摊，尾差归最后一件，各子项实付之和严格等于整单实付（验证：单元测试）",
+          "  AC3 选用两张互斥满减券或未达门槛 → 拒绝叠加并返回明确业务错误码（验证：单元测试）",
+          "  AC4 结算弹窗支持勾选组合券并实时展示商品分摊明细（验证：开发者试用时验证）",
+          "【方案要点】（已列出全部调用方）",
+          "  - 调用方：`OrderController.java:88`（结算下单）、`AfterSaleRefundService.java:134`（售后部分退款）",
+          "  - T1 先在改前老代码上补全 `OrderCheckoutServiceTest` 单券基线测试，再改引擎与服务",
+          "【任务】共 3 个",
+          "  T1：补齐单券结算与旧接口兼容基线单测（改动老代码前先锁住原行为）",
+          "  T2：实现多券互斥校验、满减 + 运费叠加与尾差归集分摊逻辑并补单测",
+          "  T3：更新 CheckoutModal.vue 组合选券交互与分摊明细展示",
+          "批准后：脚本在同一次提交里把 backlog 中 F001 改为“开发中”，再从 main 拉出 feat/F001",
+          "",
+          "版本码：3b90e271"
+        ]],
+        ["ai", "F001 功能文件已过机械检查，以上为确认摘要（版本码 <code>3b90e271</code>）。注意：<b>AC4</b> 为“开发者试用时验证”，合并前由你在测试环境核对。"],
+        ["ask", "请回复以下选项之一：", [["1. 确认功能文件（推荐，建 feat/F001 并连续执行任务）", ""], ["2. 修改第 x 条", ""]], null]
+      ]
+    },
+    {
+      g: 2,
+      title: "确认并开工",
+      dirs: ["docs/", "docs/features/", "docs/approvals/"],
+      say: ["say", "确认"],
+      lead: "回复<code>确认</code>开工（说“继续”会被拦下），立即拉出分支 <code>feat/F001</code>。",
+      note: "已有项目随时可能发紧急修复，隔离在独立分支开发最稳妥。",
+      act: [
+        ["you", "继续"],
+        ["ai", "“继续”不算确认，我还不能记录批准或改动老代码。请明确确认 F001 功能文件（版本码 <code>3b90e271</code>）："],
+        ["ask", "请回复以下选项之一：", [["1. 确认功能文件（推荐，建 feat/F001 并连续执行任务）", "确认"], ["2. 修改第 x 条", "2"]], 0],
+        ["run", "sh swf/bin/approve.sh F001 --chat 3b90e271 \"确认\"", [
+          ["已批准并提交：approve: F001 批准功能文件（4 条 AC）", { commit: true }],
+          ["已拉出并切换到 feat/F001", { st: { branch: "feat/F001" } }],
+          "下一步：backlog 中 F001 已改为“开发中”，已在 feat/F001 上：按 P7 连续执行任务"
+        ], null, { add: ["docs/approvals/F001.md"], mod: ["docs/backlog.md"] }],
+        ["ai", "已记录批准并切到 <code>feat/F001</code>。接下来先执行 T1，在改动老代码前补基线单测。"]
+      ]
+    },
+    {
+      g: 2,
+      title: "先锁行为再改代码",
+      dirs: ["backend/src/", "backend/test/", "frontend/src/", "docs/features/"],
+      say: ["idle", "这一步不用你开口"],
+      lead: "T1 先在原代码上补单券基线单测并提交，T2 再改结算与规则引擎，T3 改前端弹窗。",
+      note: "把“先补测”和“改代码”分开提交，审查时一眼就能确认没改坏老逻辑。",
+      act: [
+        ["edit", "backend/test/OrderCheckoutServiceTest.java", { mod: ["backend/test/OrderCheckoutServiceTest.java"] }],
+        ["run", "mvn -f backend/pom.xml test -Dtest=OrderCheckoutServiceTest", [
+          "Tests run: 8, Failures: 0, Errors: 0, Skipped: 0",
+          "BUILD SUCCESS"
+        ]],
+        ["edit", "docs/features/F001-multi-coupon-checkout.md", { mod: ["docs/features/F001-multi-coupon-checkout.md"] }],
+        ["run", "git add -A && git commit -m \"test(checkout): F001 T1 补齐单券结算与旧接口兼容基线单测\"", [
+          ["[feat/F001 19d4a02] test(checkout): F001 T1 补齐单券结算与旧接口兼容基线单测", { commit: true }],
+          " 2 files changed, 64 insertions(+)"
+        ]],
+        ["ai", "T1 已在老代码未改动时通过并提交，原有单券行为已锁住。接着执行 T2 改造 <code>CouponRuleEngine</code> 与 <code>OrderCheckoutService</code>。"],
+        ["edit", "backend/src/CouponRuleEngine.java", { mod: ["backend/src/CouponRuleEngine.java"] }],
+        ["edit", "backend/src/OrderCheckoutService.java", { mod: ["backend/src/OrderCheckoutService.java"] }],
+        ["edit", "backend/test/OrderCheckoutServiceTest.java", { mod: ["backend/test/OrderCheckoutServiceTest.java"] }],
+        ["run", "mvn -f backend/pom.xml test -Dtest=OrderCheckoutServiceTest", [
+          "Tests run: 19, Failures: 0, Errors: 0, Skipped: 0",
+          "BUILD SUCCESS"
+        ]],
+        ["edit", "docs/features/F001-multi-coupon-checkout.md", { mod: ["docs/features/F001-multi-coupon-checkout.md"] }],
+        ["run", "git add -A && git commit -m \"feat(checkout): F001 T2 实现多券叠加校验与尾差归集分摊\"", [
+          ["[feat/F001 64c8e91] feat(checkout): F001 T2 实现多券叠加校验与尾差归集分摊", { commit: true }],
+          " 4 files changed, 142 insertions(+), 18 deletions(-)"
+        ]],
+        ["edit", "frontend/src/CheckoutModal.vue", { mod: ["frontend/src/CheckoutModal.vue"] }],
+        ["edit", "docs/features/F001-multi-coupon-checkout.md", { mod: ["docs/features/F001-multi-coupon-checkout.md"] }],
+        ["run", "git add -A && git commit -m \"feat(checkout-ui): F001 T3 结算弹窗支持多券勾选与分摊明细展示\"", [
+          ["[feat/F001 9c11b37] feat(checkout-ui): F001 T3 结算弹窗支持多券勾选与分摊明细展示", { commit: true }],
+          " 2 files changed, 58 insertions(+), 7 deletions(-)"
+        ]],
+        ["ai", "3 个任务已全部完成并提交。接下来派只读子代理执行 P10 代码审查。"]
+      ]
+    },
+    {
+      g: 2,
+      title: "代码审查",
+      dirs: ["backend/src/", "docs/features/"],
+      say: ["idle", "这一步不用你开口"],
+      lead: "只读子代理核对“先补测再改代码”顺序，并逐个检查上游调用方与售后退款链路。",
+      note: "改老代码最怕漏看下游——审查一步正好把售后部分退款多退 1 分钱的隐患揪了出来。",
+      act: [
+        ["agent", "F001 第 1 次代码审查（只读，核对调用方与提交顺序）"],
+        ["ai", "审查到提交 <code>9c11b37</code>：确认 T1 在改老代码前单独提交了基线单测；逐一核对调用方时发现 1 处严重隐患：" +
+          "<table><tr><th>严重程度</th><th>文件:行号</th><th>问题</th><th>违反哪条</th></tr>" +
+          "<tr><td>必须改</td><td>AfterSaleRefundService.java:134</td><td>部分退款仍按“整单优惠总额 × 商品原价占比”重算，未读取新的子项分摊实付字段；3 件均价商品叠满减券时尾差未对齐，全部退完会比整单实付多退 0.01 元</td><td>AC2 子项实付之和须与整单及退款口径严格一致</td></tr></table>" +
+          "<table><tr><th>AC</th><th>检查方式</th><th>结论</th></tr>" +
+          "<tr><td>AC1 / AC3</td><td>OrderCheckoutServiceTest（19 条）</td><td>符合</td></tr>" +
+          "<tr><td>AC2</td><td>下游 AfterSaleRefundService:134 存在 0.01 元退款超额</td><td>部分符合</td></tr>" +
+          "<tr><td>AC4</td><td>CheckoutModal.vue（标记为开发者试用时验证）</td><td>代码已就位，待试用</td></tr></table>"],
+        ["edit", "docs/features/F001-multi-coupon-checkout.md", { mod: ["docs/features/F001-multi-coupon-checkout.md"] }],
+        ["run", "git add -A && git commit -m \"docs: F001 第 1 次代码审查\"", [
+          ["[feat/F001 d307f55] docs: F001 第 1 次代码审查", { commit: true }],
+          " 1 file changed, 14 insertions(+)"
+        ]],
+        ["ai", "第 1 次审查发现 1 条必须改（售后部分退款尾差超额）。接着按 P11 逐条核实并修复。"]
+      ]
+    },
+    {
+      g: 2,
+      title: "核实并修复",
+      dirs: ["backend/src/", "backend/test/", "docs/features/"],
+      say: ["idle", "这一步不用你开口"],
+      lead: "AI 核实部分退款确实超退 0.01 元，先写复现测试确认失败，修完跑通后再做只读复审。",
+      note: "修复动到了业务服务，脚本判定不能免复审；复审只看新改动，同时并行跑全量单测。",
+      act: [
+        ["ai", "核实 <code>AfterSaleRefundService.java:134</code>：确实按原价比例重算退款额而非读取子项分摊实付。结论成立，新增 T4 修复（不改外部接口）。"],
+        ["edit", "docs/features/F001-multi-coupon-checkout.md", { mod: ["docs/features/F001-multi-coupon-checkout.md"] }],
+        ["run", "git add -A && git commit -m \"docs: F001 处理第 1 次审查，新增 T4\"", [
+          ["[feat/F001 e041a82] docs: F001 处理第 1 次审查，新增 T4", { commit: true }],
+          " 1 file changed, 2 insertions(+)"
+        ]],
+        ["edit", "backend/test/AfterSaleRefundServiceTest.java", { add: ["backend/test/AfterSaleRefundServiceTest.java"] }, "新建"],
+        ["run", "mvn -f backend/pom.xml test -Dtest=AfterSaleRefundServiceTest", [
+          "Tests run: 2, Failures: 1 — 3 件均摊满减券逐件全退合计 80.01，超出整单实付 80.00"
+        ]],
+        ["ai", "复现测试失败，确认存在 0.01 元超退。改为直接按子项分摊实付额计算可退上限并兜底校验。"],
+        ["edit", "backend/src/AfterSaleRefundService.java", { mod: ["backend/src/AfterSaleRefundService.java"] }],
+        ["run", "mvn -f backend/pom.xml test -Dtest=AfterSaleRefundServiceTest", [
+          "Tests run: 2, Failures: 0, Errors: 0 — BUILD SUCCESS"
+        ]],
+        ["edit", "docs/features/F001-multi-coupon-checkout.md", { mod: ["docs/features/F001-multi-coupon-checkout.md"] }],
+        ["run", "git add -A && git commit -m \"fix(refund): F001 T4 部分退款按子项分摊实付计算避免尾差超退\"", [
+          ["[feat/F001 41b9c60] fix(refund): F001 T4 部分退款按子项分摊实付计算避免尾差超退", { commit: true }],
+          " 3 files changed, 52 insertions(+), 6 deletions(-)"
+        ]],
+        ["run", "sh swf/bin/status.sh | grep -E '^(fix_scope|summary)'", [
+          "fix_scope: 含业务代码或配置（AfterSaleRefundService.java）",
+          ["summary: 阶段 E 功能开发｜F001（开发中），任务 4/4｜下一步：对 F001 做 P10 复审", null, "sum"]
+        ]],
+        ["agent", "F001 第 2 次代码审查（只读，只看 9c11b37 之后的改动）"],
+        ["run", "mvn -f backend/pom.xml test -Dtest='!OrderDbIntegrationTest,!OrderSummaryTest'", [
+          "Tests run: 38, Failures: 0, Errors: 0, Skipped: 0 — BUILD SUCCESS"
+        ]],
+        ["edit", "docs/features/F001-multi-coupon-checkout.md", { mod: ["docs/features/F001-multi-coupon-checkout.md"] }],
+        ["run", "git add -A && git commit -m \"docs: F001 第 2 次代码审查\"", [
+          ["[feat/F001 72a8d14] docs: F001 第 2 次代码审查", { commit: true }],
+          " 1 file changed, 9 insertions(+)"
+        ]],
+        ["ai", "第 2 次审查没有问题，且并行全量单测（38 条）全部通过。接着按 P12 做实际验证与验收报告。"]
+      ]
+    },
+    {
+      g: 2,
+      title: "验证与待试用清单",
+      dirs: ["docs/", "docs/features/"],
+      say: ["idle", "这一步不用你开口"],
+      lead: "AI 按 §4 选定层级跑完验证；前端 AC4 留给你试用核对，不提前勾选。",
+      note: "遇到意外失败会切 main 复跑分清新旧，验收报告里附带你的试用步骤。",
+      act: [
+        ["ai", "按 <code>project.md</code> §4 选定层级（单元测试，已排除 <code>OrderDbIntegrationTest</code>、<code>OrderSummaryTest</code>）：采用复审期间并行结果（提交 <code>41b9c60</code>，38/38 通过，之后未改代码）。<br>AC4 为“开发者试用时验证”，不在功能文件里提前勾 <code>[x]</code>，已在验证记录和验收报告写好测试环境核对步骤。"],
+        ["edit", "docs/features/F001-multi-coupon-checkout.md", { mod: ["docs/features/F001-multi-coupon-checkout.md"] }],
+        ["run", "git add -A && git commit -m \"docs: F001 实际验证与验收报告\"", [
+          ["[feat/F001 b9e3c02] docs: F001 实际验证与验收报告", { commit: true }],
+          " 1 file changed, 24 insertions(+), 3 deletions(-)"
+        ]],
+        ["ai", "实际验证第 1 次，全部通过（<b>AC4 待开发者试用时验证</b>）：" +
+          "<table><tr><th>AC</th><th>验证方式</th><th>结果</th></tr>" +
+          "<tr><td>AC1–AC3</td><td>单元测试（OrderCheckoutServiceTest + AfterSaleRefundServiceTest）</td><td>通过</td></tr>" +
+          "<tr><td>AC4</td><td>开发者试用时验证（结算弹窗多券勾选与分摊明细）</td><td>待试用核对</td></tr></table>"],
+        ["run", "sh swf/bin/approve.sh F001 --merge", [
+          "==== 待确认：试用通过，合并 F001 订单结算支持多券叠加与分摊计算 到 main（feat/F001，提交 b9e3c02）====",
+          "最近一次验收报告：",
+          "  ### 第 1 次验收报告（2026-12-02）",
+          "  - 完成内容：实现满减 + 运费券叠加与子项尾差归集分摊，修复售后部分退款 0.01 元超退隐患，更新结算弹窗分摊明细。",
+          "  - AC 结果：AC1–AC3 单测全部通过；AC4 待开发者在测试环境试用时验证。",
+          "  - 生产环境操作：无（按 §4 不允许访问生产环境）。",
+          "  - 审查结论：2 次审查；第 1 次发现售后退款尾差问题已写复现测试并修复，第 2 次无问题。",
+          "  - 待开发者试用验证：打开测试环境结算弹窗 → 同时勾选满减券与运费券 → 核对子项分摊明细与实付总额。",
+          "批准后：脚本把批准记录提交在 feat/F001 上，然后切回 main，git merge --no-ff feat/F001，把 backlog 中 F001 改为“已完成”并提交，删除 feat/F001",
+          "",
+          "版本码：8c2f419e"
+        ]],
+        ["ask", "请在测试环境核对 AC4 后回复：", [["1. 确认合并（试用通过，AC4 已验证，推荐）", ""], ["2. 试用发现问题（直接说明问题）", ""]], null]
+      ]
+    },
+    {
+      g: 2,
+      title: "试用并合并",
+      dirs: ["docs/", "docs/approvals/"],
+      say: ["say", "确认"],
+      lead: "你在测试环境核对完前端明细后回复<code>确认</code>，AI 合回 <code>main</code> 并清理分支。",
+      note: "后续修老代码 bug 或做重构，随时告诉 AI 按 P15 追加登记即可。",
+      act: [
+        ["you", "确认"],
+        ["run", "sh swf/bin/approve.sh F001 --merge --chat 8c2f419e \"确认\"", [
+          ["已批准并提交：approve: F001 试用通过，批准合并", { commit: true }],
+          ["下一步：已合并到 main（merge --no-ff），F001 已标为“已完成”，feat/F001 已删除：按 sh swf/bin/status.sh 继续", { st: { branch: "main" } }]
+        ], null, { mod: ["docs/approvals/F001.md", "docs/backlog.md"] }],
+        ["run", "sh swf/bin/status.sh | tail -n 1", [
+          ["summary: 阶段 E 功能开发｜功能 1/2 已完成｜F002 修复既有 OrderSummaryTest 单测失败（未开始）｜下一步：起草 F002 功能文件", null, "sum"]
+        ]],
+        ["ai", "F001 已合并回 <code>main</code>（保留完整分支记录），状态标为“已完成”，<code>feat/F001</code> 已删除。<br>当前：功能 1/2 已完成 / 下一步：swf-3-feature（P5 起草 F002），或随时说新需求按 P15 追加登记。"]
+      ]
+    }
+  ];
+
+  var SCENARIOS = {
+    "new": {
+      id: "new",
+      project: "inventory-admin",
+      emptyHint: "先新建一个项目文件夹",
+      groups: ["准备", "规划", "开发一个功能"],
+      steps: NEW_STEPS
+    },
+    existing: {
+      id: "existing",
+      project: "order-portal",
+      emptyHint: "打开已有的项目仓库",
+      groups: ["准备", "按范围规划", "改老代码交付"],
+      steps: EXISTING_STEPS
+    }
+  };
+  var currentScenario = SCENARIOS["new"];
+  var GROUPS = currentScenario.groups;
+  var STEPS = currentScenario.steps;
 
   /* ================= 基础工具 ================= */
   var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -1208,12 +1731,13 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
     if (st.ver) { $("sbVer").textContent = st.ver; flash($("sbVer")); }
   }
   function openFolder(on) {
-    $("tbPath").innerHTML = on ? "~/projects/<b>inventory-admin</b>" : "AI 编程工具";
-    $("exH").innerHTML = icon("folder") + (on ? 'inventory-admin<span class="ex-tip' + (instant ? " hist" : "") + '">悬停查看用途</span>' : "<em>未打开文件夹</em>");
+    var proj = currentScenario.project;
+    $("tbPath").innerHTML = on ? "~/projects/<b>" + esc(proj) + "</b>" : "AI 编程工具";
+    $("exH").innerHTML = icon("folder") + (on ? esc(proj) + '<span class="ex-tip' + (instant ? " hist" : "") + '">悬停查看用途</span>' : "<em>未打开文件夹</em>");
     hideTip(true);
     tree.innerHTML = on ? '<div class="tree-empty" id="treeEmpty">空文件夹</div>' : "";
-    msgs.innerHTML = on ? '<div class="chat-empty" id="chatEmpty"><b>新会话</b>在 inventory-admin 里打开</div>'
-                        : '<div class="chat-empty" id="chatEmpty"><b>还没有打开文件夹</b>先新建一个项目文件夹</div>';
+    msgs.innerHTML = on ? '<div class="chat-empty" id="chatEmpty"><b>新会话</b>在 ' + esc(proj) + ' 里打开</div>'
+                        : '<div class="chat-empty" id="chatEmpty"><b>还没有打开文件夹</b>' + esc(currentScenario.emptyHint) + '</div>';
     if (on && !instant) { [$("exH"), $("chatEmpty"), $("treeEmpty")].forEach(function (e) { e.style.animation = "mIn .4s var(--ease-out) both"; }); flash($("sbBranch")); }
   }
   function focusDirs(list) {
@@ -1347,7 +1871,7 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
     },
     newchat: async function () {
       if (!instant) { msgs.style.transition = "opacity .2s ease"; msgs.style.opacity = "0"; await sleep(220); }
-      msgs.innerHTML = '<div class="chat-empty" id="chatEmpty"><b>新会话</b>在 inventory-admin 里打开</div>';
+      msgs.innerHTML = '<div class="chat-empty" id="chatEmpty"><b>新会话</b>在 ' + esc(currentScenario.project) + ' 里打开</div>';
       msgs.scrollTop = 0;
       if (!instant) { msgs.style.opacity = "1"; await sleep(700); }
     },
@@ -1433,21 +1957,53 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
 
   /* ================= 左栏 ================= */
   var stepsEl = $("toc"), bar = $("tocBar"), curEl = $("cur"), hintw = $("hintw");
+  var railCur = $("railCur"), railTot = $("railTot");
+  var modeBtns = [].slice.call(document.querySelectorAll(".mode-b"));
+  var items = [], groupsEl = [];
   function pad(n) { return String(n).padStart(2, "0"); }
-  stepsEl.insertAdjacentHTML("beforeend", GROUPS.map(function (name, gi) {
-    var idx = STEPS.map(function (s, i) { return s.g === gi ? i : -1; }).filter(function (i) { return i >= 0; });
-    return '<li class="toc-g"><button class="toc-gh" type="button" data-first="' + idx[0] + '"><b>' + esc(name) + "</b><span>" +
-      pad(idx[0] + 1) + "–" + pad(idx[idx.length - 1] + 1) + '</span></button><div class="toc-sub"><ol>' +
-      idx.map(function (i) {
-        return '<li class="toc-i"><button type="button"><span class="tn">' + pad(i + 1) + "</span><span>" + esc(STEPS[i].title) + '</span><span class="nx">下一步</span></button></li>';
-      }).join("") + "</ol></div></li>";
-  }).join(""));
-  var items = [].slice.call(stepsEl.querySelectorAll(".toc-i"));
-  var groupsEl = [].slice.call(stepsEl.querySelectorAll(".toc-g"));
-  groupsEl.forEach(function (g) {
-    var b = g.querySelector(".toc-gh");
-    b.addEventListener("click", function () { var f = Number(b.dataset.first); if (STEPS[cur].g !== STEPS[f].g) goTo(f); });
-  });
+  function buildToc() {
+    [].forEach.call(stepsEl.querySelectorAll(".toc-g"), function (el) { el.remove(); });
+    stepsEl.insertAdjacentHTML("beforeend", GROUPS.map(function (name, gi) {
+      var idx = STEPS.map(function (s, i) { return s.g === gi ? i : -1; }).filter(function (i) { return i >= 0; });
+      return '<li class="toc-g"><button class="toc-gh" type="button" data-first="' + idx[0] + '"><b>' + esc(name) + "</b><span>" +
+        pad(idx[0] + 1) + "–" + pad(idx[idx.length - 1] + 1) + '</span></button><div class="toc-sub"><ol>' +
+        idx.map(function (i) {
+          return '<li class="toc-i"><button type="button"><span class="tn">' + pad(i + 1) + "</span><span>" + esc(STEPS[i].title) + '</span><span class="nx">下一步</span></button></li>';
+        }).join("") + "</ol></div></li>";
+    }).join(""));
+    items = [].slice.call(stepsEl.querySelectorAll(".toc-i"));
+    groupsEl = [].slice.call(stepsEl.querySelectorAll(".toc-g"));
+    groupsEl.forEach(function (g) {
+      var b = g.querySelector(".toc-gh");
+      b.addEventListener("click", function () { var f = Number(b.dataset.first); if (STEPS[cur].g !== STEPS[f].g) goTo(f); });
+    });
+    items.forEach(function (li, i) { li.querySelector("button").addEventListener("click", function () { goTo(i); }); });
+    railTot.textContent = pad(STEPS.length);
+  }
+  function setMode(modeId, init) {
+    var next = SCENARIOS[modeId] || SCENARIOS["new"];
+    if (!init && next.id === currentScenario.id) return;
+    ++token;
+    stopClock();
+    currentScenario = next;
+    GROUPS = currentScenario.groups;
+    STEPS = currentScenario.steps;
+    modeBtns.forEach(function (b) {
+      var on = b.dataset.mode === currentScenario.id;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-selected", on ? "true" : "false");
+    });
+    cur = 0; shown = -1; running = false; finished = false;
+    curEl.innerHTML = "";
+    buildToc();
+    resetWin();
+    markSteps();
+    showCur(0, 1, true);
+    if (!init) {
+      if (history && history.replaceState) history.replaceState(null, "", currentScenario.id === "existing" ? "#existing" : location.pathname + location.search);
+      goTo(0, 1);
+    }
+  }
 
   function paneHTML(i) {
     var s = STEPS[i], doIt = s.say[0] === "do";
@@ -1571,6 +2127,7 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
     wbar.classList.add("zero");
     setProg(0); markSteps();
     $("tbStep").innerHTML = "第 <b>" + (i + 1) + "</b> 步，共 " + STEPS.length + " 步";
+    railCur.textContent = pad(i + 1);
     if (changed) showCur(i, dir, !curEl.firstChild);
     try {
       if (!seamless) {
@@ -1606,7 +2163,7 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
   }
 
   /* 滚轮：累计到一定距离切一步；切换后锁住，直到滚动停下且至少过了 650 毫秒，避免触控板惯性连跳 */
-  var acc = 0, locked = false, lastWheel = 0, lockAt = 0;
+  var acc = 0, locked = false, lastWheel = 0, lockAt = 0, lastChatScroll = 0;
   var wide = window.matchMedia ? matchMedia("(min-width: 961px)") : { matches: true };
   function lock() {
     locked = true; lockAt = performance.now();
@@ -1617,18 +2174,20 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
   }
   window.addEventListener("wheel", function (e) {
     if (!wide.matches) return;
-    if (e.target.closest && e.target.closest(".chat")) {
-      var canScroll = msgs.scrollHeight > msgs.clientHeight + 2;
-      if (!canScroll) {
-        showChatToast("对话区内滚轮只翻看消息 · 移出对话区滚轮或点右侧箭头切步");
-      } else if (e.deltaY > 0 && msgs.scrollTop + msgs.clientHeight >= msgs.scrollHeight - 2) {
-        showChatToast("已翻到对话底部 · 移出对话区滚轮或点右侧 ↓ 切到下一步");
-      } else if (e.deltaY < 0 && msgs.scrollTop <= 1) {
-        showChatToast("已翻到对话顶部 · 移出对话区滚轮或点右侧 ↑ 回到上一步");
-      } else {
+    var inChat = !!(e.target.closest && e.target.closest(".chat"));
+    if (inChat) {
+      var canDown = e.deltaY > 0 && msgs.scrollTop + msgs.clientHeight < msgs.scrollHeight - 2;
+      var canUp = e.deltaY < 0 && msgs.scrollTop > 1;
+      if (canDown || canUp) {
+        acc = 0;
+        lastChatScroll = performance.now();
         hideChatToast();
+        return;
       }
-      return;
+      if (performance.now() - lastChatScroll < 260) {
+        e.preventDefault();
+        return;
+      }
     }
     var t = e.target.closest && e.target.closest(".tree");
     if (t && ((e.deltaY > 0 && t.scrollTop + t.clientHeight < t.scrollHeight - 1) || (e.deltaY < 0 && t.scrollTop > 0))) return;
@@ -1639,6 +2198,13 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
     if (Math.abs(acc) < 40) return;
     var dir = acc > 0 ? 1 : -1;
     acc = 0;
+    if (cur + dir < 0 || cur + dir >= STEPS.length) {
+      nudge(dir);
+      if (inChat) showChatToast(dir > 0 ? "已经是最后一步了" : "已经是第一步了");
+      lock();
+      return;
+    }
+    hideChatToast();
     hintw.classList.add("used");
     step(dir);
     lock();
@@ -1651,12 +2217,12 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
   });
   btnPrev.addEventListener("click", function () { step(-1); });
   btnNext.addEventListener("click", function () { step(1); });
-  items.forEach(function (li, i) { li.querySelector("button").addEventListener("click", function () { goTo(i); }); });
+  modeBtns.forEach(function (b) { b.addEventListener("click", function () { setMode(b.dataset.mode); }); });
   window.addEventListener("resize", function () { markSteps(); syncChatScroll(); });
 
-  resetWin();
-  markSteps();
-  showCur(0, 1, true);
+  var initMode = location.hash === "#existing" ? "existing" : "new";
+  setMode(initMode, true);
+  railCur.textContent = "01";
   setTimeout(function () { goTo(0); }, reduce ? 0 : 500);
 })();
 </script>

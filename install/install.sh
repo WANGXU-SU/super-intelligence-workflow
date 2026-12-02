@@ -1,6 +1,7 @@
 #!/bin/sh
 # SWF 安装 / 升级脚本（幂等）：把 template/ 复制进目标项目，并按需分发 skills/。
-# 用法：sh install/install.sh <目标项目目录> [--tools claude,codex,cursor,gemini,copilot] [--force]
+# 用法：sh install/install.sh <目标项目目录> [--tools claude,codex,cursor,gemini,copilot] [--forward claude,gemini|none] [--force]
+#         --forward 只为在用的工具生成转发文件（claude → .claude/CLAUDE.md，gemini → .gemini/settings.json），不加时两个都生成；Codex、Cursor、Copilot 直接读 AGENTS.md
 #       sh install/install.sh --user [--link] [--tools all|claude,codex,gemini,cursor,copilot]
 #         用户级安装 Skill；未指定 --tools 时在终端中交互选择（可选全部），非交互环境默认全部。--link 改为链接到本仓库 skills/，之后改仓库即对所有工具生效；
 #         不加 --link 时复制，并在 swf-1-session/swf-dist/ 附带发布包供自动接入项目。
@@ -11,6 +12,7 @@ set -eu
 SRC=$(cd "$(dirname "$0")/.." && pwd -P)
 TARGET=""
 TOOLS=""
+FORWARD=""
 FORCE=0
 USER_MODE=0
 LINK=0
@@ -54,12 +56,16 @@ while [ $# -gt 0 ]; do
       [ $# -ge 2 ] || { printf '[install] --tools 后面要跟工具名，如 --tools claude,codex（支持 claude,codex,gemini,cursor,copilot,all）\n' >&2; exit 2; }
       TOOLS="$2"; shift 2 ;;
     --tools=*) TOOLS="${1#--tools=}"; shift ;;
+    --forward)
+      [ $# -ge 2 ] || { printf '[install] --forward 后面要跟工具名，如 --forward claude（支持 claude,gemini,none,all）\n' >&2; exit 2; }
+      FORWARD="$2"; shift 2 ;;
+    --forward=*) FORWARD="${1#--forward=}"; shift ;;
     --force) FORCE=1; shift ;;
     --user) USER_MODE=1; shift ;;
     --link) LINK=1; shift ;;
     --uninstall) UNINSTALL=1; shift ;;
     --with-standards|--with-ui) shift ;;  # 旧版参数：init.sh 现在默认建好全部目录，传了也不影响
-    -h|--help) sed -n '2,7p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,8p' "$0"; exit 0 ;;
     *)
       if [ -z "$TARGET" ]; then TARGET="$1"; shift
       else printf '[install] 未知参数：%s\n' "$1" >&2; exit 2
@@ -67,6 +73,16 @@ while [ $# -gt 0 ]; do
       ;;
   esac
 done
+
+# 转发文件的工具名同样先检查；不加 --forward 或写 all 时两个都生成，none 都不生成
+case "${FORWARD:-all}" in all) FORWARD="claude,gemini" ;; none) FORWARD="" ;; esac
+for tool in $(printf '%s' "$FORWARD" | tr ',' ' '); do
+  case "$tool" in
+    claude|gemini) ;;
+    *) printf '[install] --forward 不认识：%s（支持 claude,gemini,none,all）\n' "$tool" >&2; exit 2 ;;
+  esac
+done
+fwd() { case ",$FORWARD," in *",$1,"*) return 0 ;; esac; return 1; }
 
 # 工具名在写入任何文件之前检查：认不出的直接停止（项目级原来只提示一句、照常安装，容易漏看）
 if [ -n "$TOOLS" ] && [ "$TOOLS" != "all" ]; then
@@ -254,6 +270,8 @@ else
   remove_path "$TARGET/swf"
 fi
 cp -R "$SRC/template/swf" "$TARGET/swf"
+# 给人看的流程说明与演示页留在 SWF 仓库，不放进每个项目（AI 不读；升级时随 swf/ 整体替换一并去掉）
+rm -f "$TARGET/swf/README.md" "$TARGET/swf/flow.html"
 printf '[install] 已安装 swf/（版本 %s）\n' "$(cat "$SRC/VERSION")"
 
 # 3. 入口文件：根目录只放 AGENTS.md，各工具的转发放在自己的目录里
@@ -271,6 +289,8 @@ ROOT_CLAUDE_FWD=""
 for f in CLAUDE.md GEMINI.md; do
   dst="$TARGET/$f"
   [ -f "$dst" ] || continue
+  # 不为该工具生成新转发文件时，旧文件保留不动（删了就没有地方加载 AGENTS.md）
+  if [ "$f" = CLAUDE.md ]; then fwd claude || continue; else fwd gemini || continue; fi
   if [ "$(LC_ALL=C tr -d '\r' < "$dst")" = "$OLD_FWD" ]; then
     rm -f "$dst"
     printf '[install] 已删除根目录的旧转发文件 %s（改由 %s 加载 AGENTS.md）\n' "$f" "$([ "$f" = CLAUDE.md ] && echo .claude/CLAUDE.md || echo .gemini/settings.json)"
@@ -283,6 +303,9 @@ for f in CLAUDE.md GEMINI.md; do
 done
 for f in AGENTS.md .claude/CLAUDE.md .gemini/settings.json; do
   [ "$f" != .claude/CLAUDE.md ] || [ -z "$ROOT_CLAUDE_FWD" ] || continue
+  # 只处理在用工具的转发文件：没选的不生成，已有的也不动
+  [ "$f" != .claude/CLAUDE.md ] || fwd claude || continue
+  [ "$f" != .gemini/settings.json ] || fwd gemini || continue
   dst="$TARGET/$f"
   case "$f" in
     AGENTS.md) mark='Super Intelligence Workflow'; how='手动合并' ;;

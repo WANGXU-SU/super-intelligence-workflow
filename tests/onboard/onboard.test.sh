@@ -58,7 +58,13 @@ printf '0.0.0\n' > "$R/p1/swf/VERSION"
 expect_ok "未加 --upgrade 不改动 swf/" grep -qx '0.0.0' "$R/p1/swf/VERSION"
 # 模拟 0.13.0 之前的目录：脚本平铺在 swf/ 下，索引是 swf/guide.md
 mv "$R/p1/swf/bin/"* "$R/p1/swf/" && rmdir "$R/p1/swf/bin" && mv "$R/p1/swf/guide/README.md" "$R/p1/swf/guide.md"
+# 开发者删掉了用不到的 .gemini/：升级判断不出工具时也不重新生成，只更新已有的 .claude/CLAUDE.md
+rm -rf "$R/p1/.gemini" && echo old > "$R/p1/.claude/CLAUDE.md"
 run "$R/p1" --upgrade
+expect_ok "升级不重新生成开发者删掉的 .gemini/settings.json" test ! -e "$R/p1/.gemini"
+expect_ok "升级仍处理项目里已有的 .claude/CLAUDE.md" says "warn .claude/CLAUDE.md 已存在且未转发"
+expect_fail "升级不输出“没能判断当前用的 AI 工具”" says "warn 没能判断"
+cp "$ROOT/template/.claude/CLAUDE.md" "$R/p1/.claude/CLAUDE.md"
 expect_ok "加 --upgrade 后完成升级" says "installed $(cat "$ROOT/VERSION")"
 expect_fail "--upgrade 不输出首次接入的“停止本轮，1. 提交 / 2. 我先看看”" says "next 停止本轮"
 expect_ok "--upgrade 输出升级提交指引" says "next 已按开发者确认完成 SWF 升级"
@@ -102,7 +108,7 @@ newgit "$R/p5" && echo '# 团队约定' > "$R/p5/CLAUDE.md"
 run "$R/p5"
 expect_ok "根目录原 CLAUDE.md 保留" grep -qx '# 团队约定' "$R/p5/CLAUDE.md"
 expect_ok "照常生成 .claude/CLAUDE.md" grep -qF '@../AGENTS.md' "$R/p5/.claude/CLAUDE.md"
-expect_fail "根目录 CLAUDE.md 不影响时不给 warn" says "warn"
+expect_fail "根目录 CLAUDE.md 不影响时不给 warn" says "warn \.claude/CLAUDE.md"
 newgit "$R/p5b" && mkdir -p "$R/p5b/.claude" && echo '# 团队约定' > "$R/p5b/.claude/CLAUDE.md"
 run "$R/p5b"
 expect_ok "已有未转发的 .claude/CLAUDE.md 时给出 warn" says "warn .claude/CLAUDE.md"
@@ -116,6 +122,42 @@ printf '%s\n\n@AGENTS.md\n' '本项目通用开发规范见 `AGENTS.md`，开始
 cp "$R/p5d/CLAUDE.md" "$R/p5d/GEMINI.md"
 run "$R/p5d"
 expect_ok "删掉旧版根目录转发文件时输出 removed 行" sh -c "grep -qx 'onboard: removed CLAUDE.md' '$R/out' && grep -qx 'onboard: removed GEMINI.md' '$R/out'"
+
+# 7b. 只为在用的 AI 工具生成转发文件：Claude Code（CLAUDECODE=1）只生成 .claude/，Gemini CLI（GEMINI_CLI=1）只生成 .gemini/；
+#     判断不出时两个都生成并提示；给人看的 swf/README.md、swf/flow.html 不放进项目
+newgit "$R/p7a"
+(CLAUDECODE=1; export CLAUDECODE; run "$R/p7a")
+expect_ok "Claude Code 里接入生成 .claude/CLAUDE.md 与 .claude/settings.json" test -f "$R/p7a/.claude/CLAUDE.md" -a -f "$R/p7a/.claude/settings.json"
+expect_ok "Claude Code 里接入不生成 .gemini/" test ! -e "$R/p7a/.gemini"
+expect_fail "Claude Code 里接入不提示判断不出工具" says "warn 没能判断"
+newgit "$R/p7b"
+(GEMINI_CLI=1; export GEMINI_CLI; run "$R/p7b")
+expect_ok "Gemini CLI 里接入只生成 .gemini/settings.json" test -f "$R/p7b/.gemini/settings.json" -a ! -e "$R/p7b/.claude"
+newgit "$R/p7d"
+(CODEX_THREAD_ID=test-thread; export CODEX_THREAD_ID; run "$R/p7d")
+expect_ok "Codex CLI（环境变量）里接入不生成转发文件" test ! -e "$R/p7d/.claude" -a ! -e "$R/p7d/.gemini"
+expect_fail "Codex CLI（环境变量）里接入不提示判断不出工具" says "warn 没能判断"
+newgit "$R/p7c"
+run "$R/p7c"
+expect_ok "判断不出工具时两个转发文件都生成" test -f "$R/p7c/.claude/CLAUDE.md" -a -f "$R/p7c/.gemini/settings.json"
+expect_ok "判断不出工具时提示用不到的可以删掉" says "warn 没能判断当前用的 AI 工具"
+expect_ok "接入的项目里没有给人看的 swf/README.md 与 swf/flow.html" test ! -e "$R/p7c/swf/README.md" -a ! -e "$R/p7c/swf/flow.html"
+# 7c. 没有环境变量时按 Skill 所在目录判断：几个工具共用的目录（~/.claude/skills、~/.agents/skills）判断不出，两个都生成并提示；
+#     只有 Codex 读的目录不生成转发文件
+for d in .claude/skills .agents/skills .codex/skills; do
+  mkdir -p "$R/sk/$d" && cp -R "$ROOT/skills/swf-1-session" "$R/sk/$d/"
+done
+skrun() { (cd "$2" && SWF_HOME="$ROOT" sh "$R/sk/$1/swf-1-session/scripts/onboard.sh") > "$R/out" 2>/dev/null; }
+for d in .claude/skills .agents/skills; do
+  newgit "$R/p7-$d"
+  skrun "$d" "$R/p7-$d"
+  expect_ok "从共用目录 $d 运行时两个转发文件都生成" test -f "$R/p7-$d/.claude/CLAUDE.md" -a -f "$R/p7-$d/.gemini/settings.json"
+  expect_ok "从共用目录 $d 运行时提示判断不出工具" says "warn 没能判断当前用的 AI 工具"
+done
+newgit "$R/p7-codex"
+skrun .codex/skills "$R/p7-codex"
+expect_ok "从 Codex 的目录运行时不生成转发文件" test ! -e "$R/p7-codex/.claude/CLAUDE.md" -a ! -e "$R/p7-codex/.gemini"
+expect_fail "从 Codex 的目录运行时不提示判断不出工具" says "warn 没能判断"
 
 # 8. SWF 发布仓库本身、用户主目录：拒绝
 newgit "$R/p6" && mkdir -p "$R/p6/template/swf" "$R/p6/install" && : > "$R/p6/install/install.sh"

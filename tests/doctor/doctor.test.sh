@@ -83,6 +83,19 @@ printf '{}\n' > .gemini/settings.json
 doc
 expect_ok ".gemini/settings.json 没加载 AGENTS.md 时提醒" says "warn  .gemini/settings.json 没有加载 AGENTS.md"
 git checkout -q -- .gemini/settings.json
+# 转发文件只为在用的工具生成：不在 Gemini CLI 里运行时缺 .gemini/ 不提醒，在 Gemini CLI 里运行才提醒
+mv .gemini "$R/.gemini.bak"
+doc
+expect_fail "不用 Gemini CLI 时缺 .gemini/settings.json 不提醒" grep -q "缺少 .gemini" "$R/.doc"
+GEMINI_CLI=1 HOME="$R/.home" sh swf/bin/doctor.sh > "$R/.doc" 2>&1
+expect_ok "在 Gemini CLI 里运行且缺 .gemini/settings.json 时提醒" says "warn  缺少 .gemini/settings.json"
+mv "$R/.gemini.bak" .gemini
+mv .claude/CLAUDE.md "$R/.claude-md.bak"
+doc
+expect_fail "不用 Claude Code 时缺 .claude/CLAUDE.md 不提醒" grep -q "缺少 .claude/CLAUDE.md" "$R/.doc"
+CLAUDECODE=1 HOME="$R/.home" sh swf/bin/doctor.sh > "$R/.doc" 2>&1
+expect_ok "在 Claude Code 里运行且缺 .claude/CLAUDE.md 时提醒" says "warn  缺少 .claude/CLAUDE.md"
+mv "$R/.claude-md.bak" .claude/CLAUDE.md
 
 # project.md §4 引用的脚本必须存在（否则实际验证容易私自替换命令）
 [ -f docs/project.md ] && cp docs/project.md "$R/.project.bak"
@@ -93,10 +106,25 @@ expect_fail "不检查 §4 以外章节引用的脚本" grep -q "not-in-section4
 printf 'echo\n' > scripts/smoke-test.ps1; printf 'echo\n' > scripts/start.sh
 doc
 expect_ok "§4 引用的脚本都存在时通过" says "ok    docs/project.md §4 引用的脚本都存在"
-expect_ok "§4 有启动一行时通过" says "ok    docs/project.md §4 有一键启动命令"
-printf '# 技术方案\n\n状态：已确认\n\n## 4. 启动与验证命令\n- 快速验证：`mvn -q test-compile`\n- **前端开发服务**：启动 Vite `npm run dev`\n\n## 5. 项目红线\n' > docs/project.md
-doc
-expect_ok "§4 没有一键启动命令时提醒" says "warn  docs/project.md §4 没有“启动”一行（一键启动整个系统的命令）→ 在脚手架功能（或补齐验证命令的功能）中补上并写进 §4，实际验证要按它启动系统"
+expect_ok "§4 有启动一行时通过" says "ok    docs/project.md §4 写了启动方式"
+s4() { printf '# 技术方案\n\n状态：已确认\n\n## 4. 启动与验证命令\n- 快速验证：`mvn -q test-compile`\n%s\n\n## 5. 项目红线\n' "$1" > docs/project.md; doc; }
+s4 '- **前端开发服务**：启动 Vite `npm run dev`'
+expect_ok "§4 没有“启动”一行时提醒" says "warn  docs/project.md §4 没有“启动”一行"
+s4 '- 测试层级：单元测试（必选）；冒烟测试：不做
+- 冒烟测试：不做'
+expect_ok "§4 没选冒烟测试时不要求启动方式" says "ok    docs/project.md §4 没选冒烟测试，不要求启动方式"
+expect_fail "§4 没选冒烟测试时不提醒缺启动" says "warn  docs/project.md §4 没有“启动”一行"
+s4 '- **冒烟测试：** 不做'
+expect_ok "冒号写在加粗里的“冒烟测试：不做”也认" says "ok    docs/project.md §4 没选冒烟测试"
+s4 '* 冒烟测试：`不做`'
+expect_ok "用 * 列表、反引号包住的“不做”也认" says "ok    docs/project.md §4 没选冒烟测试"
+s4 '- 冒烟测试：`sh scripts/smoke.sh`（对测试环境跑）
+- 启动：不要求'
+expect_ok "选了冒烟测试、启动却写“不要求”时提醒" says "warn  docs/project.md §4 选了冒烟测试，“启动”却写“不要求”"
+expect_fail "启动写“不要求”不当作有启动方式" says "ok    docs/project.md §4 写了启动方式"
+s4 '- 冒烟测试：对测试环境跑
+- **启动：** 测试环境 https://test.example.com，合并到 develop 后由 CI 部署'
+expect_ok "对测试环境跑冒烟测试、启动写测试环境时通过" says "ok    docs/project.md §4 写了启动方式"
 rm -f scripts/smoke-test.ps1 scripts/start.sh
 if [ -f "$R/.project.bak" ]; then mv "$R/.project.bak" docs/project.md; else rm -f docs/project.md; fi
 

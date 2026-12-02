@@ -15,6 +15,19 @@ expect_ok "输出工作流版本" has "swf_version: $(cat "$ROOT/VERSION")"
 expect_ok "无材料时为阶段 A" has "stage: A 准备材料"
 expect_ok "阶段 A 下一步为 swf-2-plan P1" next swf-2-plan P1
 expect_ok "阶段 A 输出一行进度" sh -c "sh swf/bin/status.sh | grep -q '^summary: 阶段 A 准备材料｜'"
+expect_fail "只有 SWF 接入文件时不算已有项目" sh -c "sh swf/bin/status.sh | grep -q '^existing_project:'"
+# install.sh --tools 装进项目的 Skill 目录也算接入文件
+mkdir -p .agents/skills/swf-x .cursor/skills/swf-x .github/skills/swf-x
+for d in .agents .cursor .github; do echo x > "$d/skills/swf-x/SKILL.md"; done
+git add .agents .cursor .github && git commit -q -m "chore: 项目级 Skill" >/dev/null 2>&1
+expect_fail "项目级 Skill 目录不算业务代码" sh -c "sh swf/bin/status.sh | grep -q '^existing_project:'"
+git rm -q -r .agents .cursor .github && git commit -q -m "移除项目级 Skill" >/dev/null 2>&1
+# 已有项目：接入前已有业务代码时，提醒开发者说要做什么、先按 P1 登记，不直接改代码
+mkdir -p src && echo 'class A {}' > src/A.java && git add src/A.java && git commit -q -m "历史代码" >/dev/null 2>&1
+expect_ok "仓库已有业务代码时标为已有项目" has "existing_project: 是（接入前已有业务代码）"
+expect_ok "已有项目阶段 A 仍走 P1" next swf-2-plan P1
+expect_ok "已有项目提示先登记、不直接改代码" sh -c "sh swf/bin/status.sh | grep -q '^next_hint: 已有项目：.*不直接改代码'"
+git rm -q -r src && git commit -q -m "移除历史代码" >/dev/null 2>&1
 
 mkdir -p docs/inputs/ui/exact && echo png > docs/inputs/ui/exact/F001-login.png
 expect_ok "深层设计图计入需求材料" has "stage: B 梳理需求"
@@ -172,6 +185,9 @@ expect_ok "“全部通过”不是结论本身时不出报告" next swf-5-deliv
 feat_file "$P2"'\n- 实际验证：第 1 次，全部通过（AC1 开发者接受为遗留）'
 git commit --no-verify -q -am "docs: F003 第 1 次实际验证通过" || abort "feat 提交失败"
 expect_ok "全部通过（含接受的遗留）时下一步为 P13" next swf-5-deliver P13
+feat_file "$P2"'\n- 实际验证：第 1 次，全部通过（AC1 待开发者试用时验证）'
+git commit --no-verify -q -am "docs: F003 第 1 次实际验证通过，AC1 待试用" || abort "feat 提交失败"
+expect_ok "全部通过（ACx 待开发者试用时验证）时下一步为 P13" next swf-5-deliver P13
 
 # 合并前试用发现问题：登记“试用反馈：”后，下一步为拟定修复任务
 feat_file "$P2"'\n- 实际验证：第 1 次，全部通过\n- 验收报告：已提交，等待开发者确认\n- 试用反馈：第 1 次，导出缺表头'

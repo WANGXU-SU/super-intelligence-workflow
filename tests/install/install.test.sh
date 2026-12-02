@@ -130,6 +130,21 @@ expect_ok "旧版根目录转发文件被删掉" test ! -e "$P3B/CLAUDE.md" -a !
 expect_ok "旧版项目升级后生成 .claude/CLAUDE.md 与 .gemini/settings.json" test -f "$P3B/.claude/CLAUDE.md" -a -f "$P3B/.gemini/settings.json"
 inst "$P3"
 expect_ok "已接入项目重复安装（升级）照常替换 swf/" test -f "$P3/swf/bin/status.sh" -a ! -e "$P3/swf.swf-bak"
+expect_ok "给人看的 swf/README.md、swf/flow.html 不放进项目" test ! -e "$P3/swf/README.md" -a ! -e "$P3/swf/flow.html"
+
+# 7b. --forward：只为在用的工具生成转发文件；没选的不生成，已有的也不删
+P7="$R/p7"; mkdir -p "$P7" && (cd "$P7" && git init -q -b main)
+inst "$P7" --forward claude
+expect_ok "--forward claude 只生成 .claude/CLAUDE.md 与 .claude/settings.json" test -f "$P7/.claude/CLAUDE.md" -a -f "$P7/.claude/settings.json" -a ! -e "$P7/.gemini"
+P7B="$R/p7b"; mkdir -p "$P7B" && (cd "$P7B" && git init -q -b main)
+inst "$P7B" --forward gemini
+expect_ok "--forward gemini 只生成 .gemini/settings.json，不生成 .claude/" test -f "$P7B/.gemini/settings.json" -a ! -e "$P7B/.claude"
+P7C="$R/p7c"; mkdir -p "$P7C" && (cd "$P7C" && git init -q -b main)
+inst "$P7C" --forward none
+expect_ok "--forward none 两个转发文件都不生成" test ! -e "$P7C/.claude" -a ! -e "$P7C/.gemini" -a -f "$P7C/AGENTS.md"
+inst "$P3" --forward claude
+expect_ok "升级时没选的工具已有的转发文件不删" test -f "$P3/.gemini/settings.json"
+expect_fail "--forward 写错工具名时停止" inst "$P7C" --forward vscode
 
 # 8. 目标目录检查：不是 Git 仓库且非空时停止，空目录可以安装
 mkdir -p "$R/p4" && echo keep > "$R/p4/notes.txt"
