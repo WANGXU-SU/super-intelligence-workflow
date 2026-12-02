@@ -7,7 +7,7 @@
 - **开发者只做决定**：需要确认的地方由 AI 逐题询问，每题附推荐答案；修改文件、提交代码都由 AI 完成。
 - **多种工具通用**：Claude Code、Codex、Cursor、Gemini CLI、Copilot CLI 都能用；不支持 Skill 的工具可以复制提示词使用。
 
-流程的详细说明与图解见 [template/swf/README.md](template/swf/README.md)；想直观看一个功能怎么走、每一步谁做什么，用浏览器打开 [template/swf/flow.html](template/swf/flow.html)（可点击的流程图与逐步说明，接入的项目里在 `swf/flow.html`）。
+流程的详细说明与图解见 [template/swf/README.md](template/swf/README.md)；想直观看一个功能怎么走、每一步谁做什么，用浏览器打开 [template/swf/flow.html](template/swf/flow.html)（从空文件夹到第一个功能合并回 main 的分步动画，点击或滚动鼠标切换步骤，悬停文件查看用途；接入的项目里在 `swf/flow.html`）。
 
 ## 快速开始
 
