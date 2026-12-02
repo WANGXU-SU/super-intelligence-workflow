@@ -118,6 +118,15 @@ vocab '- 验收报告：已提交，等待开发者确认'
 printf '\n## 验收报告\n### 第 1 次验收报告\n- 全部通过\n' >> "$FF" && git add "$FF"
 expect_ok "验收报告写在“## 验收报告”节下放行" git commit -q -m "docs: F001 验收报告"
 git reset -q --hard HEAD~1
+# 追加“代码审查：”进度行时，“## 审查记录”一节不能为空（同上，防误写到文件末尾）
+FE=docs/features/F001-e.md
+printf '# F001 戊\n\n## 任务\n- [x] T1 实现（覆盖 AC1；验证：单测）\n\n## 进度\n- 任务：T1 完成\n\n## 审查记录\n（代码审查时追加问题表与“AC 核对”表）\n\n## 变更记录\n' > "$FE" && git add "$FE" && git commit -q -m "docs: F001 戊" || abort "提交失败"
+after_line '- 任务：T1 完成' '- 代码审查：第 1 次，没有问题' "$FE" && printf '\n### 第 1 次审查\n没有问题。\n' >> "$FE" && git add "$FE"
+expect_fail "审查记录误写进变更记录（## 审查记录为空）被拒" git commit -q -m "docs: F001 第 1 次代码审查"
+git reset -q --hard
+after_line '- 任务：T1 完成' '- 代码审查：第 1 次，没有问题' "$FE" && after_line '（代码审查时追加' '### 第 1 次审查' "$FE" && git add "$FE"
+expect_ok "审查记录写在“## 审查记录”节下放行" git commit -q -m "docs: F001 第 1 次代码审查"
+git reset -q --hard HEAD~2
 for good in '- 代码审查：第 2 次，有 1 条必须改、2 条建议改' '- 实际验证：第 2 次，全部通过（AC1 开发者接受为遗留）' '- 实际验证：第 2 次，AC1 无法验证（缺测试数据），等待开发者决定' '- 已处理审查：第 2 次，已修复（免复审：只改了注释）'; do
   vocab "$good"
   expect_ok "固定写法的进度行放行：$good" git commit -q -m "docs: F001 进度"

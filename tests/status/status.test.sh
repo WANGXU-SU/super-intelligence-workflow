@@ -206,6 +206,9 @@ expect_ok "内容不变的 rebase 不算撤回的记录" has "dropped_records: �
 echo feat > clash.txt && git add clash.txt && git commit --no-verify -q -m "feat: F003 clash" || abort "feat 提交失败"
 printf -- '- 代码审查：第 9 次，没有问题\n' >> "$FF" && git commit --no-verify -q -am "docs: F003 第 9 次代码审查" || abort "feat 提交失败"
 expect_ok "审查之后没有改动时 code_after_review 为无" has "code_after_review: 无"
+printf '# 升级\n' >> swf/README.md && git add swf/README.md && git commit --no-verify -q -m "chore: 升级 SWF" || abort "feat 提交失败"
+expect_ok "审查之后只改了 SWF 框架文件（swf/）不算审查之后的改动" has "code_after_review: 无"
+git reset -q --hard HEAD~1
 git checkout -q main && echo main > clash.txt && git add clash.txt && git commit --no-verify -q -m "chore: main 改 clash" || abort "main 提交失败"
 git checkout -q feat/F003
 BEFORE_MERGE=$(git rev-parse HEAD)
@@ -246,4 +249,7 @@ git rm -q --cached AGENTS.md
 expect_ok "SWF 接入文件未提交时下一步停在 swf-1-session（不进入后续步骤）" next swf-1-session -
 expect_ok "SWF 接入文件未提交时提示 1. 提交 / 2. 我先看看" sh -c "sh swf/bin/status.sh | grep -q '^next_hint: SWF 接入文件.*1\. 提交（推荐）/ 2\. 我先看看'"
 git reset -q HEAD -- AGENTS.md
+git rm -q --cached .gitattributes
+expect_ok ".gitattributes 未提交时同样停在 swf-1-session" next swf-1-session -
+git reset -q HEAD -- .gitattributes
 finish

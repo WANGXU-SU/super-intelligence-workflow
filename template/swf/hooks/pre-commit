@@ -219,15 +219,19 @@ $BAD_WORD
     已处理审查：第 N 次，新增 Tx… ｜ 第 N 次，无需改代码 ｜ 第 N 次，已修复（……免复审：理由）"
   fi
 
-  # 5.1c 追加“验收报告：”进度行时，“## 验收报告”一节须有非占位的实质内容（防把验收报告误写进其他节或文件末尾）
-  if [ "$IN_MERGE" -eq 0 ] && git diff --cached --no-color --no-ext-diff -U0 -- "$ffile" | LC_ALL=C tr -d '\r' | grep -q '^+- 验收报告：'; then
-    REP_BODY=$(printf '%s\n' "$NEW_CONTENT" | fsec 验收报告 | awk '
-      { l = $0; sub(/^[ \t]+/, "", l); sub(/[ \t]+$/, "", l) }
-      l == "" || l ~ /^（P13 时/ || l ~ /^（暂无）$/ { next }
-      { print }')
-    if [ -z "$REP_BODY" ]; then
-      fail "$ffile 追加了“验收报告：”进度行，但“## 验收报告”一节为空（或只有占位文字）→ 请把验收报告写进“## 验收报告”节下，不要写到“## 变更记录”或其他节末尾"
-    fi
+  # 5.1c 追加“代码审查：”“实际验证：”“验收报告：”进度行时，对应一节须有非占位的实质内容（防把记录误写进其他节或文件末尾）
+  if [ "$IN_MERGE" -eq 0 ]; then
+    ADDED_PROG=$(git diff --cached --no-color --no-ext-diff -U0 -- "$ffile" | LC_ALL=C tr -d '\r' | sed -n 's/^+- \(代码审查\|实际验证\|验收报告\)：.*/\1/p' | sort -u)
+    for kind in $ADDED_PROG; do
+      case "$kind" in 代码审查) sname=审查记录 ;; 实际验证) sname=验证记录 ;; *) sname=验收报告 ;; esac
+      SEC_BODY=$(printf '%s\n' "$NEW_CONTENT" | fsec "$sname" | awk '
+        { l = $0; sub(/^[ \t]+/, "", l); sub(/[ \t]+$/, "", l) }
+        l == "" || l ~ /^（/ { next }
+        { print }')
+      if [ -z "$SEC_BODY" ]; then
+        fail "$ffile 追加了“$kind：”进度行，但“## $sname”一节为空（或只有占位文字）→ 请把内容写进“## $sname”节下，不要写到“## 变更记录”或其他节末尾"
+      fi
+    done
   fi
 
   # 5.2 记录只追加（AGENTS.md §1）：与上一次提交相比，原有的记录不能删除或改写。

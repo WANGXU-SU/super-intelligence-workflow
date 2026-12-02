@@ -220,7 +220,7 @@ expect_ok "批准过的功能从阻塞恢复为开发中放行" git commit -q -m
 
 # 对话确认与窗口批准用的功能 F003：在 main 上、backlog 为“待确认”（与 F004 同时进行中，只为测试，跳过钩子）
 F3=docs/features/F003-c.md
-printf '# F003 丙\n\n## 要做什么\n需求来源：第 5 章。导出报表。\n\n## 验收标准\n- [ ] AC1 点击导出后下载 xlsx 文件\n- [ ] AC2 没有数据时提示“暂无数据”\n\n## 方案\n- **导出接口**（ReportController）：生成 xlsx\n\n## 任务\n- [ ] T1 导出接口：先写测试再实现（覆盖 AC1、AC2；验证：单测）\n\n## 进度\n\n## 验收报告\n（P13 时追加，P12 全通过时同次提交）\n\n## 变更记录\n' > "$F3"
+printf '# F003 丙\n\n## 要做什么\n需求来源：第 5 章。导出报表。\n\n## 验收标准\n- [ ] AC1 点击导出后下载 xlsx 文件\n- [ ] AC2 没有数据时提示“暂无数据”\n\n## 方案\n- **导出接口**（ReportController）：生成 xlsx\n\n## 任务\n- [ ] T1 导出接口：先写测试再实现（覆盖 AC1、AC2；验证：单测）\n\n## 进度\n\n## 验证记录\n（实际验证时追加“第 N 次”，不覆盖旧节）\n\n## 验收报告\n（P13 时追加，P12 全通过时同次提交）\n\n## 审查记录\n（代码审查时追加问题表与“AC 核对”表）\n\n## 变更记录\n' > "$F3"
 printf '| F003 | 丙 | 待确认 | |\n' >> docs/backlog.md
 sedi 's/| F004 | 丁 | 开发中 |/| F004 | 丁 | 阻塞 |/' docs/backlog.md
 git add -A && git commit -q --no-verify -m "docs: F003 待确认" || abort "提交失败"
@@ -314,7 +314,7 @@ git add "$F3" && git commit --no-verify -q -m "docs: F003 报告写空占位" ||
 sh swf/bin/approve.sh F003 --merge > "$R/.ap" 2>&1; RC=$?
 expect_ok "验收报告一节只有占位文字时拒绝批准合并" sh -c "test $RC -eq 1 && grep -q '验收报告.*为空' '$R/.ap'"
 git reset -q --hard HEAD~1
-sedi 's/^- \[ \] T1/- [x] T1/; s/^（P13 时追加，P12 全通过时同次提交）$/### 第 1 次验收报告/' "$F3" && after_line '### 第 1 次验收报告' '- 全部通过' "$F3" && prog "$F3" "$REPORT_LINES"
+sedi 's/^- \[ \] T1/- [x] T1/; s/^（P13 时追加，P12 全通过时同次提交）$/### 第 1 次验收报告/; s/^（实际验证时追加“第 N 次”，不覆盖旧节）$/### 第 1 次验证/; s/^（代码审查时追加问题表与“AC 核对”表）$/### 第 1 次审查/' "$F3" && after_line '### 第 1 次验收报告' '- 全部通过' "$F3" && after_line '### 第 1 次验证' '- AC1、AC2 通过' "$F3" && after_line '### 第 1 次审查' '没有问题。' "$F3" && prog "$F3" "$REPORT_LINES"
 git add "$F3" && git commit -q -m "docs: F003 实际验证与验收报告" || abort "提交失败"
 # 批准合并前核对：验收报告之后又改了代码、还有未勾选的任务时拒绝（开发者看到的报告不对应要合并的代码）
 echo v2 > report.txt && git add report.txt && git commit -q -m "feat: F003 报告后又改代码" || abort "提交失败"

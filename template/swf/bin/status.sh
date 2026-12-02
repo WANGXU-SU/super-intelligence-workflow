@@ -20,7 +20,7 @@ BRANCH=$(git symbolic-ref --short HEAD 2>/dev/null || echo "DETACHED")
 # （如合并后改了 backlog 状态却没提交，下一步先提醒提交）
 eval "$(git -c core.quotepath=false status --porcelain 2>/dev/null | awk '
   { n++ }
-  $1 == "??" && ($NF == "AGENTS.md" || $NF ~ /^swf(\/|$)/) { swf_untracked = 1 }
+  $1 == "??" && ($NF == "AGENTS.md" || $NF == ".gitattributes" || $NF ~ /^swf(\/|$)/) { swf_untracked = 1 }
   $1 != "??" && ($NF == "docs/open-questions.md" || $NF == "docs/project.md" || $NF == "docs/backlog.md") { u = u (u == "" ? "" : " ") $NF }
   END { printf "DIRTY_COUNT=%d\nUNTRACKED_SWF=%d\nUNCOMMITTED_DOCS='\''%s'\''\n", n, swf_untracked + 0, u }')"
 HOOKS_PATH=$(git config core.hooksPath 2>/dev/null || echo "")
@@ -67,17 +67,19 @@ appr_from() {
 fp() { printf '%s\n' "$2" | sh swf/bin/approval-hash.sh "$1"; }
 APPROVE_CMD="sh swf/bin/approve.sh"
 
-# 功能分支在 <起点>..<分支> 之间自己改动的 docs/ 以外的内容：own_changes commits|files <起点> <分支>
+# 功能分支在 <起点>..<分支> 之间自己改动的 docs/ 与 SWF 框架文件以外的内容：own_changes commits|files <起点> <分支>
+#   SWF 框架文件（swf/、AGENTS.md、.claude/、.gemini/）是升级覆盖的通用文件，不算业务改动，不触发复审
+OWN_EXCL=':(exclude)docs :(exclude)swf :(exclude)AGENTS.md :(exclude).claude :(exclude).gemini'
 #   只看第一父提交链（合并 main 带进来的提交，如 P16 小修复，不算）；合并提交本身有改动时也算：
 #   git diff-tree --cc 只列出合并结果和每个父提交都不同的文件，即解决冲突时自己改的内容
 own_changes() {
   if [ "$1" = commits ]; then
-    git log --first-parent --no-merges --format=%h "$2..$3" -- . ':(exclude)docs' 2>/dev/null
+    git log --first-parent --no-merges --format=%h "$2..$3" -- . $OWN_EXCL 2>/dev/null
   else
-    git log --first-parent --no-merges --name-only --format= "$2..$3" -- . ':(exclude)docs' 2>/dev/null
+    git log --first-parent --no-merges --name-only --format= "$2..$3" -- . $OWN_EXCL 2>/dev/null
   fi
   for m in $(git rev-list --first-parent --merges "$2..$3" 2>/dev/null); do
-    mf=$(git diff-tree --cc --no-commit-id --name-only -r "$m" -- . ':(exclude)docs' 2>/dev/null)
+    mf=$(git diff-tree --cc --no-commit-id --name-only -r "$m" -- . $OWN_EXCL 2>/dev/null)
     [ -n "$mf" ] || continue
     if [ "$1" = commits ]; then git rev-parse --short "$m"; else printf '%s\n' "$mf"; fi
   done
@@ -493,7 +495,7 @@ EOF
                 printf 'approval: 已批准合并\n'
                 next_step swf-5-deliver P13 "开发者已批准合并 $FID：用 merge --no-ff 合回 main，标为“已完成”，删除功能分支"
               else
-                next_step swf-5-deliver P13 "等开发者试用 $FID：试用通过后先运行 $APPROVE_CMD $FID --merge 给开发者看摘要，确认后再用 --chat 记录批准并合并（分支保护加 --record-only）；发现问题走 P13 试用反馈"
+                next_step swf-5-deliver P13 "等开发者试用 $FID：验收报告提交的同一条回复里运行 $APPROVE_CMD $FID --merge 原样贴摘要与版本码，给出 1. 确认合并 / 2. 试用发现问题；开发者确认后用 --chat 记录批准并合并（分支保护加 --record-only）；发现问题走 P13 试用反馈"
               fi
               ;;
             "- 试用反馈："*) next_step swf-5-deliver P13 "为 $FID 的试用反馈逐条核实并拟定修复任务，请开发者确认（swf/prompts/P13.md）" ;;

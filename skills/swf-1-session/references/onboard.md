@@ -4,7 +4,7 @@
 
 - **`installed <版本>`**：告知“已自动接入 SWF（版本 x）”与生成的文件，给出编号选项（可弹窗）：`1. 提交（推荐）/ 2. 我先看看`。
   - **开发者选择前停止本轮，禁止提交也禁止继续 P1 或后续步骤**；选 `2` 同样停下，等开发者看完后再问是否提交。
-  - 选 `1`：只提交本次生成文件 `git add AGENTS.md .claude/CLAUDE.md .gemini/settings.json swf docs scripts .gitignore .gitattributes`（`init.sh` 新生成 `.claude/settings.json` 时一并加上），提交说明 `chore: 初始化工作流与项目目录`。
+  - 选 `1`：只提交本次生成文件 `git add AGENTS.md .claude/CLAUDE.md .gemini/settings.json swf docs scripts .gitignore .gitattributes`（`init.sh` 新生成 `.claude/settings.json` 时一并加上），提交说明 `chore: 初始化工作流与项目目录`；提交后重跑 `sh swf/bin/status.sh`，按其下一步接着做。
 - **`version-mismatch <项目版本> <发布包版本>`**：将后续 `change` 行整理成 3–5 条“升级后有什么不同”告知开发者，按 `upgrade-kind` 与 `branch` 给出编号选项（可弹窗）：
   - `branch main` 且 `patch`：`1. 升级并提交（推荐）/ 2. 暂不升级`；
   - `branch main` 且 `minor`/`major`：`1. 升级并提交（推荐，留意行为变化）/ 2. 暂不升级`；
