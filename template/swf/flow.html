@@ -8,23 +8,23 @@
 <script>document.documentElement.classList.add("js");</script>
 <style>
 :root {
-  --bg: #f7f7f4;
-  --win: #fdfdfb;
-  --side: #f7f7f3;
-  --ink: #16161a;
-  --ink-2: rgba(22, 22, 26, .66);
-  --ink-3: rgba(22, 22, 26, .46);
-  --ink-4: rgba(22, 22, 26, .24);
-  --line: rgba(22, 22, 26, .08);
-  --line-2: rgba(22, 22, 26, .13);
-  --tint: rgba(22, 22, 26, .045);
-  --tint-2: rgba(22, 22, 26, .08);
-  --accent: #3352cc;
-  --new: #17734b;
-  --new-bg: rgba(31, 138, 91, .1);
-  --mod: #9a6212;
-  --mod-bg: rgba(154, 98, 18, .12);
-  --shadow: 0 1px 1px rgba(16, 18, 27, .03), 0 6px 12px rgba(16, 18, 27, .04), 0 24px 48px rgba(16, 18, 27, .06), 0 60px 120px rgba(16, 18, 27, .08);
+  --bg: #f4f5f7;
+  --win: #ffffff;
+  --side: #f8f9fb;
+  --ink: #0f172a;
+  --ink-2: #475569;
+  --ink-3: #64748b;
+  --ink-4: #94a3b8;
+  --line: rgba(15, 23, 42, .07);
+  --line-2: rgba(15, 23, 42, .11);
+  --tint: rgba(15, 23, 42, .04);
+  --tint-2: rgba(15, 23, 42, .075);
+  --accent: #2563eb;
+  --accent-soft: rgba(37, 99, 235, .08);
+  --new: #15803d;
+  --new-bg: rgba(21, 128, 61, .08);
+  --mod: #b45309;
+  --mod-bg: rgba(180, 83, 9, .09);
   --sans: "Segoe UI", system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
   --mono: "Cascadia Mono", ui-monospace, "SF Mono", Menlo, Consolas, "Microsoft YaHei", monospace;
   --ease-out: cubic-bezier(.23, 1, .32, 1);
@@ -41,54 +41,55 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
 /* ---------- 整体：一屏，左边讲解，右边演示 ---------- */
 .stage {
   height: 100vh; min-height: 640px;
-  display: grid; grid-template-columns: minmax(420px, 30%) 1fr; gap: clamp(36px, 4vw, 84px);
-  padding: clamp(16px, 2.4vh, 32px) clamp(20px, 2.4vw, 44px) clamp(16px, 2.4vh, 32px) clamp(28px, 4vw, 80px);
+  display: grid; grid-template-columns: minmax(360px, 416px) 1fr; gap: clamp(24px, 2.4vw, 44px);
+  padding: clamp(16px, 2.2vh, 28px) clamp(16px, 2vw, 32px) clamp(16px, 2.2vh, 28px) clamp(24px, 2.6vw, 44px);
 }
 .side { display: flex; flex-direction: column; min-height: 0; padding-top: 2px; }
-.brand { flex: none; font-size: 14px; font-weight: 600; letter-spacing: .02em; }
+.brand { flex: none; display: flex; align-items: baseline; font-size: 14px; font-weight: 600; letter-spacing: .02em; }
 .brand span { margin-left: 10px; font-weight: 400; color: var(--ink-3); }
-.mid { flex: none; margin-top: 16px; }
+.mid { flex: none; margin-top: clamp(12px, 1.8vh, 20px); }
 
 /* 当前步骤：固定高度，无论哪一步文字长短，下方分割线和目录位置完全不动 */
-.cur { display: grid; height: 212px; align-content: start; overflow-y: auto; scrollbar-width: thin; }
+.cur { display: grid; height: clamp(188px, 21vh, 216px); align-content: start; overflow-y: auto; scrollbar-width: thin; }
 .pane { grid-area: 1 / 1; transition: opacity .45s ease .06s, transform .65s var(--ease-out) .06s; }
 .pane.pre { opacity: 0; transform: translateY(calc(var(--dir, 1) * 18px)); transition: none; }
 .pane.out { opacity: 0; transform: translateY(calc(var(--dir, 1) * -12px)); transition: opacity .16s ease, transform .22s ease; pointer-events: none; }
 .pane-h { display: flex; align-items: baseline; gap: 12px; }
 .num { font: 300 clamp(26px, 2vw, 32px)/1 "Segoe UI", var(--sans); letter-spacing: -.02em; color: var(--ink-4); font-variant-numeric: tabular-nums; }
-.pane h2 { margin: 0; font-size: clamp(22px, 1.65vw, 27px); line-height: 1.22; font-weight: 500; letter-spacing: -.015em; }
-.lead { margin: 12px 0 0; font-size: 14.5px; line-height: 1.68; color: var(--ink-2); }
+.pane h2 { margin: 0; font-size: clamp(22px, 1.55vw, 26px); line-height: 1.22; font-weight: 500; letter-spacing: -.015em; }
+.lead { margin: 10px 0 0; font-size: 14.5px; line-height: 1.64; color: var(--ink-2); }
 .lead code { background: rgba(22, 22, 26, .055); }
-.say { margin-top: 14px; min-height: 30px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.say { margin-top: 12px; min-height: 30px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .say-l { font-size: 13px; color: var(--ink-3); }
-.bub { display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px; border-radius: 12px 12px 4px 12px; background: var(--ink); color: #fff; font-size: 13px; line-height: 1.4; }
-.bub.do { border-radius: 9px; background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1px var(--line-2); }
+.bub { display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px; border-radius: 12px 12px 4px 12px; background: #1e293b; color: #fff; font-size: 13px; line-height: 1.4; }
+.bub.do { border-radius: 9px; background: var(--win); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line-2); }
 .bub.do .ic { width: 14px; height: 14px; color: var(--ink-3); }
-.note { margin: 12px 0 0; font-size: 13px; line-height: 1.62; color: var(--ink-3); }
+.note { margin: 10px 0 0; font-size: 13px; line-height: 1.58; color: var(--ink-3); }
 .replay { appearance: none; border: 0; background: none; padding: 0; margin-left: auto; align-self: center; display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--ink-3); cursor: pointer; opacity: 0; transform: translateY(2px); pointer-events: none; transition: opacity .25s ease, transform .3s var(--ease-out), color .15s ease; }
 .replay .ic { width: 13px; height: 13px; transition: transform .35s var(--ease-out); }
 .cur.fin .pane:not(.out) .replay { opacity: 1; transform: none; pointer-events: auto; transition-delay: .1s; }
 @media (hover: hover) and (pointer: fine) { .replay:hover { color: var(--ink); } .replay:hover .ic { transform: rotate(-45deg); } }
 
-/* 底部完整目录：三段 15 步全部展开，左边一条细线，深色短条滑到当前步骤并随进度填满 */
-.idx { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-top: 12px; padding-top: 14px; border-top: 1px solid var(--line); }
+/* 底部完整目录：三段 15 步全部展开，行高随视口自适应，1080p 下自然铺满不留大段空白 */
+.idx { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-top: clamp(10px, 1.4vh, 16px); padding-top: clamp(12px, 1.6vh, 18px); border-top: 1px solid var(--line); }
 .toc-wrap { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding-right: 4px; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
-.toc { position: relative; list-style: none; margin: 0; padding: 0 0 0 18px; }
+.toc { position: relative; list-style: none; margin: 0; padding: 0 0 0 16px; }
 .toc::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 1px; background: var(--line-2); }
-.toc-bar { position: absolute; left: -.5px; top: 0; width: 2px; height: 26px; border-radius: 2px; background: var(--line-2); overflow: hidden; transition: transform .45s var(--ease-out); }
-.toc-bar i { display: block; height: 100%; background: var(--ink); transform: scaleY(0); transform-origin: top; transition: transform .2s linear; }
-.toc-g + .toc-g { margin-top: 8px; }
-.toc-gh { appearance: none; border: 0; background: none; padding: 0; width: 100%; height: 22px; display: flex; align-items: center; gap: 10px; text-align: left; cursor: pointer; font-size: 12px; color: var(--ink-3); transition: color .25s ease; }
+.toc-bar { position: absolute; left: -.5px; top: 0; width: 2px; height: 30px; border-radius: 2px; background: var(--line-2); overflow: hidden; transition: transform .45s var(--ease-out); }
+.toc-bar i { display: block; height: 100%; background: var(--accent); transform: scaleY(0); transform-origin: top; transition: transform .2s linear; }
+.toc-g + .toc-g { margin-top: clamp(8px, 1.5vh, 18px); }
+.toc-gh { appearance: none; border: 0; background: none; padding: 0 8px; width: 100%; height: clamp(22px, 2.7vh, 30px); display: flex; align-items: center; gap: 10px; text-align: left; cursor: pointer; font-size: 12px; color: var(--ink-3); transition: color .25s ease; }
 .toc-gh b { font-weight: 600; color: var(--ink-3); letter-spacing: .02em; transition: color .25s ease; }
 .toc-g.open .toc-gh b { color: var(--ink); }
 @media (hover: hover) and (pointer: fine) { .toc-gh:hover b { color: var(--ink); } }
 .toc-sub > ol { list-style: none; margin: 0; padding: 0; }
-.toc-i button { appearance: none; border: 0; background: none; padding: 0; width: 100%; height: 26px; display: flex; align-items: center; gap: 12px; text-align: left; cursor: pointer; font-size: 13.5px; color: var(--ink-3); transition: color .25s ease; }
+.toc-i button { appearance: none; border: 0; background: none; padding: 0 10px 0 8px; width: 100%; height: clamp(26px, 3.25vh, 36px); border-radius: 7px; display: flex; align-items: center; gap: 12px; text-align: left; cursor: pointer; font-size: 14px; color: var(--ink-3); transition: color .2s ease, background-color .2s ease; }
 .tn { width: 20px; font: 400 12px/1 var(--mono); font-variant-numeric: tabular-nums; }
 .toc-i.done button { color: var(--ink-2); }
-.toc-i.on button { color: var(--ink); font-weight: 500; }
-@media (hover: hover) and (pointer: fine) { .toc-i button:hover { color: var(--ink); } }
-.nx { font-size: 12px; color: var(--accent); opacity: 0; transform: translateX(-6px); transition: opacity .25s ease, transform .35s var(--ease-out); }
+.toc-i.on button { color: var(--ink); font-weight: 500; background: var(--accent-soft); }
+.toc-i.on .tn { color: var(--accent); font-weight: 600; }
+@media (hover: hover) and (pointer: fine) { .toc-i button:hover { color: var(--ink); background: var(--tint); } .toc-i.on button:hover { background: var(--accent-soft); } }
+.nx { margin-left: auto; font-size: 12px; color: var(--accent); opacity: 0; transform: translateX(-6px); transition: opacity .25s ease, transform .35s var(--ease-out); }
 .toc-i.hint .nx { opacity: 1; transform: none; transition-delay: .25s; }
 .hintw { flex: none; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); display: inline-flex; align-items: center; gap: 10px; font-size: 12px; color: var(--ink-3); transition: opacity .4s ease; }
 .hintw.used { opacity: .55; }
@@ -99,38 +100,33 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
 
 /* ---------- 右边：演示窗口 ---------- */
 .main {
-  position: relative; min-height: 0; display: flex; border-radius: 22px; overflow: hidden;
-  padding: clamp(24px, 2.8vw, 52px);
-  background-color: #c4ced6;
-  background-image:
-    radial-gradient(36% 44% at 16% 20%, rgba(255, 233, 210, .95), rgba(255, 233, 210, 0) 70%),
-    radial-gradient(40% 48% at 80% 14%, rgba(212, 225, 241, .95), rgba(212, 225, 241, 0) 70%),
-    radial-gradient(46% 52% at 62% 82%, rgba(203, 214, 194, .9), rgba(203, 214, 194, 0) 72%),
-    radial-gradient(40% 46% at 10% 88%, rgba(226, 207, 223, .85), rgba(226, 207, 223, 0) 70%),
-    radial-gradient(30% 36% at 46% 46%, rgba(240, 238, 232, .7), rgba(240, 238, 232, 0) 70%),
-    linear-gradient(160deg, #e1e6ea, #c2cbd3);
-  background-size: 190% 190%; background-position: var(--pos, 0% 20%);
-  transition: background-position 1.6s var(--ease-out);
+  position: relative; min-height: 0; display: flex; align-items: stretch; gap: 14px;
 }
-.main::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .4; mix-blend-mode: soft-light;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .6 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
-.win { position: relative; z-index: 1; width: 100%; height: 100%; display: grid; grid-template-rows: 44px 1fr 30px; background: var(--win); border-radius: 12px; box-shadow: 0 0 0 1px rgba(22, 22, 26, .07), 0 2px 4px rgba(30, 40, 52, .05), 0 30px 70px -24px rgba(30, 40, 52, .38); overflow: hidden; }
+.win { position: relative; z-index: 1; flex: 1; min-width: 0; height: 100%; display: grid; grid-template-rows: 42px 1fr 30px; background: var(--win); border-radius: 14px; box-shadow: 0 0 0 1px var(--line-2), 0 1px 2px rgba(15, 23, 42, .04), 0 16px 40px -16px rgba(15, 23, 42, .12); overflow: hidden; }
 .tb { position: relative; display: flex; align-items: center; gap: 16px; padding: 0 16px; border-bottom: 1px solid var(--line); background: var(--side); }
 /* 窗口顶部的动画进度条：贴在标题栏底边，演示进行时从左往右走，演完停在满格，重播时淡出归零 */
 .wbar { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; pointer-events: none; }
-.wbar i { display: block; height: 100%; background: var(--ink); opacity: .8; transform: scaleX(0); transform-origin: left; transition: transform .2s linear, opacity .3s ease; }
-.wbar i.rest { opacity: .25; }
+.wbar i { display: block; height: 100%; background: var(--accent); opacity: .85; transform: scaleX(0); transform-origin: left; transition: transform .2s linear, opacity .3s ease; }
+.wbar i.rest { opacity: .22; }
 .wbar i.zero { opacity: 0; transition: opacity .25s ease; }
 .tb-step { margin-left: auto; font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
-.tb-step b { font-weight: 400; color: var(--ink-2); }
+.tb-step b { font-weight: 500; color: var(--ink-2); }
+/* 右侧边栏上下切换胶囊 */
+.rail { flex: none; align-self: center; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 5px; border-radius: 99px; background: var(--win); box-shadow: 0 0 0 1px var(--line-2), 0 4px 12px rgba(15, 23, 42, .06); }
+.rail-sep { width: 14px; height: 1px; background: var(--line-2); }
+.nav-btn { appearance: none; border: 0; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: transparent; color: var(--ink-2); cursor: pointer; transition: background-color .16s ease, color .16s ease, transform .16s var(--ease-out), opacity .16s ease; }
+.nav-btn .ic { width: 15px; height: 15px; stroke-width: 1.8; }
+.nav-btn.down .ic { transform: rotate(180deg); }
+.nav-btn:disabled { opacity: .28; cursor: default; pointer-events: none; }
+.nav-btn.ready { background: var(--accent); color: #fff; }
+@media (hover: hover) and (pointer: fine) { .nav-btn:hover { background: var(--tint-2); color: var(--ink); } .nav-btn.ready:hover { background: #1d4ed8; color: #fff; } }
+.nav-btn:active { transform: scale(.92); }
 .dots { display: flex; gap: 7px; }
-.dots i { width: 11px; height: 11px; border-radius: 50%; background: rgba(22, 22, 26, .12); }
+.dots i { width: 10px; height: 10px; border-radius: 50%; background: rgba(15, 23, 42, .12); }
 .tb-path { font: 400 13px/1 var(--mono); color: var(--ink-3); transition: color .4s ease; }
 .tb-path b { font-weight: 400; color: var(--ink-2); }
 
-.body { display: grid; grid-template-columns: 290px 1fr; min-height: 0; transition: opacity .4s ease, transform .6s var(--ease-out); }
-.body.out { opacity: 0; transform: translateY(calc(var(--dir, 1) * -14px)); transition: opacity .16s ease, transform .2s ease; }
-.body.pre { opacity: 0; transform: translateY(calc(var(--dir, 1) * 20px)); transition: none; }
+.body { display: grid; grid-template-columns: 290px 1fr; min-height: 0; }
 
 /* 文件树 */
 .ex { border-right: 1px solid var(--line); background: var(--side); display: grid; grid-template-rows: 42px 1fr; min-height: 0; }
@@ -148,17 +144,21 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
 @media (hover: hover) and (pointer: fine) { .row:hover { background: var(--tint); } .row.tipped:hover { background: var(--tint-2); } }
 .row .chev { width: 12px; height: 12px; color: var(--ink-3); transition: transform .25s var(--ease-out); }
 .row.open .chev { transform: rotate(90deg); }
-.row .ic.f { width: 15px; height: 15px; color: var(--ink-3); }
+.row .ic.f { width: 15px; height: 15px; color: var(--ink-3); transition: color .2s ease; }
 .row.dir .ic.f { color: var(--ink-2); }
-.row .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.row .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; transition: color .2s ease; }
 .row.ign, .row.ign .ic.f { color: var(--ink-4); }
 .row .bd { width: 14px; text-align: center; font-size: 11px; font-weight: 600; }
-.row.s-new .nm { color: var(--new); }
+.row.s-new { background: rgba(23, 115, 75, .06); }
+.row.s-new .nm, .row.s-new .ic.f { color: var(--new); }
 .row.s-new .bd::after { content: "U"; color: var(--new); }
+.row.s-mod { background: rgba(154, 98, 18, .07); }
 .row.s-mod::before { background: var(--mod-bg); }
-.row.s-mod .nm { color: var(--mod); }
+.row.s-mod .nm, .row.s-mod .ic.f { color: var(--mod); }
 .row.s-mod .bd::after { content: "M"; color: var(--mod); }
+.row.has-new .nm, .row.has-new .ic.f { color: var(--new); }
 .row.has-new .bd::after { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--new); vertical-align: 1px; }
+.row.has-mod .nm, .row.has-mod .ic.f { color: var(--mod); }
 .row.has-mod .bd::after { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--mod); vertical-align: 1px; }
 .row.in { animation: rowIn .45s var(--ease-out) both; }
 .row.in::before, .row.hl::before { animation: flash 1.8s ease-out; }
@@ -167,29 +167,34 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
 
 /* 对话 */
 .chat { display: grid; grid-template-rows: 1fr auto; min-height: 0; position: relative; }
+.chat-badge { position: absolute; top: 10px; right: 16px; z-index: 4; padding: 3px 9px; border-radius: 99px; background: rgba(253, 253, 251, .9); box-shadow: 0 0 0 1px var(--line-2); font-size: 11.5px; color: var(--ink-3); pointer-events: none; opacity: 0; transform: translateY(-2px); transition: opacity .2s ease, transform .2s var(--ease-out); }
+.chat.can-scroll:hover .chat-badge { opacity: 1; transform: none; }
+.chat-toast { position: absolute; left: 50%; bottom: 76px; z-index: 5; transform: translateX(-50%) translateY(6px); padding: 6px 13px; border-radius: 99px; background: rgba(28, 28, 33, .9); color: rgba(255, 255, 255, .94); font-size: 12px; line-height: 1.4; white-space: nowrap; box-shadow: 0 8px 24px rgba(16, 18, 27, .18); pointer-events: none; opacity: 0; transition: opacity .2s ease, transform .24s var(--ease-out); }
+.chat-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 .msgs { overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; padding: 24px clamp(24px, 3vw, 48px) 16px; display: flex; flex-direction: column; gap: 16px; }
 .msgs > * { flex: none; }
 .chat-empty { margin: auto; text-align: center; color: var(--ink-3); font-size: 13.5px; line-height: 1.8; }
 .chat-empty b { display: block; font-size: 16px; font-weight: 500; color: var(--ink-2); }
 .m { max-width: 720px; animation: mIn .28s var(--ease-out) both; }
+.hist, .hist * { animation: none !important; transition: none !important; }
 @keyframes mIn { from { opacity: 0; transform: translateY(5px); } }
 @keyframes youIn { from { opacity: 0; transform: translateY(4px) scale(.95); } }
 @keyframes pop { from { opacity: 0; transform: scale(.6); } }
-.m.you { animation-name: youIn; transform-origin: 100% 100%; align-self: flex-end; padding: 9px 14px; border-radius: 15px 15px 4px 15px; background: var(--ink); color: #fff; font-size: 14px; line-height: 1.55; }
+.m.you { animation-name: youIn; transform-origin: 100% 100%; align-self: flex-end; padding: 9px 14px; border-radius: 15px 15px 4px 15px; background: #1e293b; color: #fff; font-size: 14px; line-height: 1.55; }
 .m.ai { display: flex; gap: 11px; font-size: 14px; line-height: 1.7; }
-.av { width: 22px; height: 22px; flex: none; border-radius: 6px; display: grid; place-items: center; font-size: 10px; font-weight: 600; color: var(--ink-2); background: var(--tint-2); margin-top: 2px; }
+.av { width: 22px; height: 22px; flex: none; border-radius: 6px; display: grid; place-items: center; font-size: 10px; font-weight: 600; color: var(--accent); background: var(--accent-soft); margin-top: 2px; }
 .m.ai .tx { min-width: 0; }
 .m.ai p { margin: 0; }
 .m.ai table { border-collapse: collapse; margin: 8px 0 4px; font-size: 12.5px; line-height: 1.55; }
 .m.ai th, .m.ai td { border: 1px solid var(--line-2); padding: 4px 9px; text-align: left; vertical-align: top; }
-.m.ai th { background: var(--tint); font-weight: 500; }
+.m.ai th { background: var(--side); font-weight: 500; }
 /* 演示省略：不是界面内容，用蓝色虚线明确标出来 */
 .m.skip { align-self: stretch; display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--accent); }
-.m.skip::before, .m.skip::after { content: ""; flex: 1; border-top: 1px dashed rgba(51, 82, 204, .4); }
+.m.skip::before, .m.skip::after { content: ""; flex: 1; border-top: 1px dashed rgba(37, 99, 235, .32); }
 .tool-h .cmd.sans { font-family: var(--sans); }
 .tool-b .more { color: var(--ink-3); }
 .say-idle { font-size: 13px; color: var(--ink-3); }
-.m.ai code, .grp code { white-space: nowrap; font-size: 12.5px; padding: 1px 4px; border-radius: 4px; background: var(--tint); }
+.m.ai code, .grp code { white-space: nowrap; font-size: 12.5px; padding: 1px 5px; border-radius: 4px; background: var(--side); box-shadow: inset 0 0 0 1px var(--line); }
 .grp { margin-top: 8px; display: grid; gap: 7px; }
 .grp > div { padding-left: 12px; border-left: 2px solid var(--line-2); animation: mIn .28s var(--ease-out) both; }
 .grp b { font-weight: 600; }
@@ -197,8 +202,8 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
 .m.ev { align-self: stretch; display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ink-3); }
 .m.ev::before, .m.ev::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 .m.ev .ic { width: 14px; height: 14px; }
-.tool { margin-left: 33px; max-width: 720px; border-radius: 10px; box-shadow: 0 0 0 1px var(--line-2); background: #fcfcfc; overflow: hidden; animation: mIn .28s var(--ease-out) both; }
-.tool-h { height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 12px; font-size: 12.5px; color: var(--ink-2); border-bottom: 1px solid var(--line); }
+.tool { margin-left: 33px; max-width: 720px; border-radius: 10px; box-shadow: 0 0 0 1px var(--line-2); background: var(--win); overflow: hidden; animation: mIn .28s var(--ease-out) both; }
+.tool-h { height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 12px; font-size: 12.5px; color: var(--ink-2); background: var(--side); border-bottom: 1px solid var(--line); }
 .tool-h .cmd { flex: 1; min-width: 0; font: 400 12.5px/1 var(--mono); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tool-h .st { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-3); }
 .spin { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--line-2); border-top-color: var(--ink-2); animation: spin .8s linear infinite; }
@@ -257,16 +262,18 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
 .tip-o i.local { background: rgba(255, 255, 255, .45); }
 .tip-o b { font-weight: 500; color: #f3c76b; }
 .sb { display: flex; align-items: center; gap: 20px; padding: 0 16px; border-top: 1px solid var(--line); background: var(--side); font-size: 12.5px; color: var(--ink-3); white-space: nowrap; }
-.sb > span { display: inline-flex; align-items: center; gap: 6px; transition: color .4s ease; }
+.sb > span { display: inline-flex; align-items: center; gap: 6px; transition: color .3s ease; }
 .sb .ic { width: 13px; height: 13px; }
 .sb .r { margin-left: auto; }
 .sb .flash { color: var(--ink); }
+#sbBranch.feat { color: var(--accent); font-weight: 500; }
+#sbHook { color: var(--new); }
 .sb [hidden] { display: none; }
 .sb em { font-style: normal; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
-  .pane, .toc-bar, .nx, .body, .replay, .main { transition-property: opacity, color !important; }
+  .pane, .toc-bar, .nx, .replay { transition-property: opacity, color !important; }
 }
 /* 笔记本等较矮的屏幕：收紧左栏间距，固定上方说明高度避免跳动 */
 @media (min-width: 961px) and (max-height: 860px) {
@@ -285,8 +292,10 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
 }
 @media (max-width: 960px) {
   body { overflow: auto; }
-  .stage { height: auto; grid-template-columns: 1fr; gap: 32px; padding: 24px; }
-  .main { padding: 16px; }
+  .stage { height: auto; grid-template-columns: 1fr; gap: 24px; padding: 20px; }
+  .main { flex-direction: column; gap: 12px; }
+  .rail { flex-direction: row; }
+  .rail-sep { width: 1px; height: 14px; }
   .win { height: 640px; }
   .body { grid-template-columns: 1fr; }
   .ex { display: none; }
@@ -319,7 +328,7 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
     </div>
     <div class="idx">
       <div class="toc-wrap"><ol class="toc" id="toc"><li class="toc-bar" id="tocBar" aria-hidden="true"><i></i></li></ol></div>
-      <div class="hintw" id="hintw"><span class="mouse" aria-hidden="true"></span>在左栏或边框滚轮切步，对话区内滚轮翻看消息</div>
+      <div class="hintw" id="hintw"><span class="mouse" aria-hidden="true"></span>此处滚轮或点击切步 · 对话区内滚轮翻看消息</div>
     </div>
   </section>
 
@@ -336,8 +345,10 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
           <div class="ex-h" id="exH"><svg class="ic"><use href="#i-folder"/></svg><em>未打开文件夹</em></div>
           <div class="tree" id="tree"></div>
         </div>
-        <div class="chat">
+        <div class="chat" id="chat">
+          <div class="chat-badge" aria-hidden="true">对话区 · 滚轮翻看消息</div>
           <div class="msgs" id="msgs"></div>
+          <div class="chat-toast" id="chatToast" role="status" aria-live="polite"></div>
           <div class="comp-wrap" id="compWrap">
             <div class="comp" id="comp"><div class="tx"><span class="ph" id="ph">对 AI 说点什么，输入 / 查看命令</span><span class="typed" id="typed"></span></div><span class="send"><svg class="ic"><use href="#i-up"/></svg></span></div>
           </div>
@@ -349,6 +360,11 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
         <span id="sbStage" hidden><svg class="ic"><use href="#i-flag"/></svg><em></em></span>
         <span class="r" id="sbVer">未接入 SWF</span>
       </div>
+    </div>
+    <div class="rail" aria-label="步骤切换">
+      <button class="nav-btn" id="btnPrev" type="button" title="上一步（方向键上）" aria-label="上一步"><svg class="ic"><use href="#i-up"/></svg></button>
+      <span class="rail-sep" aria-hidden="true"></span>
+      <button class="nav-btn down" id="btnNext" type="button" title="下一步（方向键下）" aria-label="下一步"><svg class="ic"><use href="#i-up"/></svg></button>
     </div>
   </section>
 </main>
@@ -655,9 +671,9 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
         ["ai", "5 项已全部过完，以上为确认摘要原文（版本码 <code>6f1b1570</code>）。"],
         ["ask", "请回复以下选项之一：", [["1. 确认待确认事项清单（推荐）", "1"], ["2. 修改第 x 项", "2"]], 0],
         ["run", "sh swf/bin/approve.sh docs/open-questions.md --chat 6f1b1570 \"1\"", [
-          ["已批准并提交：approve: 确认 docs/open-questions.md", { mod: ["docs/open-questions.md"], add: ["docs/approvals/docs.md"] }],
+          ["已批准并提交：approve: 确认 docs/open-questions.md", { commit: true }],
           "下一步：docs/open-questions.md 已改为“已确认”（与批准记录同一次提交），按 sh swf/bin/status.sh 继续"
-        ], { commit: true }],
+        ], null, { mod: ["docs/open-questions.md"], add: ["docs/approvals/docs.md"] }],
         ["run", "sh swf/bin/status.sh | tail -n 1", [
           ["summary: 阶段 C 技术方案｜project：缺失｜下一步：确定技术方案并起草 docs/project.md", { st: { stage: "阶段 C 技术方案" } }, "sum"]
         ]],
@@ -733,9 +749,9 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
         ["ai", "上面是技术方案确认摘要原文（版本码 <code>b90ca612</code>）。重点留意：数据存储用的 <code>node:sqlite</code> 仍标为实验特性。"],
         ["ask", "请回复以下选项之一：", [["1. 确认方案（推荐）", "1"], ["2. 修改其中几项", "2"], ["3. 重新出方案", "3"]], 0],
         ["run", "sh swf/bin/approve.sh docs/project.md --chat b90ca612 \"1\"", [
-          ["已批准并提交：approve: 确认 docs/project.md", { mod: ["docs/project.md", "docs/approvals/docs.md"] }],
+          ["已批准并提交：approve: 确认 docs/project.md", { commit: true }],
           "下一步：docs/project.md 已改为“已确认”（与批准记录同一次提交），按 sh swf/bin/status.sh 继续"
-        ], { commit: true }],
+        ], null, { mod: ["docs/project.md", "docs/approvals/docs.md"] }],
         ["edit", ".swf.local.md", { hl: [".swf.local.md"] }],
         ["run", "sh swf/bin/status.sh | tail -n 1", [
           ["summary: 阶段 D 功能清单｜backlog：缺失｜下一步：拆分功能清单并起草 docs/backlog.md", { st: { stage: "阶段 D 功能清单" } }, "sum"]
@@ -779,9 +795,9 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
         ]],
         ["ask", "请回复以下选项之一：", [["1. 确认功能清单（推荐）", "1"], ["2. 修改第 x 项", "2"]], 0],
         ["run", "sh swf/bin/approve.sh docs/backlog.md --chat cf2a375e \"1\"", [
-          ["已批准并提交：approve: 确认 docs/backlog.md", { mod: ["docs/backlog.md", "docs/approvals/docs.md"] }],
+          ["已批准并提交：approve: 确认 docs/backlog.md", { commit: true }],
           "下一步：docs/backlog.md 已改为“已确认”（与批准记录同一次提交），按 sh swf/bin/status.sh 继续"
-        ], { commit: true }],
+        ], null, { mod: ["docs/backlog.md", "docs/approvals/docs.md"] }],
         ["run", "sh swf/bin/status.sh | tail -n 1", [
           ["summary: 阶段 E 功能开发｜功能 0/5 已完成｜F001 工程脚手架（未开始）｜下一步：起草 F001 功能文件（先核对前置依赖已完成）；注意 docs/project.md §4 引用的脚本不存在（scripts/smoke.sh scripts/start.sh scripts/verify.sh）：下一个起草的应是补齐它们的功能（swf/prompts/P3.md），F001 不是这一项时先请开发者决定调整 backlog 顺序或修改 §4", { st: { stage: "阶段 E 功能开发" } }, "sum"]
         ]],
@@ -846,10 +862,10 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
         ["ai", "“继续”不算确认，我还不能记录批准或开始写代码。请明确确认 F001 功能文件（版本码 <code>ce4194da</code>）："],
         ["ask", "请回复以下选项之一：", [["1. 确认功能文件（推荐，建 feat/F001 并连续执行任务）", "1，确认"], ["2. 修改第 x 条", "2"]], 0],
         ["run", "sh swf/bin/approve.sh F001 --chat ce4194da \"1，确认\"", [
-          ["已批准并提交：approve: F001 批准功能文件（4 条 AC）", { add: ["docs/approvals/F001.md"], mod: ["docs/backlog.md"] }],
-          ["已拉出并切换到 feat/F001", { commit: true, st: { branch: "feat/F001" } }],
+          ["已批准并提交：approve: F001 批准功能文件（4 条 AC）", { commit: true }],
+          ["已拉出并切换到 feat/F001", { st: { branch: "feat/F001" } }],
           "下一步：backlog 中 F001 已改为“开发中”（与批准记录同一次提交），已在 feat/F001 上：按 P7 连续执行任务"
-        ]],
+        ], null, { add: ["docs/approvals/F001.md"], mod: ["docs/backlog.md"] }],
         ["ai", "已记录批准，F001 状态改为“开发中”，已切到 <code>feat/F001</code> 分支。接着按 P7 连续执行 3 个任务。"]
       ]
     },
@@ -1041,9 +1057,9 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
       act: [
         ["you", "1，试用通过，确认合并"],
         ["run", "sh swf/bin/approve.sh F001 --merge --chat f6a901a3 \"1，试用通过，确认合并\"", [
-          ["已批准并提交：approve: F001 试用通过，批准合并", { mod: ["docs/approvals/F001.md", "docs/backlog.md"] }],
-          ["下一步：已合并到 main（merge --no-ff），F001 已标为“已完成”，feat/F001 已删除：按 sh swf/bin/status.sh 继续", { commit: true, st: { branch: "main" } }]
-        ]],
+          ["已批准并提交：approve: F001 试用通过，批准合并", { commit: true }],
+          ["下一步：已合并到 main（merge --no-ff），F001 已标为“已完成”，feat/F001 已删除：按 sh swf/bin/status.sh 继续", { st: { branch: "main" } }]
+        ], null, { mod: ["docs/approvals/F001.md", "docs/backlog.md"] }],
         ["run", "sh swf/bin/status.sh | tail -n 1", [
           ["summary: 阶段 E 功能开发｜功能 1/5 已完成｜F002 登录（未开始）｜下一步：起草 F002 功能文件（它依赖的功能都已完成）", null, "sum"]
         ]],
@@ -1186,14 +1202,14 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
   /* ================= 状态栏与效果 ================= */
   function flash(span) { if (instant) return; span.classList.add("flash"); setTimeout(function () { span.classList.remove("flash"); }, 1400); }
   function setStatus(st) {
-    if (st.branch) { $("sbBranch").querySelector("em").textContent = st.branch; flash($("sbBranch")); }
+    if (st.branch) { var b = $("sbBranch"); b.querySelector("em").textContent = st.branch; b.classList.toggle("feat", /^feat\//.test(st.branch)); flash(b); }
     if (st.hook) { $("sbHook").hidden = false; flash($("sbHook")); }
     if (st.stage) { $("sbStage").hidden = false; $("sbStage").querySelector("em").textContent = st.stage; flash($("sbStage")); }
     if (st.ver) { $("sbVer").textContent = st.ver; flash($("sbVer")); }
   }
   function openFolder(on) {
     $("tbPath").innerHTML = on ? "~/projects/<b>inventory-admin</b>" : "AI 编程工具";
-    $("exH").innerHTML = icon("folder") + (on ? 'inventory-admin<span class="ex-tip">悬停查看用途</span>' : "<em>未打开文件夹</em>");
+    $("exH").innerHTML = icon("folder") + (on ? 'inventory-admin<span class="ex-tip' + (instant ? " hist" : "") + '">悬停查看用途</span>' : "<em>未打开文件夹</em>");
     hideTip(true);
     tree.innerHTML = on ? '<div class="tree-empty" id="treeEmpty">空文件夹</div>' : "";
     msgs.innerHTML = on ? '<div class="chat-empty" id="chatEmpty"><b>新会话</b>在 inventory-admin 里打开</div>'
@@ -1240,9 +1256,19 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
   }
 
   /* ================= 对话 ================= */
+  var chat = $("chat"), chatToast = $("chatToast"), btnPrev = $("btnPrev"), btnNext = $("btnNext"), toastTimer = 0;
+  function syncChatScroll() { chat.classList.toggle("can-scroll", msgs.scrollHeight > msgs.clientHeight + 2); }
+  function showChatToast(text) {
+    chatToast.textContent = text;
+    chatToast.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { chatToast.classList.remove("show"); }, 2400);
+  }
+  function hideChatToast() { clearTimeout(toastTimer); chatToast.classList.remove("show"); }
+  chat.addEventListener("pointerleave", hideChatToast);
   function nearBottom() { return instant || (msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 72); }
-  function push(node) { var e = $("chatEmpty"); if (e) e.remove(); var at = nearBottom(); msgs.appendChild(node); if (at) scrollChat(); return node; }
-  function scrollChat(force) { msgs.scrollTo({ top: msgs.scrollHeight, behavior: (instant || force) ? "auto" : "smooth" }); }
+  function push(node) { var e = $("chatEmpty"); if (e) e.remove(); if (instant) node.classList.add("hist"); var at = nearBottom(); msgs.appendChild(node); if (at) scrollChat(); syncChatScroll(); return node; }
+  function scrollChat(force) { msgs.scrollTo({ top: msgs.scrollHeight, behavior: (instant || force) ? "auto" : "smooth" }); syncChatScroll(); }
   function aiMsg(html) { return el("div", "m ai", '<span class="av">AI</span><div class="tx"><p>' + html + "</p></div>"); }
   async function typeIn(text, mono) {
     ph.hidden = true; typed.className = "typed" + (mono ? " mono" : ""); comp.classList.add("act");
@@ -1286,11 +1312,17 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
       menu.remove(); clearComp();
       await sleep(300);
     },
-    run: async function (cmd, lines, after) {
+    run: async function (cmd, lines, after, before) {
       var t = el("div", "tool", '<div class="tool-h">' + icon("term") + '<span class="cmd">' + esc(cmd) + '</span><span class="st"><i class="spin"></i>运行中</span></div><div class="tool-b"></div>');
       var tb = t.querySelector(".tool-b");
       push(t);
-      await sleep(700);
+      if (before) {
+        await sleep(250);
+        applyFx(before);
+        await sleep(1100);
+      } else {
+        await sleep(700);
+      }
       for (var i = 0; i < lines.length; i++) {
         var L = typeof lines[i] === "string" ? [lines[i]] : lines[i];
         var m = /^([a-z_]+): (.*)$/.exec(L[0]), cls = L[2] || "";
@@ -1400,9 +1432,7 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
   };
 
   /* ================= 左栏 ================= */
-  var stepsEl = $("toc"), bar = $("tocBar"), curEl = $("cur"), hintw = $("hintw"), plate = document.querySelector(".main");
-  var PLATE = ["0% 20%", "14% 8%", "28% 14%", "40% 30%", "52% 42%", "62% 20%", "72% 10%", "82% 24%",
-               "90% 40%", "96% 56%", "100% 70%", "86% 84%", "70% 92%", "50% 100%", "30% 88%"];   /* 每一步色板停在不同位置 */
+  var stepsEl = $("toc"), bar = $("tocBar"), curEl = $("cur"), hintw = $("hintw");
   function pad(n) { return String(n).padStart(2, "0"); }
   stepsEl.insertAdjacentHTML("beforeend", GROUPS.map(function (name, gi) {
     var idx = STEPS.map(function (s, i) { return s.g === gi ? i : -1; }).filter(function (i) { return i >= 0; });
@@ -1453,7 +1483,9 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
     if (items[cur] && items[cur].scrollIntoView) items[cur].scrollIntoView({ block: "nearest" });
     trackBar();
     curEl.classList.toggle("fin", finished);
-    plate.style.setProperty("--pos", PLATE[cur] || "50% 50%");
+    btnPrev.disabled = cur === 0;
+    btnNext.disabled = cur === STEPS.length - 1;
+    btnNext.classList.toggle("ready", finished && cur < STEPS.length - 1);
   }
   /* 目录里的深色短条：分段展开收起时位置在变，跟着走一小段时间 */
   var barRaf = 0;
@@ -1482,7 +1514,7 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
       case "skip": return 1300;
       case "agent": return 2800;
       case "slash": return typeMs(a[1]) + 2900;
-      case "run": return 1600 + (a[3] && a[3].commit ? 360 : 0) + a[2].reduce(function (m, l) { return m + (typeof l !== "string" && l[1] ? 420 : (a[2].length > 12 ? 60 : 220)); }, 0);
+      case "run": return (a[4] ? 2250 : 1600) + (a[3] && a[3].commit ? 360 : 0) + a[2].reduce(function (m, l) { return m + (typeof l !== "string" && l[1] ? 420 : (a[2].length > 12 ? 60 : 220)); }, 0);
       case "ev": return 1600;
       case "groups": return 1000 + a[2].length * 1300;
       case "drop": return 2950;
@@ -1508,9 +1540,13 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
   function resetWin() {
     Object.keys(nodes).forEach(function (k) { delete nodes[k]; });
     [].forEach.call(win.querySelectorAll(".ghost, .ptr, .slash"), function (n) { n.remove(); });
+    msgs.style.opacity = ""; msgs.style.transition = "";
+    hideChatToast();
     hideTip(true);
     openFolder(false);
+    syncChatScroll();
     clearComp();
+    $("sbBranch").classList.remove("feat");
     $("sbBranch").querySelector("em").textContent = "不是 Git 仓库";
     $("sbHook").hidden = true; $("sbStage").hidden = true; $("sbVer").textContent = "未接入 SWF";
   }
@@ -1523,34 +1559,26 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
     }
   }
 
-  /* 切到第 i 步：紧接着上一步看完时，窗口直接往下演；跳步、回退或重播时，
-     窗口先朝滚动方向淡出，瞬间摆好“这一步开始前”的样子，再从另一边淡入开始演。
-     演完就停住，不会自动进入下一步。 */
+  /* 切到第 i 步：紧接着上一步看完时直接往下演；跳步、回退、打断或重播时，
+     在单帧微任务内摆好“这一步开始前”的完整状态（历史消息不重播入场动画），
+     窗口不做淡出淡入，避免闪屏，实现无感衔接。 */
   async function goTo(i, dir) {
     if (dir == null) dir = i >= cur ? 1 : -1;
     var my = ++token, seamless = !running && shown === i - 1, changed = i !== cur || !curEl.firstChild;
     cur = i; finished = false; running = true;
     stopClock();
+    hideChatToast();
     wbar.classList.add("zero");
     setProg(0); markSteps();
     $("tbStep").innerHTML = "第 <b>" + (i + 1) + "</b> 步，共 " + STEPS.length + " 步";
     if (changed) showCur(i, dir, !curEl.firstChild);
     try {
       if (!seamless) {
-        body.classList.remove("pre");
-        body.style.setProperty("--dir", dir);
-        body.classList.add("out");
-        await sleep(170);
         instant = true;
         resetWin();
         for (var s = 0; s < i; s++) await runStep(s);
         scrollChat(true);
         instant = false;
-        body.classList.remove("out"); body.classList.add("pre");
-        void body.offsetWidth;
-        await nextFrame();
-        body.classList.remove("pre");
-        await sleep(220);
       } else {
         scrollChat();
       }
@@ -1589,7 +1617,19 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
   }
   window.addEventListener("wheel", function (e) {
     if (!wide.matches) return;
-    if (e.target.closest && e.target.closest(".chat")) return;
+    if (e.target.closest && e.target.closest(".chat")) {
+      var canScroll = msgs.scrollHeight > msgs.clientHeight + 2;
+      if (!canScroll) {
+        showChatToast("对话区内滚轮只翻看消息 · 移出对话区滚轮或点右侧箭头切步");
+      } else if (e.deltaY > 0 && msgs.scrollTop + msgs.clientHeight >= msgs.scrollHeight - 2) {
+        showChatToast("已翻到对话底部 · 移出对话区滚轮或点右侧 ↓ 切到下一步");
+      } else if (e.deltaY < 0 && msgs.scrollTop <= 1) {
+        showChatToast("已翻到对话顶部 · 移出对话区滚轮或点右侧 ↑ 回到上一步");
+      } else {
+        hideChatToast();
+      }
+      return;
+    }
     var t = e.target.closest && e.target.closest(".tree");
     if (t && ((e.deltaY > 0 && t.scrollTop + t.clientHeight < t.scrollHeight - 1) || (e.deltaY < 0 && t.scrollTop > 0))) return;
     e.preventDefault();
@@ -1609,8 +1649,10 @@ code { font: 400 .88em/1 var(--mono); padding: 2px 5px; border-radius: 5px; back
     if (e.key === "ArrowDown" || e.key === "PageDown") { e.preventDefault(); step(1); }
     else if (e.key === "ArrowUp" || e.key === "PageUp") { e.preventDefault(); step(-1); }
   });
+  btnPrev.addEventListener("click", function () { step(-1); });
+  btnNext.addEventListener("click", function () { step(1); });
   items.forEach(function (li, i) { li.querySelector("button").addEventListener("click", function () { goTo(i); }); });
-  window.addEventListener("resize", markSteps);
+  window.addEventListener("resize", function () { markSteps(); syncChatScroll(); });
 
   resetWin();
   markSteps();
