@@ -48,7 +48,7 @@ if [ -f "$TARGET/install/install.sh" ] && [ -d "$TARGET/template/swf" ]; then
   block "目标是 SWF 发布仓库本身（$TARGET），不在发布仓库里安装工作流"
 fi
 
-is_swf_file() { grep -Eq 'Super Intelligence Workflow|@AGENTS\.md' "$1" 2>/dev/null; }
+is_swf_file() { grep -q 'Super Intelligence Workflow' "$1" 2>/dev/null; }
 project_version() { tr -d '\r\n' < "$TARGET/swf/VERSION" 2>/dev/null || echo unknown; }
 
 # 3. 定位 SWF 发布包：环境变量 SWF_HOME > Skill 附带的 swf-dist/ > 插件或发布仓库根目录 > ~/.swf
@@ -162,13 +162,25 @@ if [ "$IN_GIT" -eq 0 ] && [ -n "$(ls -A "$TARGET")" ]; then
   block "目标不是 Git 仓库且目录非空（$TARGET），请先确认这是项目根目录并执行 git init，或在空目录中使用"
 fi
 
+# 0.13.1 之前根目录的 CLAUDE.md / GEMINI.md：安装脚本会删掉没改过的那份，记下来告诉 AI 一并提交删除
+HAD_ROOT=""
+for f in CLAUDE.md GEMINI.md; do [ ! -f "$TARGET/$f" ] || HAD_ROOT="$HAD_ROOT $f"; done
 if ! sh "$SRC/install/install.sh" "$TARGET" >&2; then
   say "failed install/install.sh 执行失败，可能已有部分文件写入，详见上方输出"
   exit 1
 fi
-for f in CLAUDE.md GEMINI.md; do
-  if [ -f "$TARGET/$f" ] && ! is_swf_file "$TARGET/$f"; then
-    say "warn $f 已存在且未转发 AGENTS.md，已保留原文件；请在其中加一行 @AGENTS.md，否则对应工具新会话不会加载工作流规则"
-  fi
+if ! grep -qF '@../AGENTS.md' "$TARGET/.claude/CLAUDE.md" 2>/dev/null && ! grep -qF '@AGENTS.md' "$TARGET/CLAUDE.md" 2>/dev/null; then
+  say "warn .claude/CLAUDE.md 已存在且未转发 AGENTS.md，已保留原文件；请在其中加一行 @../AGENTS.md，否则 Claude Code 新会话不会加载工作流规则"
+fi
+if ! grep -qF 'AGENTS.md' "$TARGET/.gemini/settings.json" 2>/dev/null; then
+  say "warn .gemini/settings.json 已存在且没有加载 AGENTS.md，已保留原文件；请在 context.fileName 中加入 \"AGENTS.md\"，否则 Gemini CLI 新会话不会加载工作流规则"
+fi
+for f in $HAD_ROOT; do
+  [ -f "$TARGET/$f" ] || say "removed $f"
 done
 say "installed $(project_version)"
+if [ "$UPGRADE" -eq 1 ]; then
+  say "next 已按开发者确认完成 SWF 升级：先读 references/onboard.md，只提交 SWF 文件并在 git add 后执行 git update-index --chmod=+x swf/hooks/pre-commit swf/hooks/commit-msg swf/bin/*.sh（feat/Fxxx 分支提交说明须含功能编号），不夹带其他改动"
+else
+  say "next 停止本轮，先读 references/onboard.md 并用编号选项请开发者选择：1. 提交（推荐）/ 2. 我先看看（开发者选定前禁止提交也禁止继续 P1 或后续步骤；选 1 后只提交接入文件，git add 后须执行 git update-index --chmod=+x，提交说明用中文 chore: 初始化工作流与项目目录，提交后重跑 status.sh）"
+fi

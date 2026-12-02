@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SWF · AI 按步骤写代码，要你决定的事才来问你</title>
+<title>SWF · AI 按步骤写代码，要你决定时才来问你</title>
 <style>
 :root{
   --ground:#f6f6f3;
@@ -87,7 +87,8 @@ h1 .hl{background:linear-gradient(transparent 62%,var(--mark) 62%,var(--mark) 92
 .q li.rec{color:var(--ink)}
 .q li.rec em{font-style:normal;font-size:12px;color:var(--ok);margin-left:6px}
 .ap{border:1px solid var(--line-2);border-radius:10px;overflow:hidden;font:12.5px/1.75 var(--mono)}
-.ap-h{padding:8px 14px;background:#f4f4f1;border-bottom:1px solid var(--line);color:var(--ink-2);display:flex;justify-content:space-between}
+.ap-h{padding:8px 14px;background:#f4f4f1;border-bottom:1px solid var(--line);color:var(--ink-2);display:flex;justify-content:space-between;gap:16px}
+.ap-h span:last-child{flex:none;white-space:nowrap;color:var(--ink-3)}
 .ap-b{padding:10px 14px;color:var(--ink-2)}
 .ap-b b{font-weight:500;color:var(--ink)}
 .ap-b .after{margin-top:6px;padding-top:6px;border-top:1px dashed var(--line-2);color:var(--ink)}
@@ -133,6 +134,7 @@ h1 .hl{background:linear-gradient(transparent 62%,var(--mark) 62%,var(--mark) 92
 .files div:first-child{border-top:0}
 .files code{font-size:12.5px;color:var(--ink)}
 .files span{color:var(--ink-2)}
+.files.short div{grid-template-columns:88px 1fr auto}
 .files em{font-style:normal;font-size:12px;color:var(--ink-3)}
 .replay{margin-left:10px;font:12px/1 var(--sans);color:var(--ink-3);background:none;border:1px solid var(--line);border-radius:6px;padding:5px 8px;cursor:pointer;transition:color .2s,border-color .2s}
 .branch[hidden]{display:none}
@@ -193,7 +195,7 @@ h1 .hl{background:linear-gradient(transparent 62%,var(--mark) 62%,var(--mark) 92
   <div class="hero-inner">
     <div class="copy">
       <p class="eyebrow rise">Super Intelligence Workflow</p>
-      <h1 class="rise">AI 按步骤写代码，<br><span class="hl">要你决定的事</span>才来问你</h1>
+      <h1 class="rise">AI 按步骤写代码，<br><span class="hl">要你决定时</span>才来问你</h1>
       <p class="sub rise">给“单人或小团队 + AI”用的开发流程，装进你常用的 AI 编码工具。先定需求、技术方案和功能清单，再一个功能一个功能地起草、开发、审查、验证、合并。每一步都提交进 Git，换会话也能接着做。</p>
       <div class="actions rise">
         <a class="btn btn-dark" href="#why">第一次了解<small>它解决什么问题</small></a>
@@ -233,8 +235,124 @@ h1 .hl{background:linear-gradient(transparent 62%,var(--mark) 62%,var(--mark) 92
             <ol><li class="rec"><i>1</i><span>提交<em>推荐：只提交这次生成的文件</em></span></li><li><i>2</i><span>我先看看</span></li></ol>
           </div>
           <div class="row you" data-type>提交</div>
-          <div class="row sys"><span class="h">a1f03c2</span> chore: 初始化工作流与项目目录<br><span class="cmd">$ sh swf/status.sh</span><br>summary: 阶段 A 准备材料｜尚无需求材料｜下一步：<b>把需求材料放进 docs/inputs/</b></div>
+          <div class="row sys"><span class="h">a1f03c2</span> chore: 初始化工作流与项目目录<br><span class="cmd">$ sh swf/bin/status.sh</span><br>summary: 阶段 A 准备材料｜尚无需求材料｜下一步：<b>把需求材料放进 docs/inputs/</b></div>
           <div class="row stop"><span class="tag">轮到你</span><span>把需求说明、PRD、会议纪要等放进 docs/inputs/，放好后说“继续”。没有现成材料也可以直接说“继续”，我一题一题问你。</span></div>
+
+          <div class="row you" data-type data-label="项目规划">材料放好了，继续</div>
+          <div class="row ai"><span class="px">P1</span>读完 docs/inputs/ 里的 3 份材料，没写清楚的地方整理成 6 个问题，每个问题都先写好一个“答复之前先这样做”的临时办法。我们一项一项过，先确认我对需求的理解。</div>
+          <div class="row q">
+            <div class="q-h"><span>第 0 项：我对需求的理解</span><span>docs/open-questions.md</span></div>
+            <div class="q-t">做一个网上商城的后端：用户注册登录、浏览商品、下单，用微信支付，要能在 2 核 4G 的服务器上跑起来。</div>
+            <ol><li class="rec"><i>1</i><span>理解正确<em>推荐</em></span></li><li><i>2</i><span>有偏差，我来纠正</span></li></ol>
+          </div>
+          <div class="row you" data-type>1</div>
+          <div class="row q">
+            <div class="q-h"><span>第 1 / 6 项</span><span>需求 §4.3 没写</span></div>
+            <div class="q-t">订单多久不付款就自动取消？</div>
+            <ol>
+              <li class="rec"><i>1</i><span>先按临时办法做：30 分钟<em>推荐：需求方答复前不耽误开发</em></span></li>
+              <li><i>2</i><span>我知道答案</span></li>
+              <li><i>3</i><span>不用问需求方，删掉这项</span></li>
+            </ol>
+          </div>
+          <div class="row you" data-type>1</div>
+          <div class="row sys">第 2–6 项已逐项回答<br><span class="cmd">$ sh swf/bin/approve.sh docs/open-questions.md</span> → 把待确认的摘要给你看</div>
+          <div class="row you" data-type>确认</div>
+          <div class="row sys">已记下你的原话 → <b>open-questions.md 已确认</b></div>
+          <div class="row ai"><span class="px">P2</span>技术方案按后端、前端、基础设施和编码规范列成完整的表，关键组件都查过官方发布记录，确认还在维护。下面是其中几行，完整的表在回复里全部列出：</div>
+          <div class="row files short">
+            <div><code>后端框架</code><span>Spring Boot 3.4</span><em>长期支持版</em></div>
+            <div><code>数据库</code><span>MySQL 8.4</span><em>长期支持版</em></div>
+            <div><code>缓存</code><span>Redis 7.4</span><em>存登录失败次数</em></div>
+            <div><code>前端</code><span>Vue 3.5 + Vite 6</span><em>稳定版</em></div>
+            <div><code>四条命令</code><span>启动、快速验证、全量验证、冒烟测试</span><em>写进 §4</em></div>
+          </div>
+          <div class="row you" data-type>整体采用</div>
+          <div class="row sys">已记下你的原话 → <b>project.md 已确认</b></div>
+          <div class="row ai"><span class="px">P3</span>把需求拆成 5 个功能，每个几天内能做完、能单独验收：</div>
+          <div class="row files short">
+            <div><code>F001</code><span>工程脚手架：把四条命令都建好、能跑通</span><em>先做</em></div>
+            <div><code>F002</code><span>用户注册</span><em>依赖 F001</em></div>
+            <div><code>F003</code><span>用户登录</span><em>依赖 F002</em></div>
+            <div><code>F004</code><span>商品列表</span><em>依赖 F001</em></div>
+            <div><code>F005</code><span>下单与支付</span><em>依赖 F003、F004</em></div>
+          </div>
+          <div class="row you" data-type>确认</div>
+          <div class="row sys">已记下你的原话 → <b>backlog.md 已确认</b><br>summary: 阶段 E 功能开发｜功能 0/5 已完成｜F001 工程脚手架（未开始）｜下一步：<b>起草 F001 功能文件（先核对前置依赖已完成）</b></div>
+          <div class="row ai">需求、技术方案、功能清单三份文档都确认了，项目开头的工作就做完了。接着起草 F001 功能文件。</div>
+
+          <div class="row sys" data-label="功能循环 · F003"># F001、F002 按同样的流程做完，已合并到 main。下面看 F003 的一轮</div>
+          <div class="row you" data-type>继续</div>
+          <div class="row sys"><span class="cmd">$ sh swf/bin/status.sh</span><br>summary: 阶段 E 功能开发｜功能 2/5 已完成｜F003 用户登录（未开始）｜下一步：<b>起草 F003 功能文件（先核对前置依赖已完成）</b></div>
+          <div class="row ai"><span class="px">P5</span>读了需求 §3.2、project.md 和 F002 的注册代码。登录有 4 处需求没写清楚，一题一题问你。</div>
+          <div class="row q">
+            <div class="q-h"><span>第 1 / 4 题</span><span>需求 §3.2 只写了“防止暴力破解”</span></div>
+            <div class="q-t">连续输错密码几次后锁定？锁多久？</div>
+            <ol>
+              <li class="rec"><i>1</i><span>输错 5 次，锁定 15 分钟<em>推荐：常见做法，失败次数按技术方案存在 Redis</em></span></li>
+              <li><i>2</i><span>输错 3 次，锁定 30 分钟</span></li>
+              <li><i>3</i><span>我来定</span></li>
+            </ol>
+          </div>
+          <div class="row you" data-type>1</div>
+          <div class="row sys">第 2–4 题已逐题回答<br><span class="cmd">$ sh swf/bin/check-feature.sh F003</span><br>check: ok F003 通过机械检查（共 4 条验收标准）<br><span class="h">7c41e9a</span> docs: F003 起草功能文件</div>
+          <div class="row ai">功能文件写好了，backlog 里 F003 改为“待确认”。下面是 approve.sh 给出的待确认摘要，原样贴出：</div>
+          <div class="row ap">
+            <div class="ap-h"><span>待确认：F003 用户登录（提交 7c41e9a）</span><span>approve.sh F003</span></div>
+            <div class="ap-b">【验收标准】共 4 条<br>
+              &nbsp;&nbsp;<b>AC1</b> 手机号和密码正确时登录成功，返回有效期 2 小时的令牌<br>
+              &nbsp;&nbsp;<b>AC2</b> 密码错误时提示“手机号或密码错误”，不透露手机号是否注册过<br>
+              &nbsp;&nbsp;<b>AC3</b> 连续输错 5 次后锁定 15 分钟，期间密码正确也不能登录<br>
+              &nbsp;&nbsp;<b>AC4</b> 锁定期满后可以重新登录，失败次数从 0 算起<br>
+              【任务】共 3 个<br>
+              &nbsp;&nbsp;T1 登录接口与令牌签发　T2 失败计数与锁定　T3 冒烟测试补登录用例
+              <div class="after">批准后：脚本在同一次提交里把 backlog 中 F003 改为“开发中”，再从 main 拉出 feat/F003<br>版本码：3f9a0c1e</div>
+            </div>
+          </div>
+          <div class="row ai">需要你判断的一点：锁定按手机号算，不按 IP，换台电脑也是锁着的。确认，还是要改第几条？</div>
+          <div class="row you" data-type>确认</div>
+          <div class="row sys" data-branch="feat/F003"><span class="cmd">$ sh swf/bin/approve.sh F003 --chat 3f9a0c1e "确认"</span><br>已批准并提交：approve: F003 批准功能文件（4 条 AC）<br>已拉出并切换到 feat/F003<br>下一步：<b>按 P7 连续执行任务</b></div>
+          <div class="row ai"><span class="px">P7</span>接着连续做 3 个任务，每做完一个提交一次，只跑任务里写的验证：</div>
+          <div class="row done">
+            <div><span class="ck">✓</span><span class="p">T1</span><span>登录接口与令牌签发 · 测试 9 个通过</span><span class="h">e3b1f20</span></div>
+            <div><span class="ck">✓</span><span class="p">T2</span><span>失败计数与锁定 · 测试 7 个通过</span><span class="h">9a07c4d</span></div>
+            <div><span class="ck">✓</span><span class="p">T3</span><span>冒烟测试补登录用例 · 脚本跑通</span><span class="h">51d2e88</span></div>
+          </div>
+          <div class="row ai"><span class="px">P10</span>任务做完，派一个没看过编写过程的只读子代理审查，主会话同时跑全量验证。审查结论：</div>
+          <div class="row files short">
+            <div><code>必须改</code><span>锁定期间输对密码会把失败次数清零，锁定提前解除</span><em>AC3</em></div>
+            <div><code>AC 核对</code><span>4 条都找到了实现和对应的测试</span><em>4 / 4</em></div>
+          </div>
+          <div class="row ai"><span class="px">P11</span>先核实：写了复现测试，确实失败，这条成立。新增 T4 修复，只改一处判断，登记免复审。审查期间跑的全量验证因为改了代码作废，修完重跑。</div>
+          <div class="row sys"><span class="h">c08f6a1</span> fix(login): F003 锁定期间不清零失败次数（复现测试：先失败，修复后通过）</div>
+          <div class="row ai"><span class="px">P12</span>实际验证：按 project.md §4 跑全量验证和冒烟测试，再把服务启动起来，手工试一遍锁定和解锁。</div>
+          <div class="row files short">
+            <div><code>AC1</code><span>冒烟测试：登录成功，令牌 2 小时后过期</span><em>通过</em></div>
+            <div><code>AC2</code><span>冒烟测试：错误提示与未注册手机号相同</span><em>通过</em></div>
+            <div><code>AC3</code><span>冒烟测试 + 手工：第 6 次输对密码仍提示已锁定</span><em>通过</em></div>
+            <div><code>AC4</code><span>手工：等锁定期满后登录成功</span><em>通过</em></div>
+          </div>
+          <div class="row sys"><span class="h">4d2a9b7</span> docs: F003 实际验证与验收报告</div>
+          <div class="row ai">验收报告提交了。合并要你批准，approve.sh 先把合并的待确认摘要给你看：</div>
+          <div class="row ap">
+            <div class="ap-h"><span>待确认：试用通过，合并 F003 用户登录 到 main（feat/F003，提交 4d2a9b7）</span><span>approve.sh F003 --merge</span></div>
+            <div class="ap-b">最近一次验收报告：<br>
+              &nbsp;&nbsp;完成：手机号密码登录、令牌签发、连续输错 5 次锁定 15 分钟<br>
+              &nbsp;&nbsp;AC 结果：见验证记录第 1 次，4 条全部通过<br>
+              &nbsp;&nbsp;审查：1 次，必须改 1 条，已修复<br>
+              &nbsp;&nbsp;遗留问题：无<br>
+              &nbsp;&nbsp;复盘：锁定期间清零计数是审查才发现的，T2 的测试漏了这个边界
+              <div class="after">批准后：脚本把批准记录提交在 feat/F003 上，然后切回 main，git merge --no-ff feat/F003，把 backlog 中 F003 改为“已完成”并提交，删除 feat/F003<br>版本码：8e21b7c0</div>
+            </div>
+          </div>
+          <div class="row stop"><span class="tag">轮到你</span><span>照验收报告里的试用步骤用一用：没问题就说“通过，合并”，我直接用上面这一版记录批准并合并；哪里不对直接告诉我，我登记成试用反馈再修。</span></div>
+
+          <div class="row sys" data-label="试用合并"># 你按试用步骤启动服务，登录、输错密码试了几次</div>
+          <div class="row you" data-type>通过，合并</div>
+          <div class="row sys" data-branch="main"><span class="cmd">$ sh swf/bin/approve.sh F003 --merge --chat 8e21b7c0 "通过，合并"</span><br>已批准并提交：approve: F003 试用通过，批准合并<br>下一步：<b>已合并到 main（merge --no-ff），F003 已标为“已完成”，feat/F003 已删除</b></div>
+          <div class="row sys"><span class="cmd">$ sh swf/bin/status.sh</span><br>summary: 阶段 E 功能开发｜功能 3/5 已完成｜F004 商品列表（未开始）｜下一步：<b>起草 F004 功能文件（它依赖的功能都已完成）</b></div>
+          <div class="row ai">F003 合并回 main 了。下一个是 F004 商品列表，它只依赖 F001，可以开始。还是从起草功能文件、一题一题问你开始，和 F003 一样走一轮。</div>
+          <div class="row stop"><span class="tag">轮到你</span><span>说“继续”就起草 F004。要先休息也行：进度都已提交进 Git，下次新开会话说“现在到哪了”就能接着做。</span></div>
         </div>
         <div class="input" id="input"><span class="typed" id="typed"></span><span class="caret"></span><span class="send">Enter</span></div>
       </div>
@@ -324,7 +442,7 @@ h1 .hl{background:linear-gradient(transparent 62%,var(--mark) 62%,var(--mark) 92
       var r = rows[i];
       if(r.hasAttribute('data-type')){ await type(r.textContent.trim(), my); if(my!==gen) return }
       reveal(r); paint(i); follow();
-      await wait(r.classList.contains('q') || r.classList.contains('files') ? 1700 : r.classList.contains('you') ? 450 : 950);
+      await wait(r.classList.contains('q') || r.classList.contains('files') || r.classList.contains('ap') || r.classList.contains('done') ? 1700 : r.classList.contains('you') ? 450 : 950);
     }
   }
   $('replay').addEventListener('click', play);

@@ -18,7 +18,8 @@ newgit() { mkdir -p "$1" && (cd "$1" && git init -q -b main); }
 newgit "$R/p1"
 run "$R/p1"
 expect_ok "空 Git 仓库自动接入" says "installed $(cat "$ROOT/VERSION")"
-expect_ok "接入后生成 AGENTS.md 与 swf/" test -f "$R/p1/AGENTS.md" -a -f "$R/p1/swf/status.sh"
+expect_ok "接入后直接提示停下请开发者选择 1. 提交 / 2. 我先看看" says "next 停止本轮.*1\. 提交（推荐）/ 2\. 我先看看"
+expect_ok "接入后生成 AGENTS.md 与 swf/" test -f "$R/p1/AGENTS.md" -a -f "$R/p1/swf/bin/status.sh"
 expect_ok "接入后钩子已启用" test "$(cd "$R/p1" && git config core.hooksPath)" = "swf/hooks"
 
 # 2. 子目录中运行：定位到仓库根，且再次运行为 present
@@ -55,8 +56,14 @@ printf '9.8.0\n' > "$R/p1/swf/VERSION"
 expect_ok "次版本不同标为 minor" says "upgrade-kind minor"
 printf '0.0.0\n' > "$R/p1/swf/VERSION"
 expect_ok "未加 --upgrade 不改动 swf/" grep -qx '0.0.0' "$R/p1/swf/VERSION"
+# 模拟 0.13.0 之前的目录：脚本平铺在 swf/ 下，索引是 swf/guide.md
+mv "$R/p1/swf/bin/"* "$R/p1/swf/" && rmdir "$R/p1/swf/bin" && mv "$R/p1/swf/guide/README.md" "$R/p1/swf/guide.md"
 run "$R/p1" --upgrade
 expect_ok "加 --upgrade 后完成升级" says "installed $(cat "$ROOT/VERSION")"
+expect_fail "--upgrade 不输出首次接入的“停止本轮，1. 提交 / 2. 我先看看”" says "next 停止本轮"
+expect_ok "--upgrade 输出升级提交指引" says "next 已按开发者确认完成 SWF 升级"
+expect_ok "从旧目录升级后脚本在 swf/bin/" test -f "$R/p1/swf/bin/status.sh"
+expect_ok "从旧目录升级后不留旧位置的脚本和索引" sh -c "test ! -e '$R/p1/swf/status.sh' && test ! -e '$R/p1/swf/guide.md'"
 
 # 3b. 项目比发布包新：只提示重装 Skill，--upgrade 被拒且不降级；按数字比较（0.10.0 > 0.9.0）
 printf '99.0.0\n' > "$R/p1/swf/VERSION"
@@ -90,11 +97,25 @@ run "$R/p4"
 expect_ok "已有非 SWF 的 AGENTS.md 被拒" says "blocked"
 expect_ok "原 AGENTS.md 未被改动" grep -qx '# 我自己的规则' "$R/p4/AGENTS.md"
 
-# 7. 已有非 SWF 的 CLAUDE.md：接入但给出 warn，原文件保留
+# 7. 根目录已有自己的 CLAUDE.md：保留原文件，照常生成 .claude/CLAUDE.md；.claude/CLAUDE.md 是别人的且未转发时给出 warn
 newgit "$R/p5" && echo '# 团队约定' > "$R/p5/CLAUDE.md"
 run "$R/p5"
-expect_ok "已有非 SWF 的 CLAUDE.md 时给出 warn" says "warn CLAUDE.md"
-expect_ok "原 CLAUDE.md 保留" grep -qx '# 团队约定' "$R/p5/CLAUDE.md"
+expect_ok "根目录原 CLAUDE.md 保留" grep -qx '# 团队约定' "$R/p5/CLAUDE.md"
+expect_ok "照常生成 .claude/CLAUDE.md" grep -qF '@../AGENTS.md' "$R/p5/.claude/CLAUDE.md"
+expect_fail "根目录 CLAUDE.md 不影响时不给 warn" says "warn"
+newgit "$R/p5b" && mkdir -p "$R/p5b/.claude" && echo '# 团队约定' > "$R/p5b/.claude/CLAUDE.md"
+run "$R/p5b"
+expect_ok "已有未转发的 .claude/CLAUDE.md 时给出 warn" says "warn .claude/CLAUDE.md"
+expect_ok "原 .claude/CLAUDE.md 保留" grep -qx '# 团队约定' "$R/p5b/.claude/CLAUDE.md"
+newgit "$R/p5c" && mkdir -p "$R/p5c/.gemini" && echo '{}' > "$R/p5c/.gemini/settings.json"
+run "$R/p5c"
+expect_ok "已有没加载 AGENTS.md 的 .gemini/settings.json 时给出 warn" says "warn .gemini/settings.json"
+# 0.13.1 之前的项目：根目录与旧模板一样的转发文件被删掉，输出 removed 行，Skill 据此一并提交删除
+newgit "$R/p5d"
+printf '%s\n\n@AGENTS.md\n' '本项目通用开发规范见 `AGENTS.md`，开始任何任务前须先完整阅读并严格遵守；项目级技术约定见 `docs/project.md`（阶段 C 生成，按需加载）。请勿在本文件内追加额外规范。' > "$R/p5d/CLAUDE.md"
+cp "$R/p5d/CLAUDE.md" "$R/p5d/GEMINI.md"
+run "$R/p5d"
+expect_ok "删掉旧版根目录转发文件时输出 removed 行" sh -c "grep -qx 'onboard: removed CLAUDE.md' '$R/out' && grep -qx 'onboard: removed GEMINI.md' '$R/out'"
 
 # 8. SWF 发布仓库本身、用户主目录：拒绝
 newgit "$R/p6" && mkdir -p "$R/p6/template/swf" "$R/p6/install" && : > "$R/p6/install/install.sh"

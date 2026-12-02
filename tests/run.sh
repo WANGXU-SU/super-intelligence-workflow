@@ -21,23 +21,24 @@ pick_tests() {
     case "$f" in
       "") ;;
       # 每个测试都会用到：建临时仓库要运行安装脚本和 init.sh
-      tests/lib.sh|tests/run.sh|install/*|template/swf/init.sh) echo ALL ;;
+      tests/lib.sh|tests/run.sh|install/*|template/swf/bin/init.sh) echo ALL ;;
       tests/check-version.sh) ;;
       tests/*.test.sh) basename "$f" .test.sh ;;
       # 提交钩子：凡是在临时仓库里提交的测试都会经过它
       template/swf/hooks/*) echo approval; echo pre-commit; echo commit-msg; echo status ;;
-      template/swf/approve.sh|template/swf/approval-hash.sh) echo approval ;;
-      template/swf/status.sh) echo status; echo approval ;;
-      template/swf/sh.ps1) echo status ;;
-      template/swf/doctor.sh|template/swf/version.sh|template/swf/guide.sh) echo doctor ;;
-      template/swf/check-feature.sh|template/swf/export-questions.sh) echo check-feature ;;
+      template/swf/bin/approve.sh|template/swf/bin/approval-hash.sh) echo approval ;;
+      template/swf/bin/status.sh) echo status; echo approval ;;
+      template/swf/bin/sh.ps1) echo status ;;
+      template/swf/bin/doctor.sh|template/swf/bin/version.sh|template/swf/bin/guide.sh) echo doctor ;;
+      template/swf/bin/check-feature.sh|template/swf/bin/export-questions.sh) echo check-feature ;;
       skills/swf-1-session/scripts/session-start.sh) echo check-feature ;;
       skills/swf-1-session/scripts/*) echo onboard; echo install ;;
+      # 各工具的入口文件：接入、安装与体检都会检查
+      template/.claude/CLAUDE.md|template/.gemini/settings.json|template/AGENTS.md) echo onboard; echo install; echo doctor ;;
       # 测试里直接读取的文档
-      template/swf/guide/feature.md) echo pre-commit; echo install; echo doctor ;;
       template/swf/prompts/P12.md) echo status; echo install; echo doctor ;;
       # 规则、提示词、Skill 说明：install 与 doctor 检查文件齐全和互相引用
-      template/*.md|template/swf/*.md|template/swf/guide/*|template/swf/prompts/*|skills/*/SKILL.md|README.md|CHANGELOG.md) echo install; echo doctor ;;
+      template/*.md|template/swf/*.md|template/swf/guide/*|template/swf/prompts/*|skills/*/SKILL.md|skills/*/references/*|README.md|CHANGELOG.md) echo install; echo doctor ;;
       # 只给人看的页面、草稿、示例、版本号与插件清单（版本号已由 check-version.sh 检查）
       template/swf/flow.html|drafts/*|examples/*|VERSION|template/swf/VERSION|LICENSE|.gitignore|.gitattributes) ;;
       .*-plugin/*|.agents/*|gemini-extension.json|hooks/hooks.json|scripts/bump-version.sh) ;;

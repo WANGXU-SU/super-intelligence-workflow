@@ -54,6 +54,12 @@ expect_ok "链接模式：不在仓库里生成 swf-dist" no_dir "$SRC/skills/sw
 mkdir -p "$R/proj" && (cd "$R/proj" && git init -q -b main)
 (cd "$R/proj" && sh "$HOME/.claude/skills/swf-1-session/scripts/onboard.sh") > "$R/out" 2>/dev/null
 expect_ok "链接安装的 Skill 能定位仓库并自动接入项目" grep -q '^onboard: installed' "$R/out"
+# 接入时一次建好全部项目目录，空目录里有 .gitkeep，能提交进 Git
+for d in docs/inputs/ui/exact docs/inputs/ui/reference docs/standards docs/features docs/approvals; do
+  expect_ok "接入后已建好 $d（含 .gitkeep）" test -f "$R/proj/$d/.gitkeep"
+done
+expect_ok "接入后脚本在 swf/bin/" test -f "$R/proj/swf/bin/status.sh"
+expect_ok "swf/ 顶层不再平铺脚本" test ! -e "$R/proj/swf/status.sh"
 
 # 5. 链接与复制互相切换：只删链接本身，仓库副本完好
 inst --user --tools claude
@@ -88,20 +94,42 @@ sh "$INS" "$R/p2" --tools all > /dev/null 2>&1
 expect_ok "项目级全选：.claude/skills 与 .agents/skills 各 6 个" test "$(count "$R/p2/.claude/skills")" = 6 -a "$(count "$R/p2/.agents/skills")" = 6
 expect_ok "项目级全选：不重复生成 .cursor/skills 与 .github/skills" test ! -e "$R/p2/.cursor/skills" -a ! -e "$R/p2/.github/skills"
 
-# 7. 根目录入口文件：含自定义内容的 CLAUDE.md / GEMINI.md 不被覆盖；--force 先备份
+# 7. 入口文件：根目录只放 AGENTS.md，转发文件在 .claude/、.gemini/；改过的不被覆盖，--force 先备份
 P3="$R/p3"; mkdir -p "$P3" && (cd "$P3" && git init -q -b main)
-printf '# 我的团队约定\n- 接口统一返回 Result\n\n@AGENTS.md\n' > "$P3/CLAUDE.md"
-printf '# 只给 Gemini 的说明\n' > "$P3/GEMINI.md"
+printf '# 我的团队约定
+- 接口统一返回 Result
+
+@AGENTS.md
+' > "$P3/CLAUDE.md"
+printf '# 只给 Gemini 的说明
+' > "$P3/GEMINI.md"
 sh "$INS" "$P3" < /dev/null > /dev/null 2>&1
-expect_ok "含自定义内容且转发 AGENTS.md 的 CLAUDE.md 被保留" grep -q '接口统一返回 Result' "$P3/CLAUDE.md"
-expect_ok "未转发 AGENTS.md 的 GEMINI.md 也被保留" grep -q '只给 Gemini 的说明' "$P3/GEMINI.md"
+expect_ok "根目录含自定义内容且转发 AGENTS.md 的 CLAUDE.md 被保留" grep -q '接口统一返回 Result' "$P3/CLAUDE.md"
+expect_ok "根目录 CLAUDE.md 已转发时不再生成 .claude/CLAUDE.md" test ! -e "$P3/.claude/CLAUDE.md"
+expect_ok "根目录含自定义内容的 GEMINI.md 被保留" grep -q '只给 Gemini 的说明' "$P3/GEMINI.md"
+expect_ok "生成 .gemini/settings.json，同时加载 AGENTS.md 与 GEMINI.md" cmp -s "$P3/.gemini/settings.json" "$SRC/template/.gemini/settings.json"
 sh "$INS" "$P3" < /dev/null > /dev/null 2>&1
-expect_ok "重复安装后 CLAUDE.md 仍被保留" grep -q '接口统一返回 Result' "$P3/CLAUDE.md"
+expect_ok "重复安装后根目录 CLAUDE.md 仍被保留" grep -q '接口统一返回 Result' "$P3/CLAUDE.md"
+rm -f "$P3/CLAUDE.md"; mkdir -p "$P3/.claude" && printf '# 我自己的 Claude 说明
+' > "$P3/.claude/CLAUDE.md"
+sh "$INS" "$P3" < /dev/null > "$R/out" 2>&1
+expect_ok "未转发的 .claude/CLAUDE.md 被保留" grep -qx '# 我自己的 Claude 说明' "$P3/.claude/CLAUDE.md"
+expect_ok "未转发的 .claude/CLAUDE.md 给出提示" grep -q '跳过 .claude/CLAUDE.md' "$R/out"
 sh "$INS" "$P3" --force < /dev/null > /dev/null 2>&1
-expect_ok "--force 覆盖 CLAUDE.md 为模板" cmp -s "$P3/CLAUDE.md" "$SRC/template/CLAUDE.md"
-expect_ok "--force 覆盖前备份原 CLAUDE.md" grep -q '接口统一返回 Result' "$P3/CLAUDE.md.swf-bak"
+expect_ok "--force 覆盖 .claude/CLAUDE.md 为模板" cmp -s "$P3/.claude/CLAUDE.md" "$SRC/template/.claude/CLAUDE.md"
+expect_ok "--force 覆盖前备份原 .claude/CLAUDE.md" grep -q '我自己的 Claude 说明' "$P3/.claude/CLAUDE.md.swf-bak"
+# 0.13.1 之前的项目：根目录没改过的 CLAUDE.md / GEMINI.md 换成新位置
+P3B="$R/p3b"; mkdir -p "$P3B" && (cd "$P3B" && git init -q -b main)
+printf '%s
+
+@AGENTS.md
+' '本项目通用开发规范见 `AGENTS.md`，开始任何任务前须先完整阅读并严格遵守；项目级技术约定见 `docs/project.md`（阶段 C 生成，按需加载）。请勿在本文件内追加额外规范。' > "$P3B/CLAUDE.md"
+cp "$P3B/CLAUDE.md" "$P3B/GEMINI.md"
+sh "$INS" "$P3B" < /dev/null > /dev/null 2>&1
+expect_ok "旧版根目录转发文件被删掉" test ! -e "$P3B/CLAUDE.md" -a ! -e "$P3B/GEMINI.md"
+expect_ok "旧版项目升级后生成 .claude/CLAUDE.md 与 .gemini/settings.json" test -f "$P3B/.claude/CLAUDE.md" -a -f "$P3B/.gemini/settings.json"
 inst "$P3"
-expect_ok "已接入项目重复安装（升级）照常替换 swf/" test -f "$P3/swf/status.sh" -a ! -e "$P3/swf.swf-bak"
+expect_ok "已接入项目重复安装（升级）照常替换 swf/" test -f "$P3/swf/bin/status.sh" -a ! -e "$P3/swf.swf-bak"
 
 # 8. 目标目录检查：不是 Git 仓库且非空时停止，空目录可以安装
 mkdir -p "$R/p4" && echo keep > "$R/p4/notes.txt"
@@ -119,11 +147,25 @@ expect_ok "停止时保留原 swf/ 与其内容" grep -q mine "$P6/swf/data.txt"
 expect_ok "停止时不生成 AGENTS.md" test ! -e "$P6/AGENTS.md"
 expect_ok "--force 时替换非 SWF 的 swf/" inst "$P6" --force
 expect_ok "--force 替换前备份为 swf.swf-bak/" grep -q mine "$P6/swf.swf-bak/data.txt"
-expect_ok "--force 后 swf/ 为 SWF 发布内容" test -f "$P6/swf/status.sh"
+expect_ok "--force 后 swf/ 为 SWF 发布内容" test -f "$P6/swf/bin/status.sh"
 rm -rf "$P6/swf" && mkdir -p "$P6/swf" && echo mine2 > "$P6/swf/data.txt"
 expect_fail "swf.swf-bak 已存在时停止，不覆盖旧备份" inst "$P6" --force
 expect_ok "旧备份与当前 swf/ 都不变" grep -q mine "$P6/swf.swf-bak/data.txt"
 expect_ok "当前非 SWF 的 swf/ 未被删除" grep -q mine2 "$P6/swf/data.txt"
+
+# Windows：install.ps1 能找到 Git 自带的 sh、中文输出不乱码；在交互式 PowerShell 里写 --tools claude,codex 会被拆成数组，要拼回逗号
+if command -v powershell.exe >/dev/null 2>&1 && command -v cygpath >/dev/null 2>&1; then
+  PS1=$(cygpath -w "$SRC/install/install.ps1")
+  P8="$R/p8"; mkdir -p "$P8" && (cd "$P8" && git init -q -b main)
+  powershell.exe -NoProfile -File "$PS1" "$(cygpath -w "$P8")" < /dev/null > "$R/out" 2>&1
+  expect_ok "install.ps1 安装到项目" test -f "$P8/swf/bin/status.sh"
+  expect_ok "install.ps1 的中文输出不乱码" sh -c "tr -d '\r' < '$R/out' | grep -q '已安装 swf/'"
+  powershell.exe -NoProfile -File "$PS1" "$(cygpath -w "$P8")" --tools foo < /dev/null > "$R/out" 2>&1; RC=$?
+  expect_ok "install.ps1 传入认不出的工具名时退出码为 2" test "$RC" -eq 2
+  P9="$R/p9"; mkdir -p "$P9" && (cd "$P9" && git init -q -b main)
+  powershell.exe -NoProfile -Command "& '$PS1' '$(cygpath -w "$P9")' --tools claude,codex" < /dev/null > "$R/out" 2>&1
+  expect_ok "交互式写法 --tools claude,codex 拼回逗号后两个工具都装上" test -d "$P9/.claude/skills/swf-1-session" -a -d "$P9/.agents/skills/swf-1-session"
+fi
 
 # 清理：先拆掉链接，再删除临时目录
 for d in "$R"/home*/.claude/skills "$R"/home*/.agents/skills; do
