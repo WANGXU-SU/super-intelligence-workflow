@@ -165,22 +165,49 @@ fi
 # 0.13.1 之前根目录的 CLAUDE.md / GEMINI.md：安装脚本会删掉没改过的那份，记下来告诉 AI 一并提交删除
 HAD_ROOT=""
 for f in CLAUDE.md GEMINI.md; do [ ! -f "$TARGET/$f" ] || HAD_ROOT="$HAD_ROOT $f"; done
-if ! sh "$SRC/install/install.sh" "$TARGET" >&2; then
+# 只为当前在用的 AI 工具生成转发文件：先看工具给子进程设的环境变量（Claude Code：CLAUDECODE=1，Gemini CLI：GEMINI_CLI=1，Codex：CODEX_THREAD_ID/CODEX_CI/CODEX_SANDBOX），
+# 再看 Skill 装在哪个目录；Codex、Cursor、Copilot 直接读 AGENTS.md，不需要转发文件；判断不出时两个都生成并提示。
+# 几个工具共用的目录不作判断：~/.claude/skills 有 Cursor、Copilot 读，~/.agents/skills 有 Codex、Gemini CLI、Copilot 读
+# （Claude Code 总会设 CLAUDECODE，但 Gemini CLI 没设 GEMINI_CLI 时，判成 none 会漏掉它要的 .gemini/settings.json）
+FORWARD=""
+if [ "${CLAUDECODE:-}" = 1 ]; then FORWARD=claude
+elif [ "${GEMINI_CLI:-}" = 1 ]; then FORWARD=gemini
+elif [ -n "${CODEX_THREAD_ID:-}${CODEX_CI:-}${CODEX_SANDBOX:-}" ]; then FORWARD=none
+else
+  case "$(cd "$(dirname "$0")/.." && pwd)" in
+    */.claude/*|*/.agents/skills/*) ;;
+    */.gemini/*) FORWARD=gemini ;;
+    */.codex/*|*/.cursor/*|*/.copilot/*|*/.github/skills/*) FORWARD=none ;;
+  esac
+fi
+# 升级时不重新生成开发者删掉的转发文件：只更新项目里已有的（含 0.13.1 之前放在根目录的），再加上当前在用工具的
+GUESSED=1
+[ -n "$FORWARD" ] || GUESSED=0
+if [ "$UPGRADE" -eq 1 ]; then
+  KEEP=""
+  if [ -f "$TARGET/.claude/CLAUDE.md" ] || [ -f "$TARGET/CLAUDE.md" ] || [ "$FORWARD" = claude ]; then KEEP=claude; fi
+  if [ -f "$TARGET/.gemini/settings.json" ] || [ -f "$TARGET/GEMINI.md" ] || [ "$FORWARD" = gemini ]; then KEEP="${KEEP:+$KEEP,}gemini"; fi
+  FORWARD=${KEEP:-none}
+  GUESSED=1
+fi
+fwd_has() { case ",${FORWARD:-claude,gemini}," in *",$1,"*) return 0 ;; esac; return 1; }
+if ! sh "$SRC/install/install.sh" "$TARGET" ${FORWARD:+--forward "$FORWARD"} >&2; then
   say "failed install/install.sh 执行失败，可能已有部分文件写入，详见上方输出"
   exit 1
 fi
-if ! grep -qF '@../AGENTS.md' "$TARGET/.claude/CLAUDE.md" 2>/dev/null && ! grep -qF '@AGENTS.md' "$TARGET/CLAUDE.md" 2>/dev/null; then
+if fwd_has claude && ! grep -qF '@../AGENTS.md' "$TARGET/.claude/CLAUDE.md" 2>/dev/null && ! grep -qF '@AGENTS.md' "$TARGET/CLAUDE.md" 2>/dev/null; then
   say "warn .claude/CLAUDE.md 已存在且未转发 AGENTS.md，已保留原文件；请在其中加一行 @../AGENTS.md，否则 Claude Code 新会话不会加载工作流规则"
 fi
-if ! grep -qF 'AGENTS.md' "$TARGET/.gemini/settings.json" 2>/dev/null; then
+if fwd_has gemini && ! grep -qF 'AGENTS.md' "$TARGET/.gemini/settings.json" 2>/dev/null; then
   say "warn .gemini/settings.json 已存在且没有加载 AGENTS.md，已保留原文件；请在 context.fileName 中加入 \"AGENTS.md\"，否则 Gemini CLI 新会话不会加载工作流规则"
 fi
+[ "$GUESSED" -eq 1 ] || say "warn 没能判断当前用的 AI 工具，.claude/CLAUDE.md 和 .gemini/settings.json 都已生成；用不到的那个可以删掉"
 for f in $HAD_ROOT; do
   [ -f "$TARGET/$f" ] || say "removed $f"
 done
 say "installed $(project_version)"
 if [ "$UPGRADE" -eq 1 ]; then
-  say "next 已按开发者确认完成 SWF 升级：先读 references/onboard.md，只提交 SWF 文件并在 git add 后执行 git update-index --chmod=+x swf/hooks/pre-commit swf/hooks/commit-msg swf/bin/*.sh（feat/Fxxx 分支提交说明须含功能编号），不夹带其他改动"
+  say "next 已按开发者确认完成 SWF 升级：先读 references/onboard.md，只提交 SWF 文件并在 git add 后执行 git add --chmod=+x swf/hooks/pre-commit swf/hooks/commit-msg swf/bin/*.sh（feat/Fxxx 分支提交说明须含功能编号），不夹带其他改动"
 else
-  say "next 停止本轮，先读 references/onboard.md 并用编号选项请开发者选择：1. 提交（推荐）/ 2. 我先看看（开发者选定前禁止提交也禁止继续 P1 或后续步骤；选 1 后只提交接入文件，git add 后须执行 git update-index --chmod=+x，提交说明用中文 chore: 初始化工作流与项目目录，提交后重跑 status.sh）"
+  say "next 停止本轮，先读 references/onboard.md 并用编号选项请开发者选择：1. 提交（推荐）/ 2. 我先看看（开发者选定前禁止提交也禁止继续 P1 或后续步骤；选 1 后只提交接入文件，git add 后须执行 git add --chmod=+x swf/hooks/pre-commit swf/hooks/commit-msg swf/bin/*.sh scripts/project-checks.sh，提交说明用中文 chore: 初始化工作流与项目目录，提交后重跑 status.sh）"
 fi

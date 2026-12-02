@@ -147,8 +147,11 @@ for rule in 'swf/hooks/* text eol=lf' '*.sh text eol=lf'; do
 done
 
 # 8.5 Claude Code 的项目权限：禁止用编辑工具改批准记录（AGENTS.md §1；approve.sh 由脚本写入，不受影响）
+#     只在项目用 Claude Code 时处理（有 .claude/CLAUDE.md，或根目录 CLAUDE.md 转发了 AGENTS.md）；
 #     没有 .claude/settings.json 时生成；已有的不改，只在缺少这条规则时提示开发者自己加
-if [ ! -f .claude/settings.json ]; then
+if [ ! -f .claude/CLAUDE.md ] && ! grep -qF '@AGENTS.md' CLAUDE.md 2>/dev/null; then
+  :
+elif [ ! -f .claude/settings.json ]; then
   mkdir -p .claude
   cat <<'EOF' > .claude/settings.json
 {

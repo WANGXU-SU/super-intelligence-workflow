@@ -7,6 +7,8 @@ FAIL=0
 R=""
 # 测试里不弹批准窗口（approve.sh 的窗口用例会单独打开这个开关）
 SWF_APPROVE_WINDOW=off; export SWF_APPROVE_WINDOW
+# 结果不随运行测试的 AI 工具变化：接入与体检会按这些变量判断在用的工具，需要时由用例自己设置
+unset CLAUDECODE GEMINI_CLI CODEX_THREAD_ID CODEX_CI CODEX_SANDBOX
 
 abort() { printf '  中止：%s\n' "$1" >&2; exit 1; }
 

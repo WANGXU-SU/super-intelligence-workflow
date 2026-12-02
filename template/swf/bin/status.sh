@@ -131,7 +131,7 @@ doc_next() {
         printf 'approval: 已批准\n'
         next_step swf-2-plan P4 "开发者已批准 $2：把状态改为“已确认”并单独提交"
       elif [ "$2" = docs/project.md ]; then
-        next_step swf-2-plan P4 "按 P4 整体审阅 docs/project.md（正文重列全部方案表与本机环境核对表，禁弹窗）；最后先运行 $APPROVE_CMD $2 给开发者看摘要，确认后再用 --chat 记录批准"
+        next_step swf-2-plan P4 "按 P4 整体审阅 docs/project.md（正文重列全部方案表、§4 测试层级与生产环境权限、本机环境核对表，禁弹窗）；最后先运行 $APPROVE_CMD $2 给开发者看摘要，确认后再用 --chat 记录批准"
       else
         next_step swf-2-plan P4 "按 P4 审阅 $2 草稿；最后先运行 $APPROVE_CMD $2 给开发者看摘要，确认后再用 --chat 记录批准"
       fi ;;
@@ -156,8 +156,19 @@ if [ -d docs/inputs ]; then
 fi
 if [ "$INPUT_COUNT" -eq 0 ]; then
   printf 'stage: A 准备材料\ndetail: docs/inputs/ 下暂无需求材料（除 README.md 外）\n'
-  SUMMARY="阶段 A 准备材料｜尚无需求材料"
-  next_step swf-2-plan P1 "把需求材料放进 docs/inputs/ 后梳理需求；没有现成材料时可以直接开始访谈"
+  # 已有项目：仓库里除 SWF 接入文件（含 install.sh --tools 装的项目级 Skill）和说明类文件外还有其他文件，说明接入前已有业务代码。
+  # 这时开发者往往直接说“要改什么”，要提醒先按 P1 登记这件事，而不是直接改代码（swf/prompts/P1.md 第 0 条）
+  EXISTING_CODE=$(git -c core.quotepath=false ls-files 2>/dev/null \
+    | grep -vE '^(AGENTS\.md|CLAUDE\.md|GEMINI\.md|swf/|docs/|scripts/project-checks\.sh|\.claude/|\.gemini/|\.agents/skills/|\.cursor/skills/|\.github/skills/|\.gitignore$|\.gitattributes$|\.editorconfig$|README|LICENSE)' \
+    | head -n 1 || true)
+  if [ -n "$EXISTING_CODE" ]; then
+    printf 'existing_project: 是（接入前已有业务代码）\n'
+    SUMMARY="阶段 A 准备材料｜已有项目，尚未登记要做的事"
+    next_step swf-2-plan P1 "已有项目：请开发者说接下来要做什么（一次改动、剩下的功能或优化老代码），按 P1 第 0 条只梳理这部分并写进 docs/inputs/requirements.md；开发者直接要求改代码时也先这样登记，不直接改代码"
+  else
+    SUMMARY="阶段 A 准备材料｜尚无需求材料"
+    next_step swf-2-plan P1 "把需求材料放进 docs/inputs/ 后梳理需求；没有现成材料时可以直接开始访谈"
+  fi
   exit 0
 fi
 
@@ -545,4 +556,4 @@ if [ -n "$WAIT_NEW" ]; then
   exit 0
 fi
 printf 'active_feature: 全部已完成\n'
-next_step - - "全部功能已完成，汇报可交付的状态和遗留项"
+next_step - - "全部功能已完成，汇报可交付的状态和遗留项；开发者要做新的改动、修接入前已有代码的问题或优化老代码时，走 swf-6-change（P15）在 backlog 新增一项"

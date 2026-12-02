@@ -42,15 +42,16 @@ elif grep -qF '@AGENTS.md' CLAUDE.md 2>/dev/null; then
   ok "根目录的 CLAUDE.md 已转发 AGENTS.md"
 elif [ -f .claude/CLAUDE.md ]; then
   warn ".claude/CLAUDE.md 未转发 AGENTS.md → 在其中加一行 @../AGENTS.md"
-else
-  warn "缺少 .claude/CLAUDE.md → Claude Code 不会自动加载 AGENTS.md；重跑安装即可生成"
+elif [ "${CLAUDECODE:-}" = 1 ]; then
+  # 转发文件只为在用的工具生成：在 Claude Code 里运行却没有它才提示
+  warn "缺少 .claude/CLAUDE.md → Claude Code 不会自动加载 AGENTS.md；在 SWF 仓库运行 install/install.sh <项目目录> --forward claude 生成"
 fi
 if grep -qF 'AGENTS.md' .gemini/settings.json 2>/dev/null; then
   ok ".gemini/settings.json 已加载 AGENTS.md"
 elif [ -f .gemini/settings.json ]; then
   warn ".gemini/settings.json 没有加载 AGENTS.md → 在 context.fileName 中加入 \"AGENTS.md\""
-else
-  warn "缺少 .gemini/settings.json → Gemini CLI 不会自动加载 AGENTS.md；重跑安装即可生成"
+elif [ "${GEMINI_CLI:-}" = 1 ]; then
+  warn "缺少 .gemini/settings.json → Gemini CLI 不会自动加载 AGENTS.md；在 SWF 仓库运行 install/install.sh <项目目录> --forward gemini 生成"
 fi
 
 # 1.1 main 分支：核心文档、功能分支的起点与合并都以 main 为准
@@ -79,7 +80,7 @@ for h in swf/hooks/pre-commit swf/hooks/commit-msg; do
   esac
   HMODE=$(git ls-files -s -- "$h" 2>/dev/null | awk '{ print $1; exit }')
   if [ -n "$HMODE" ] && [ "$HMODE" != "100755" ]; then
-    warn "$h 在 Git 索引中权限为 $HMODE（非 100755），macOS/Linux 克隆后 chmod 会弄脏工作区 → 运行 git update-index --chmod=+x swf/hooks/pre-commit swf/hooks/commit-msg swf/bin/*.sh scripts/project-checks.sh 并提交"
+    warn "$h 在 Git 索引中权限为 $HMODE（非 100755），macOS/Linux 克隆后 chmod 会弄脏工作区 → 运行 git add --chmod=+x swf/hooks/pre-commit swf/hooks/commit-msg swf/bin/*.sh scripts/project-checks.sh 并提交"
   fi
 done
 
@@ -135,14 +136,28 @@ if [ -f docs/project.md ]; then
   elif [ -n "$SCRIPTS" ]; then
     ok "docs/project.md §4 引用的脚本都存在"
   fi
-  # 4.2 §4 要有一键启动整个系统的命令（swf/prompts/P2.md）：没有它，冒烟测试与手工验证只能临时起停服务，验证容易中途中断
+  # 4.2 选了冒烟测试时 §4 的“启动”一行要写明怎么起系统（swf/prompts/P2.md）：在本机跑的写一键启动整个系统的命令，
+  #     对测试环境跑的写测试环境地址与分支由谁部署；没有它，冒烟测试与手工验证只能临时起停服务，验证容易中途中断。
+  #     “冒烟测试：”一行写“不做”的，不要求启动方式。比较前去掉加粗星号和反引号（“- **冒烟测试：** 不做”“- 冒烟测试：`不做`”都认）
   S4=$(LC_ALL=C tr -d '\r' < docs/project.md | awk '/^```/ { fc = !fc } !fc && /^## 4(\.|、|．| )/ { f = 1; next } !fc && /^## / { f = 0 } f')
   if [ -n "$S4" ]; then
-    if printf '%s\n' "$S4" | grep -Eq '^[-*] +(\*\*)?(一键)?启动'; then
-      ok "docs/project.md §4 有一键启动命令"
-    else
-      warn "docs/project.md §4 没有“启动”一行（一键启动整个系统的命令）→ 在脚手架功能（或补齐验证命令的功能）中补上并写进 §4，实际验证要按它启动系统"
-    fi
+    s4_value() {
+      printf '%s\n' "$S4" | awk -v k="$1" '
+        { l = $0; gsub(/[*`]/, "", l); sub(/^[ \t]*-?[ \t]*/, "", l) }
+        index(l, k) == 1 { l = substr(l, length(k) + 1); sub(/^命令/, "", l); if (l ~ /^(：|:)/) { sub(/^(：|:)[ \t]*/, "", l); print l; exit } }'
+    }
+    SMOKE=$(s4_value 冒烟测试)
+    START=$(s4_value 启动)
+    [ -n "$START" ] || START=$(s4_value 一键启动)
+    case "$SMOKE" in
+      不做*) ok "docs/project.md §4 没选冒烟测试，不要求启动方式" ;;
+      *)
+        case "$START" in
+          "") warn "docs/project.md §4 没有“启动”一行 → 冒烟测试在本机跑的，在脚手架功能（或补齐验证命令的功能）中建出一键启动整个系统的命令写进 §4；对测试环境跑的写测试环境地址与分支由谁部署；不做冒烟测试的在“冒烟测试”一行写“不做”" ;;
+          不要求*|无|不做*) warn "docs/project.md §4 选了冒烟测试，“启动”却写“$START” → 冒烟测试在本机跑的补一键启动整个系统的命令；对测试环境跑的写测试环境地址与分支由谁部署；不做冒烟测试的在“冒烟测试”一行写“不做”" ;;
+          *) ok "docs/project.md §4 写了启动方式（一键启动命令或测试环境）" ;;
+        esac ;;
+    esac
   fi
 fi
 

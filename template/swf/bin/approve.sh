@@ -519,7 +519,8 @@ case "$TARGET" in
         } else {
           pr_tbl = 0; cs_tbl = 0
         }
-        if (sec ~ /^## 4(\.|、|．| )/ && $0 ~ /^- / && ns4 < 6) {
+        # §4 最多列 8 行；测试层级、冒烟测试、生产环境要开发者确认，排在后面也照列（排除清单等写长了不会把它们挤掉）
+        if (sec ~ /^## 4(\.|、|．| )/ && $0 ~ /^- / && (ns4 < 8 || $0 ~ /^- (\*\*)?(测试层级|冒烟测试|生产环境)/)) {
           s4_lines = s4_lines "\n  " $0; ns4++
         }
         if (sec ~ /^## 5(\.|、|．| )/ && $0 !~ /^[[:space:]]*$/ && ns5 < 10) {
@@ -593,7 +594,13 @@ case "$TARGET" in
             if ($0 != "") npl++
             if (!fc && /^(- |[0-9]+\. |### )/ && np < 12) { plan = plan "\n  " cut($0); np++ }
           }
-          !fc && sec == "## 任务" && /^- \[[ xX]\] T[0-9]+/ { l = $0; sub(/^- \[[ xX]\] /, "", l); tasks = tasks "\n  " cut(l); nt++ }
+          !fc && sec == "## 任务" && /^- \[[ xX]\] T[0-9]+/ {
+            l = $0; sub(/^- \[[ xX]\] /, "", l)
+            # 编号后带冒号（如 T1：搭建骨架）时保留前缀，只截断后面的说明，避免整行被截成孤零零的 “T1”
+            if (match(l, /^T[0-9]+(：|:)[ \t]*/)) l = substr(l, 1, RLENGTH) cut(substr(l, RLENGTH + 1))
+            else l = cut(l)
+            tasks = tasks "\n  " l; nt++
+          }
           END {
             print na + 0
             if (!na) exit

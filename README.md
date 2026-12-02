@@ -7,7 +7,7 @@
 - **开发者只做决定**：需要确认的地方由 AI 逐题询问，每题附推荐答案；修改文件、提交代码都由 AI 完成。
 - **多种工具通用**：Claude Code、Codex、Cursor、Gemini CLI、Copilot CLI 都能用；不支持 Skill 的工具可以复制提示词使用。
 
-流程的详细说明与图解见 [template/swf/README.md](template/swf/README.md)；想直观看一个功能怎么走、每一步谁做什么，用浏览器打开 [template/swf/flow.html](template/swf/flow.html)（从空文件夹到第一个功能合并回 main 的分步动画，点击或滚动鼠标切换步骤，悬停文件查看用途；接入的项目里在 `swf/flow.html`）。
+流程的详细说明与图解见 [template/swf/README.md](template/swf/README.md)；想直观看一个功能怎么走、每一步谁做什么，用浏览器打开 [template/swf/flow.html](template/swf/flow.html)（从空文件夹到第一个功能合并回 main 的分步动画，点击或滚动鼠标切换步骤，悬停文件查看用途；只在本仓库里，不放进接入的项目）。
 
 ## 快速开始
 
@@ -19,7 +19,7 @@
    ```
 
    Codex、Copilot CLI、Cursor、Grok、Gemini CLI、Qwen Code 等十几种工具的命令见下面的[安装](#安装)；没有插件机制的工具也有通用方式。
-2. **在项目里开始**：在项目目录中打开 AI 工具，调用 `swf-1-session`，或直接说“现在到哪了”。项目还没接入 SWF 时，它会自动接入（复制规则文件并初始化），然后告诉你当前进度和下一步。
+2. **在项目里开始**：在项目目录中打开 AI 工具，输入 `/swf-1-session`（或直接说“查看进度”）。项目还没接入 SWF 时，它会自动接入（复制规则文件并初始化），然后告诉你当前进度和下一步。
 3. **往下推进**：之后说“继续”，或按 AI 给出的选项点选即可。功能批准后，AI 会一路执行任务、审查、验证，做到验收报告，中途只在需要你决定的地方停下。
 
 ## Skill 清单
@@ -112,6 +112,7 @@ powershell -File install/install.ps1 <项目目录>
 macOS / Linux 用 `sh install/install.sh <项目目录>`。可选参数：
 
 - `--tools`：同时把 Skill 装到项目内各工具的目录（已经装过插件或用户级 Skill 时不需要，否则同一工具会读到两份）；
+- `--forward claude`、`--forward gemini`、`--forward none`：只为在用的工具生成转发文件（不加时两个都生成）；没选的工具已有的转发文件不会删；
 - `--force`：覆盖已存在、但不是 SWF 生成的 `AGENTS.md` / `.claude/CLAUDE.md` / `.gemini/settings.json`（覆盖前备份为 `*.swf-bak`），以及替换不是 SWF 生成的 `swf/` 目录（先改名备份为 `swf.swf-bak/`）。不加时，`.claude/CLAUDE.md` 里有一行 `@../AGENTS.md`、`.gemini/settings.json` 里加载了 `AGENTS.md` 的，一律保留。
 - 0.13.1 之前转发文件放在根目录（`CLAUDE.md`、`GEMINI.md`）。升级时没改过的会被删掉，换成上面的新位置；改过的保留不动，其中根目录 `CLAUDE.md` 已有 `@AGENTS.md` 时不再生成 `.claude/CLAUDE.md`，免得加载两遍。
 
@@ -121,9 +122,16 @@ macOS / Linux 用 `sh install/install.sh <项目目录>`。可选参数：
 
 ## 自动接入与升级
 
-装好 Skill 后，在还没接入 SWF 的项目中调用任意一个 SWF Skill，都会先运行 `swf-1-session/scripts/onboard.sh` 自动接入：找到发布包（顺序为 `SWF_HOME` 环境变量 → Skill 附带的 `swf-dist/` → 插件或本仓库根目录 → `~/.swf`），复制 `AGENTS.md`、`.claude/CLAUDE.md`、`.gemini/settings.json`、`swf/`，再运行 `swf/bin/init.sh`。接入后 AI 会列出生成的文件，请你选择“提交”或“我先看看”，你选择之前不会提交。
+装好 Skill 后，在还没接入 SWF 的项目中调用任意一个 SWF Skill，都会先运行 `swf-1-session/scripts/onboard.sh` 自动接入：找到发布包（顺序为 `SWF_HOME` 环境变量 → Skill 附带的 `swf-dist/` → 插件或本仓库根目录 → `~/.swf`），复制 `AGENTS.md`、`swf/`，只为当前用的 AI 工具生成转发文件（Claude Code 生成 `.claude/CLAUDE.md`，Gemini CLI 生成 `.gemini/settings.json`；Codex、Cursor、Copilot 直接读 `AGENTS.md`，不生成；判断不出时两个都生成，用不到的可以删掉；升级时只更新项目里已有的转发文件，删掉的不会再生成），再运行 `swf/bin/init.sh`。给人看的 `swf/README.md` 和 `swf/flow.html` 只在本仓库里，不放进项目。接入后 AI 会列出生成的文件，请你选择“提交”或“我先看看”，你选择之前不会提交。
 
 以下情况脚本会停止，不改动任何文件，交给开发者决定：已有不是 SWF 的 `AGENTS.md`；目标目录不是 Git 仓库且不为空；目标是用户主目录、磁盘根目录或 SWF 发布仓库本身；找不到发布包。已有不是 SWF 的 `.claude/CLAUDE.md` / `.gemini/settings.json` 时保留原文件，并提示怎样让它加载 `AGENTS.md`。
+
+**已有项目接入**：做到一半或已经上线的项目也能接入，流程和新项目一样，只是范围按接下来要做的事来定：
+
+- 梳理需求、技术方案、功能清单三步照常走，但只针对接下来要做的事（一次改动、剩下没做的功能，或优化某块老代码）。已经做完的部分不整理，也不写现有功能说明，AI 需要了解现状时直接读代码。
+- 技术方案沿用现有技术栈，只记代码看不出来的东西：启动和验证命令、编码规范、不能随便动的接口和表、测试层级、生产环境权限。
+- 测试默认只要求单元测试；集成测试、冒烟测试（可以对着测试环境跑）按项目条件选，自动化覆盖不到的验收标准由你在合并前试用时验证。生产环境默认不让 AI 操作，最多允许查询和新增，删改数据、改表结构一律禁止。
+- 改老代码前先补测试，把现有行为固定下来；用例失败时到 `main` 上重跑，分清是原有问题还是这次改坏的；代码检查只拦新增的问题。
 
 **升级已接入的项目**：项目里的 `swf/`、`AGENTS.md` 是提交进项目仓库的副本，不会随本仓库自动变化。本仓库每次修改规则都会升版本号；项目里调用 `swf-1-session` 时，它发现版本落后会列出“升级后有什么不同”，并推荐“升级并提交”（只提交 SWF 自己的文件）。
 
@@ -168,11 +176,16 @@ macOS / Linux 用 `sh install/install.sh <项目目录>`。可选参数：
 - **Codex 的默认模式不能弹框**：提问较多的阶段请切到 Plan 模式，或在 `~/.codex/config.toml` 的 `[features]` 中设置 `default_mode_request_user_input = true`（这个开关仍在开发中）。
 - **Cursor** 提问较多时也建议用 Plan 模式。
 
+**权限与沙箱**（实测会碰到，不是 SWF 规则的问题）：
+
+- **Claude Code 自动模式**：AI 运行 `sh swf/bin/approve.sh Fxxx --merge`（合并前的确认摘要）或提交验收报告时，可能被权限检查当成“绕过监督”拦下。被拦时 AI 会停下说明，不会绕过；你在权限提示里放行，或自己在终端运行这条命令即可。
+- **Codex 在 Windows 上**：沙箱不允许写 `.git`，接入时启用钩子、之后的每次提交都会失败。需要你按 Codex 的说明调整沙箱设置后再用 SWF。
+
 ## 仓库结构
 
 | 路径 | 作用 | 是否装进项目 |
 |---|---|---|
-| `template/` | 复制到项目根目录的内容：`AGENTS.md`、`.claude/CLAUDE.md`、`.gemini/settings.json`、`swf/` | 是 |
+| `template/` | 复制到项目根目录的内容：`AGENTS.md`、在用工具的转发文件（`.claude/CLAUDE.md` 或 `.gemini/settings.json`）、`swf/`（不含给人看的 `README.md`、`flow.html`） | 是 |
 | `skills/` | 6 个 Skill（`swf-1-session` … `swf-6-change`），只写触发条件和“该读哪一节”，不重复规则 | 按安装方式分发 |
 | `.claude-plugin/`、`.codex-plugin/`、`.cursor-plugin/`、`.grok-plugin/`、`.agents/plugins/`、`.antigravity-plugin/`、`.devin-plugin/`、`.kimi-plugin/`、`gemini-extension.json` | 各工具的插件与市场清单 | 否（插件方式使用） |
 | `hooks/` | 插件的会话启动钩子（Claude Code 格式） | 否（插件方式使用） |
